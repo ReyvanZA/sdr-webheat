@@ -369,6 +369,7 @@ class Scan:
                 self.clean = int(number)
             elif word == 'back':
                 self.left.discard(float(number))
+                self.dull = {k: v for k, v in self.dull.items() if mhz(k) != float(number)}
             elif word == 'go':
                 if self.hold and self.last:
                     tell(free=mhz(self.last.name))
@@ -468,6 +469,7 @@ class Scan:
             if why == 'end':
                 self.note(here, why)
                 here.again()
+            why = ''                                           # what ends it now is a button
         self.note(here, why)
 
     def round(self) -> None:

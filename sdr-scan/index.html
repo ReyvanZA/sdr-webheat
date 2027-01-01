@@ -83,7 +83,7 @@ dialog{background:#1a1a28;color:#eee;border:1px solid #55557a;border-radius:12px
 <div class="bar"><div class="seg" id="tf" role="group" aria-label="Which tools"><button data-f="scan">For this scan</button><button data-f="all">All</button></div><span id="tfor" role="status"></span><button id="tfx" hidden>Use the whole scan</button></div>
 <div id="cards"></div>
 </main>
-<main id="vtool" hidden><div class="bar" id="whead"><h2 id="wt"></h2><span class="soft" id="wp"></span><span id="wst" class="yes" role="status"></span><span class="bar" style="margin-left:auto"><button id="wgo" class="go"></button><button id="wclose">Close</button></span></div>
+<main id="vtool" hidden><div class="bar" id="whead"><h2 id="wt"></h2><span class="soft" id="wp"></span><span id="wst" class="yes" role="status"></span><span class="bar" style="margin-left:auto"><button id="wgo" class="go"></button><button id="wres" hidden>Resume scan</button><button id="wclose">Close</button></span></div><p class="soft" id="wresh" hidden></p>
 <p class="err" id="wwhy" role="alert"></p><p id="wwhat"></p><p class="soft" id="wsd"></p>
 <section id="wconf" aria-labelledby="wch"><h3 id="wch">Configuration</h3>
 <div id="cno" class="card" style="border-color:#ffb86b" hidden><span>To install it, run this on the computer that runs SDR WebHeat:</span><code id="cc"></code><div class="bar"><button id="ccopy">Copy the command</button><button id="cagain">Check again</button></div></div>
@@ -684,7 +684,7 @@ function drawTool() {
   const t = toolOf(at()); if (!t) { go('tools'); return; } const on = t.id === T.running, web = t.id === 'webrx';
   $('wt').textContent = t.title; $('wp').textContent = t.program === t.title ? '' : t.program; $('wwhat').textContent = t.what; $('wsd').textContent = t.sdrpp ? 'Can connect to SDR++: ' + t.sdrpp + '. Set that up outside this page.' : ''; $('wsd').hidden = !t.sdrpp;
   const st = on && T.finishing ? 'Making the pictures' : on ? 'Running' + (t.listens ? '' : ' now') : ''; if ($('wst').textContent !== st) $('wst').textContent = st;
-  $('wgo').textContent = on ? S.daily && !S.paused ? 'Stop and resume the scan' : 'Stop' : 'Start'; $('wgo').disabled = !t.installed || busy || on && T.finishing; $('wclose').disabled = busy || on && T.finishing; $('wwhy').textContent = refused.id === t.id ? refused.why : '';
+  $('wgo').textContent = on ? 'Stop' : 'Start'; const off = S.daily && (S.paused || S.held); $('wres').hidden = $('wresh').hidden = !off; const so = !off ? '' : S.held ? 'The daily scan waits for the tool. Stop ends only the tool. Resume scan ends the tool and goes on with the daily scan.' : 'The daily scan is stopped for today. Resume scan goes on with it now. Tomorrow it starts by itself.'; if ($('wresh').textContent !== so) $('wresh').textContent = so; $('wres').disabled = busy || on && T.finishing; $('wgo').disabled = !t.installed || busy || on && T.finishing; $('wclose').disabled = busy || on && T.finishing; $('wwhy').textContent = refused.id === t.id ? refused.why : '';
   $('cno').hidden = t.installed; $('cc').textContent = 'curl -fsSL ' + REPO + ' | sudo bash -s -- --with-' + t.flag; $('wcols').hidden = web; $('wconf').hidden = web && t.installed;
   if (form !== t.id || !dirty && saved !== settingsOf(t)) fillTool(t); const later = on && t.waits; $('csave').textContent = on ? 'Apply' : 'Save'; $('csave').disabled = busy || on && (T.finishing || !dirty && !later);
   $('csay').textContent = dirty ? on ? 'Changed. Apply saves it and starts the tool again.' : 'Changed. Start also saves it.' : later ? 'Saved, but not in use yet. Apply starts the tool again.' : told.id !== t.id ? '' : on ? 'Applied.' : 'Saved.'; suggestions(t);
@@ -803,13 +803,14 @@ $('ws').onchange = () => { scanOf[form] = $('ws').value; drawTool(); heard(); };
 let air = null, sky = null, pipe = null, loud = null, playAt = 0, playing = false;   // air: the tool that is live now. sky: what it does. pipe: to close the connection. loud: the volume. playing: someone wants sound here
 const live = () => T && T.running && toolOf(T.running).live ? T.running : null, wantAir = () => live() && (playing || at() === live());
 function sounds(on) {   // a browser only plays after a click, so this is called from one
-  playing = on; if (on && !air) { air = new AudioContext({sampleRate: 16000}); loud = air.createGain(); loud.connect(air.destination); volume(); } if (air) { playAt = 0; if (on) air.resume(); else air.suspend(); } tune(); drawRadio();
+  playing = on; if (on && !air) { air = new AudioContext({sampleRate: 16000}); loud = air.createGain(); loud.connect(air.destination); volume(); } if (air) { era++; playAt = 0; if (on) air.resume(); else air.suspend(); } tune(); drawRadio();
 }
 const behind = () => playing && air && air.state === 'running' ? Math.max(0, playAt - air.currentTime) * 1000 : 0;
+let came = 0, latest = 0, era = 0;   // the number of a status, of the one that shows, and of the times that the waiting sound was thrown away: then the waiting statuses go too
 function follow(d, mine) {   // the frequency changes when you hear it, because a call starts to play a second or two after it began. The buttons are about what is shown
-  const wait = behind(); if (sky) { sky.hold = d.hold; drawRadio(); } const go = () => { if (pipe === mine) { sky = d; drawRadio(); } }; if (wait > 400) setTimeout(go, wait); else go();
+  const n = ++came, was = era, wait = behind(), go = () => { if (pipe === mine && was === era && n > latest) { latest = n; sky = d; drawRadio(); } }; if (sky) { sky.hold = d.hold; drawRadio(); } if (wait > 400) setTimeout(go, wait); else go();
 }
-function hush() { if (loud) { loud.disconnect(); loud = air.createGain(); loud.connect(air.destination); volume(); playAt = 0; } }   // forgets the sound that still has to play
+function hush() { era++; if (loud) { loud.disconnect(); loud = air.createGain(); loud.connect(air.destination); volume(); playAt = 0; } }   // forgets the sound that still has to play
 const volume = () => { if (loud) loud.gain.value = (+$('rvol').value / 100) ** 2 * 2; };
 function play(text) {
   if (!playing || !air || air.state !== 'running') return; const raw = atob(text), n = raw.length / 2, b = air.createBuffer(1, n, 16000), to = b.getChannelData(0), s = air.createBufferSource();
@@ -838,10 +839,11 @@ async function askAir(path, q) { const r = await call(path, q); $('rerr').textCo
 const tellAir = (word, mhz) => askAir('tool/tell', {word, mhz});
 $('rlock').onclick = () => tellAir('hold', sky.mhz); $('rcont').onclick = () => tellAir('go'); $('rback').onclick = () => tellAir('hold', sky.last); for (const w of ['next', 'skip']) $('r' + w).onclick = () => { hush(); tellAir(w, sky.mhz); };
 $('rplay').onclick = () => sounds(!playing); $('rvol').oninput = () => { volume(); drawRadio(); }; $('sall').onclick = () => askAir('tool/back', {mhz: 'all'}); $('rclean').onclick = e => { const n = e.target.dataset.n; if (n) askAir('tool/live', {what: 'clean', value: +n}); };
+$('rsq').onpointerup = () => setTimeout(() => { if (sliding === 1) { sliding = 0; drawRadio(); } });   // back where it was: then there is no change
 $('rsq').oninput = () => { sliding = sliding || 1; drawRadio(); }; $('rsq').onchange = async () => { const mine = sliding = Date.now(); await askAir('tool/live', {what: 'squelch', value: +$('rsq').value}); if (sliding === mine) { sliding = 0; drawRadio(); } };
 
 let busy = false;   // a start or stop is on its way
-async function doing(f) { if (busy) return; busy = true; $('wgo').disabled = $('wclose').disabled = $('csave').disabled = true; try { return await f(); } finally { busy = false; await tools(); } }
+async function doing(f) { if (busy) return; busy = true; $('wgo').disabled = $('wres').disabled = $('wclose').disabled = $('csave').disabled = true; try { return await f(); } finally { busy = false; await tools(); } }
 async function startTool(t, stop) {   // or starts it again, when it runs: that is Apply
   const again = t.id === T.running;
   if (dirty && !await saveTool()) { $('wform').querySelector('.err').scrollIntoView({block: 'center'}); return; }
@@ -849,7 +851,8 @@ async function startTool(t, stop) {   // or starts it again, when it runs: that 
   if (r.busy) { draw(false); if (await ask('Stop the scan?', ['A scan is using the dongle now. ' + t.title + (t.program === t.title ? '' : ' (' + t.program + ')') + ' can only start if the scan stops.', 'What you have scanned so far is kept.' + (S.daily ? ' The map will have a gap until you resume.' : '')], 'Yes, stop and start the tool', 'Keep scanning') === 'yes') await startTool(t, true); return; }
   if (r.error) { refused = {id: t.id, why: r.error}; draw(false); return; } $('msg').textContent = ''; seen = 0; lines = []; rows = []; if (!ran.includes(t.id)) keepRan([...ran, t.id]); await tools(); $(t.live ? 'radio' : t.results ? 'res' : t.pictures ? 'got' : 'logbox').scrollIntoView({block: 'nearest'});
 }
-const endTool = () => act('tool/stop', {resume: S.daily && !S.paused});
+const endTool = resume => act('tool/stop', {resume: !!resume});   // without resume, the daily scan waits until someone resumes it, or until tomorrow
+$('wres').onclick = () => { if (S.held) sounds(false); doing(() => S.held ? endTool(true) : act('daily', {on: true})); };   // a tool on another dongle can go on
 $('wgo').onclick = () => { if (toolOf(at()).live) sounds(at() !== T.running); doing(() => at() === T.running ? endTool() : startTool(toolOf(at()))); };
 $('wclose').onclick = () => doing(async () => {   // off the menu. A tool that runs stops first
   const id = at(); if (dirty && await ask('Close without saving?', ['You changed the configuration of ' + toolOf(id).title + '.'], 'Close without saving', 'Go back') !== 'yes') return;

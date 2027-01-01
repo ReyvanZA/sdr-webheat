@@ -348,7 +348,7 @@ def sound_kind(s: Settings, f: tuple[str, ...]) -> str:
 
 def _scanner(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
     mode = sound_kind(s, f)
-    where = f[0] if f[0].count(':') == 2 else '%s:%.3f' % (f[0], GRID[mode])
+    where = f[0] if f[0].count(':') == 2 else '%s:%.6f' % (f[0], GRID[mode])
     return [[sys.executable, LISTEN, '-d', str(d.index), '-f', where, '-m', mode, '-l', str(s['squelch']), '-n', str(s['clean']), *WAIT.args(s), *PLAY.args(s), *(['-x', s['skipped']] if s['skipped'] else []), *_gain(s, '-g'), *_ppm(s),
              *(['-T'] if s['bias'] == 'on' else [])]]
 
@@ -1124,7 +1124,7 @@ TOOLS = {t.id: t for t in (
          ('dsd-fme',), _voice, read_voice, group='Pagers, voice and amateur radio', spots=((144, 161.9), (162.1, 169.4), (169.8, 174), (406.1, 433.05), (433.44, 433.46), (434.79, 465.9), (466.3, 470)),
          own=Own(_hz, 12.5, ranges=((136, 174), (380, 470), (764, 776), (851, 869), (935, 941))), options=(VOICE,), sdrpp='sound on TCP port 7355, tuning on port 4532', power=False, once=True),
     Tool('scanner', 'Voice scanner', 'Voice scanner', 'Goes across a range, stops where someone talks and plays it in your browser. When the voice stops, it goes on.', '', (
-        ('118 to 137 MHz, aircraft', ('118000000:137000000:8333.333', 'am')), ('156 to 162 MHz, ships and ports', ('156000000:162000000:25000', 'wfm')),
+        ('118 to 137 MHz, aircraft', ('118000000:137000000:8333.333333', 'am')), ('156 to 162 MHz, ships and ports', ('156000000:162000000:25000', 'wfm')),
         ('446 to 446.2 MHz, walkie-talkies', ('446006250:446193750:12500', 'fm')), ('26.965 to 27.405 MHz, CB radio', ('26965000:27405000:10000', 'fm')),
         ('144 to 146 MHz, radio amateurs', ('144000000:146000000:12500', 'fm')), ('430 to 440 MHz, radio amateurs', ('430000000:440000000:12500', 'fm')),
         ('146 to 156 MHz, two-way radio', ('146000000:156000000:6250', 'fm')), ('440 to 470 MHz, two-way radio', ('440000000:470000000:6250', 'fm')),
@@ -1607,7 +1607,7 @@ class Tools:
                 self.goes_on, self.passes = s['passes'] == 'next', 0
                 self.receive(lambda out: self.follow(t, command(d, self.still(t, d, s), freq, out), out, s['listens']))
             else:
-                self.follow(t, command(d, s, freq, tmp), tmp, s['listens'])
+                self.follow(t, command(d, s, freq, tmp), tmp, s['listens'], s if t.live else None)
         except Exception as e:           # whatever happens, the scans get the dongle back
             self.say('Something went wrong: %s' % e)
         finally:
@@ -1650,7 +1650,7 @@ class Tools:
             if self.ending.is_set() or not self.passed:
                 return
 
-    def follow(self, t: Tool, commands: list[list[str]], tmp: Path, where: str) -> None:
+    def follow(self, t: Tool, commands: list[list[str]], tmp: Path, where: str, live: Settings | None = None) -> None:
         feed, self.mark = None, uuid.uuid4().hex
         env = {**os.environ, 'SDR_TOOL': self.mark}
         first = {True: subprocess.PIPE, False: subprocess.DEVNULL}[t.live]      # a live tool takes words from the page
@@ -1665,6 +1665,7 @@ class Tools:
         threading.Thread(target=self.sweep_after, args=(self.procs[-1], self.mark), daemon=True).start()
         if self.ending.is_set():          # stopped while it was starting
             return
+        self.catch_up(live)
         if t.watch:
             threading.Thread(target=self.look_at, args=(t.watch, tmp), daemon=True).start()
         self.say('Listening' + (' on ' + where if where else ''))
@@ -1774,10 +1775,10 @@ class Tools:
         if word not in BUTTONS:
             raise ValueError('Unknown request')
         with self.lock:
+            if word == 'skip' and len(self.conf['skipped']) >= 1000:
+                raise ValueError('There are 1000 skipped channels. Put some back first.')
             self.pass_on(str(word) if word == 'go' else '%s %.5f' % (word, self.channel(mhz)))
             if word == 'skip' and self.channel(mhz) not in self.conf['skipped']:
-                if len(self.conf['skipped']) >= 1000:
-                    raise ValueError('There are 1000 skipped channels. Put some back first.')
                 self.conf['skipped'] = sorted([*self.conf['skipped'], self.channel(mhz)])
                 self.write()
 
@@ -1800,6 +1801,18 @@ class Tools:
             self.write()
             if self.id and TOOLS[self.id].live and self.procs:
                 self.pass_on('%s %d' % (what, value))
+
+    def catch_up(self, s: Settings | None) -> None:
+        """What someone changed while the live tool waited for the dongle."""
+        if not s:                         # not a live tool
+            return
+        with self.lock:
+            late = ['%s %d' % (k, self.conf[k]) for k in LIVE if self.conf[k] != s[k]]
+            for x in s['skipped'].split(',') if s['skipped'] else []:
+                if float(x) not in self.conf['skipped']:
+                    late.append('back ' + x)
+            for word in late:
+                self.pass_on(word)
 
     def pass_on(self, word: str) -> None:
         """To the live tool that runs."""

@@ -50,7 +50,7 @@ Never done this before, or does something not work? The [step-by-step guide](doc
 
 ## Tools
 
-One dongle, many uses. Start a tool in the page, and the scan makes room for it. Stop the tool, and the scan goes on.
+One dongle, many uses. Start a tool in the page, and the scan makes room for it. Choose Resume scan, and the scan goes on.
 
 | Tool | What you see | Program |
 | --- | --- | --- |

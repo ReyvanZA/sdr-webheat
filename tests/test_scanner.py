@@ -163,6 +163,11 @@ class Buttons(unittest.TestCase):
             out = run([(124.3e6, 'am', *ALWAYS)], AIR, 'am', 14, press=[(4, 'next 124.3')])
         self.assertEqual([where(out, t)['state'] for t in (7, 13)], ['scan', 'on'], 'also when it never stops')
 
+    def test_skip_on_a_locked_signal_without_a_voice_says_only_that(self):
+        out = run([(120e6, 'tone', *ALWAYS)], AIR, 'am', 12, press=[(1, 'hold 120'), (6, 'skip 120'), (8, 'back 120')])
+        self.assertEqual(told(out, 'dull'), [120.0], 'only the second stop')
+        self.assertEqual(where(out, 9)['mhz'], 120.0, 'it comes back at once')
+
     def test_the_log_follows_a_locked_frequency(self):
         out = run([(124.3e6, 'am', 1, 4), (124.3e6, 'am', 8, 11)], AIR, 'am', 15, press=[(3.5, 'hold 124.3'), (14, 'go')])
         self.assertEqual([next(iter(x)) for _, x in out if 'state' not in x and 'sound' not in x], ['voice', 'lock', 'heard', 'voice', 'heard', 'free'])
@@ -340,7 +345,7 @@ class InTheApp(unittest.TestCase):
             self.assertEqual(a.ask('tool/sound')[0], 409)
             self.assertFalse(list(a.data.glob('commands.log.dongle*')))
             c, = [c for c in a.commands() if c.startswith('radio')]
-            self.assertEqual(c, 'radio -d 0 -f 118000000:137000000:8333.333 -m am -l 12 -n 1 -w 1 -g 29.7')
+            self.assertEqual(c, 'radio -d 0 -f 118000000:137000000:8333.333333 -m am -l 12 -n 1 -w 1 -g 29.7')
 
     def test_an_open_page_gets_the_end_when_the_tool_stops(self):
         with App() as a:
@@ -371,10 +376,10 @@ class InTheApp(unittest.TestCase):
             a.ask('tool/start', {'id': 'scanner'})
             a.until(lambda: any(c.startswith('radio') for c in a.commands()), 'the start')
             a.ask('tool/stop', {})
-            self.assertEqual(a.commands()[-1], 'radio -d 0 -f 118000000:125000000:8333.333 -m am -l 12 -n 1 -w 4 -a -g 29.7 -p 5')
+            self.assertEqual(a.commands()[-1], 'radio -d 0 -f 118000000:125000000:8333.333333 -m am -l 12 -n 1 -w 4 -a -g 29.7 -p 5')
             self.assertEqual(save([450, 455], mode='wfm')[0], 200)
             a.ask('tool/start', {'id': 'scanner'})
-            a.until(lambda: '450000000:455000000:12500.000 -m wfm' in a.commands()[-1], 'the other kind')
+            a.until(lambda: '450000000:455000000:12500.000000 -m wfm' in a.commands()[-1], 'the other kind')
 
     def test_the_page_says_which_kind_of_sound_is_in_use(self):
         with App() as a:
@@ -429,6 +434,20 @@ class InTheApp(unittest.TestCase):
             self.assertFalse(next(t for t in a.ask('tool')[1]['tools'] if t['id'] == 'scanner')['waits'], 'nothing to apply')
             a.ask('tool/stop', {})
             self.assertEqual(a.ask('tool')[1]['squelch'], 40)
+
+    def test_what_changes_while_it_waits_for_the_dongle_counts(self):
+        with App() as a:
+            a.ask('tool/live', {'what': 'squelch', 'value': 40})
+            a.ask('start', {'band': '9', 'minutes': 2})
+            a.scanning()
+            a.ask('tool/start', {'id': 'scanner', 'stop_scan': True})
+            a.ask('tool/live', {'what': 'squelch', 'value': 12})
+            a.until(lambda: any('124.3 MHz: voice' in x[2] for x in a.ask('tool')[1]['log']), 'the voice, which is weaker than 40 dB')
+        s, sent = {'squelch': 12, 'clean': 1, 'skipped': '120.00000,124.30000'}, []
+        t = tools.Tools({'squelch': 20, 'clean': 1, 'skipped': [120.0]}, lambda: None, mock.Mock(), mock.Mock(), '', a.data)
+        with mock.patch.object(t, 'pass_on', sent.append):
+            t.catch_up(s)
+        self.assertEqual(sent, ['squelch 20', 'back 124.30000'])
 
     def test_noise_reduction_is_kept(self):
         with App() as a:
