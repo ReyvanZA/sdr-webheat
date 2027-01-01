@@ -1,0 +1,137 @@
+"""The analysis of one band or signal, asked for on 31 December 2026. Logs are written here, so the right answer is known."""
+import datetime
+import gzip
+import json
+import random
+import unittest
+
+from helper import App
+
+DAY = datetime.datetime(2026, 5, 4)
+CARRIER, BURST, NEAR = 445.05, 446.05, 460.05     # MHz: always there, comes and goes, and one in another band
+
+
+def log(path, start, lines, on, sec=60, lo=430, hi=470, skip=(), dip=0):
+    """Steps of 100 kHz, one line per sec seconds. on(i): is BURST on the air during line i?"""
+    rnd = random.Random(2)
+    with gzip.open(path, 'wt') as g:
+        for i in range(lines):
+            if i in skip:
+                continue
+            t = (start + datetime.timedelta(seconds=sec * (i + 1))).strftime('%Y-%m-%d, %H:%M:%S')     # written at the end of the line
+            for a in range(lo, hi, 2):
+                v = [-20 + rnd.random() - (dip if k in (0, 19) else 0) + (15 if abs(a + (k + .5) / 10 - CARRIER) < .01 else 0)
+                     + (20 if on(i) and abs(a + (k + .5) / 10 - BURST) < .01 else 0)
+                     + (20 if i % 2 and abs(a + (k + .5) / 10 - NEAR) < .01 else 0) for k in range(20)]
+                g.write(', '.join([t, str(a * 10**6), str((a + 2) * 10**6), '100000', '10', *('%.2f' % x for x in v)]) + '\n')
+
+
+class Analysis(unittest.TestCase):
+    def ask(self, a, name, lo, hi):
+        code, r = a.ask('analysis/%s.png?lo=%s&hi=%s' % (name, lo, hi))
+        self.assertEqual(code, 200, r)
+        return r
+
+    def put(self, a, name, *rest, **more):
+        log(a.data / 'kept' / (name + '.csv.gz'), *rest, **more)
+        (a.data / 'maps' / (name + '.png')).write_bytes(b'x')
+
+    def test_time_on_air_per_quarter_and_each_time_that_it_was_heard(self):
+        with App() as a:    # 06:00 to 08:00. On air 06:30 to 06:40, and 07:15 to 07:16
+            self.put(a, 'Test_1', DAY.replace(hour=6), 120, lambda i: 30 <= i < 40 or i == 75)
+            r = self.ask(a, 'Test_1', 446, 446.2)
+            got = {i: b[:2] for i, b in enumerate(r['blocks']) if b}
+            self.assertEqual(got, {24: [900, 0], 25: [900, 0], 26: [900, 600], 27: [900, 0], 28: [900, 0], 29: [900, 60], 30: [900, 0], 31: [900, 0]})
+            self.assertEqual([(t[0][11:], t[1][11:], t[2], t[4], t[5]) for t in r['times']],
+                             [('06:30:00', '06:40:00', 600, None, False), ('07:15:00', '07:16:00', 60, 2100, False)])
+            self.assertFalse(r['steady'])
+            self.assertGreater(r['blocks'][26][3], -1)      # the peak
+            self.assertLess(r['blocks'][24][3], -17)
+
+    def test_a_steady_signal_does_not_hide_what_comes_and_goes(self):
+        with App() as a:
+            self.put(a, 'Test_1', DAY, 60, lambda i: 10 <= i < 20)
+            both = self.ask(a, 'Test_1', 445, 446.2)        # the carrier is in it, and is left out
+            self.assertEqual((sum(b[1] for b in both['blocks'] if b), both['steady']), (600, False))
+            self.assertGreater(both['share'], 0)
+            alone = self.ask(a, 'Test_1', 445, 445.1)
+            self.assertEqual((sum(b[1] for b in alone['blocks'] if b), alone['steady'], alone['count'], alone['times'][0][5]), (3600, True, 1, True))
+            empty = self.ask(a, 'Test_1', 440, 442)
+            self.assertEqual((empty['count'], empty['times']), (0, []))
+
+    def test_an_interrupted_scan_does_not_count_the_gap(self):
+        with App() as a:    # lines 20 to 39 are missing, and it was on just before and after
+            self.put(a, 'Test_1', DAY, 60, lambda i: 18 <= i < 42, skip=range(20, 40))
+            r = self.ask(a, 'Test_1', 446, 446.2)
+            self.assertEqual(sum(b[0] for b in r['blocks'] if b), 40 * 60)
+            self.assertEqual([(t[2], t[4], t[5]) for t in r['times']], [(120, None, True), (120, None, True)])
+
+    def test_a_day_plan_adds_its_scans_and_shows_what_was_not_scanned(self):
+        with App() as a:
+            for hour, lo, hi in ((0, 430, 470), (6, 100, 140), (12, 430, 470)):
+                name = 'daily-%d-to-%d-MHz_2026-05-04_%02d00' % (lo, hi, hour)
+                self.put(a, name, DAY.replace(hour=hour), 60, lambda i: 10 <= i < 20, lo=lo, hi=hi)
+            (a.data / 'maps' / 'daily-Plan_2026-05-04.png').write_bytes(b'x')
+            r = self.ask(a, 'daily-Plan_2026-05-04', 446, 446.2)
+            self.assertEqual([i for i, b in enumerate(r['blocks']) if b], [0, 1, 2, 3, 48, 49, 50, 51])
+            self.assertEqual((r['scans'], [t[0][11:] for t in r['times']]), (2, ['00:10:00', '12:10:00']))
+            self.assertEqual(self.ask(a, 'daily-100-to-140-MHz_2026-05-04_0600', 446, 446.2)['scans'], 0)
+
+    def test_it_agrees_with_the_list_of_signals(self):
+        with App(FAKE_SECONDS='1') as a:
+            a.ask('start', {'band': '9', 'minutes': 2})
+            m = a.until(lambda: not a.state()['job'] and a.state()['maps'], 'the map')[0]
+            found = a.ask('signals/' + m['name'])[1]['signals']
+            self.assertTrue(found)
+            for s in found:
+                r = self.ask(a, m['name'][:-4], s['lo'], s['hi'])
+                self.assertEqual(r['steady'], s['kind'] == 'always')
+                if s['kind'] == 'burst':
+                    self.assertEqual(r['count'], s['times'])
+
+    def test_it_agrees_at_the_edge_of_a_wide_scan(self):
+        with App() as a:    # the dongle hears less at the edges of each part; without a correction that hides the signal
+            log(a.data / 'raw' / 'Wide_1.csv.gz', DAY, 40, lambda i: 10 <= i < 20 or i == 30, lo=444, hi=700, dip=16)
+            a.stop()
+            a.start()       # a log that was cut short is finished at the start
+            m = a.until(lambda: a.state()['maps'], 'the map')[0]
+            s = next(s for s in a.ask('signals/' + m['name'])[1]['signals'] if s['lo'] <= BURST <= s['hi'])
+            r = self.ask(a, 'Wide_1', s['lo'], s['hi'])
+            self.assertEqual((r['count'], sum(b[1] for b in r['blocks'] if b)), (s['times'], s['seen'] * 60))
+            self.assertAlmostEqual(max(t[3] for t in r['times']), s['db'], delta=.5)
+
+    def test_the_page_knows_which_scans_have_a_log(self):
+        with App() as a:    # also the newest one, and the one that runs now
+            self.put(a, 'Test_1', DAY, 10, lambda i: False)
+            self.assertEqual([m['log'] for m in a.state()['maps']], [True])
+            (a.data / 'kept' / 'Test_1.csv.gz').rename(a.data / 'raw' / 'Test_1.csv.gz')
+            self.assertEqual([(m['log'], m['raws']) for m in a.state()['maps']], [(True, [])])
+            (a.data / 'raw' / 'Test_1.csv.gz').unlink()
+            self.assertEqual([m['log'] for m in a.state()['maps']], [False])
+
+    def test_wrong_questions_get_a_plain_answer(self):
+        with App() as a:
+            self.put(a, 'Test_1', DAY, 4, lambda i: False)
+            self.assertEqual([self.ask(a, 'Test_1', 446, 446.2)[k] for k in ('scans', 'short')], [0, 1])
+            for q in ('', '?lo=446', '?lo=447&hi=446', '?lo=1;ls&hi=3', '?lo=nan&hi=inf', '?lo=100&hi=9000', '?lo=--clip&hi=3'):
+                self.assertEqual(a.ask('analysis/Test_1.png' + q)[0], 400, q)
+            self.assertEqual(a.ask('analysis/Nothing.png?lo=1&hi=2')[0], 404)
+            (a.data / 'kept' / 'Test_1.csv.gz').unlink()      # an old log goes, its map stays
+            code, r = a.ask('analysis/Test_1.png?lo=446&hi=446.2')
+            self.assertEqual(code, 400)
+            self.assertIn('raw log', r['error'])
+
+    def test_it_waits_for_nothing_and_changes_nothing_while_a_scan_runs(self):
+        with App() as a:
+            self.put(a, 'Test_1', DAY, 60, lambda i: 10 <= i < 20)
+            before = (a.data / 'kept' / 'Test_1.csv.gz').read_bytes()
+            a.ask('start', {'band': '9', 'minutes': 10})
+            a.scanning()
+            self.assertEqual(self.ask(a, 'Test_1', 446, 446.2)['count'], 1)
+            self.assertEqual(a.state()['job']['phase'], 'scanning')
+            self.assertEqual((a.data / 'kept' / 'Test_1.csv.gz').read_bytes(), before)
+            self.assertEqual(json.dumps(a.commands()).count('rtl_power'), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

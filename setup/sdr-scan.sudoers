@@ -1,0 +1,1 @@
+sdrscan ALL=(root) NOPASSWD: /usr/bin/systemctl restart openwebrx

@@ -1,0 +1,217 @@
+"""The decoders of round three, and what the page needs to match tools with a scan."""
+import base64
+import json
+import sys
+import unittest
+from types import SimpleNamespace
+
+from helper import ROOT, App
+
+sys.path.insert(0, str(ROOT / 'sdr-scan'))
+import tools  # noqa: E402
+
+NEW = {'rds': 'redsea', 'vdl2': 'dumpvdl2', 'aprs': 'direwolf', 'lora': 'rtl_lora', 'beacons': 'dec406_scan', 'voice': 'dsd-fme', 'navigation': 'voracious'}
+
+
+def lines(a):
+    return [x[2] for x in a.ask('tool')[1]['log']]
+
+
+class NewTools(unittest.TestCase):
+    def test_each_one_starts_shows_text_and_gives_the_dongle_back(self):
+        expect = {'rds': 'Station: TEST FM, Pop music', 'vdl2': 'flight XX1234, XX-TST: TEST MESSAGE', 'aprs': 'N0CALL-9: Test position',
+                  'lora': 'Text, 12.5 dB: Hello', 'beacons': 'TEST signal of a beacon: Exampleland, EPIRB, at 10.00000, 20.00000',
+                  'navigation': 'Beacon ARL: direction 115° from the beacon, good signal',
+                  'voice': 'DMR [SLOT1] slot2 | Color Code=01'}
+        with App() as a:
+            for tool, text in expect.items():
+                self.assertEqual(a.ask('tool/start', {'id': tool})[0], 200, tool)
+                a.until(lambda t=text: t in lines(a), 'the text of ' + tool)
+                self.assertTrue([c for c in a.commands() if c.startswith(NEW[tool] + ' ')], tool)
+                a.ask('tool/stop', {})
+                self.assertEqual(a.ask('tool')[1]['running'], '')
+            self.assertFalse([c for c in a.commands() if 'CLASH' in c])
+
+    def test_the_settings_of_the_dongle_reach_every_new_tool(self):
+        want = {'rds': ('rtl_fm', '-g 19.7', '-p 5', '-T'), 'vdl2': ('dumpvdl2', '--gain 19.7', '--correction 5', '--bias 1'),
+                'aprs': ('rtl_fm', '-g 19.7', '-p 5', '-T'), 'lora': ('rtl_lora', '-g 19.7', '--center-freq 869520652 ', '-T'),
+                'beacons': ('dec406_scan', '406.1M 20 5'), 'voice': ('dsd-fme', ':20:5:12'),
+                'navigation': ('voracious', 'rtlsdr://?serial=00000001&gain=19.7&bias_tee=false --vor-freq 107.999460')}
+        with App() as a:
+            a.ask('settings', {'serial': '00000001', 'values': {'gain': '19.7', 'ppm': '5', 'bias': 'on'}, 'sure': ['bias']})
+            for tool, (program, *parts) in want.items():
+                a.ask('tool/start', {'id': tool})
+                c = a.until(lambda p=program: [c for c in a.commands() if c.startswith(p + ' ')], tool)[-1]
+                a.ask('tool/stop', {})
+                for x in parts:
+                    self.assertIn(x, c, tool)
+
+    def test_a_tool_that_cannot_give_power_says_so(self):
+        for tool in ('voice', 'navigation'):
+            with App() as a:
+                a.ask('settings', {'serial': '00000001', 'values': {'bias': 'on'}, 'sure': ['bias']})
+                a.ask('tool/start', {'id': tool})
+                a.until(lambda a=a: any('cannot put power' in x for x in lines(a)), 'the remark')
+
+    def test_beacons_never_start_beside_a_second_dongle(self):
+        # dec406 resets every dongle that it finds, and that would break a scan on the other one
+        with App(FAKE_DONGLES='A,B') as a:
+            code, r = a.ask('tool/start', {'id': 'beacons'})
+            self.assertEqual(code, 400)
+            self.assertIn('only one dongle', r['error'])
+            self.assertFalse([c for c in a.commands() if c.startswith('dec406')])
+        with self.assertRaises(ValueError):        # the list failed, so there can be two
+            tools.check_beacons(tools.Dongle(0, ''), [])
+
+    def test_voice_refuses_a_dongle_that_it_would_mix_up(self):
+        # DSD-FME takes 1 for the serial number 00000001 as well as for the second dongle
+        for dongles, chosen, code in (('00000001,B', 'B', 400), ('00000001,B', '00000001', 200), ('A,B', 'B', 200)):
+            with App(FAKE_DONGLES=dongles) as a:
+                a.ask('settings?look')
+                a.ask('tool/config', {'id': 'voice', 'dongle': chosen})
+                self.assertEqual(a.ask('tool/start', {'id': 'voice'})[0], code, (dongles, chosen))
+
+    def test_navigation_takes_a_dongle_by_its_serial_number_or_refuses(self):
+        # voracious counts the dongles in another order than the other tools, so a number could be the dongle of a scan
+        for dongles, chosen, code, want in (('A,B', 'B', 200, 'rtlsdr://?serial=B&'), ('A,A', 'A', 400, ''), ('A,x&y', 'x&y', 400, ''), ('x&y', 'x&y', 200, 'rtlsdr://0?gain')):
+            with App(FAKE_DONGLES=dongles) as a:
+                a.ask('settings?look')
+                a.ask('tool/config', {'id': 'navigation', 'dongle': chosen})
+                self.assertEqual(a.ask('tool/start', {'id': 'navigation'})[0], code, (dongles, chosen))
+                if want:
+                    c = a.until(lambda a=a: [c for c in a.commands() if c.startswith('voracious')], 'the tool')
+                    self.assertIn(want, c[0])
+        with self.assertRaises(ValueError):        # the list failed, so there can be two
+            tools.check_navigation(tools.Dongle(0, ''), [])
+
+    def test_navigation_makes_room_for_a_scan_and_gives_the_dongle_back(self):
+        with App() as a:
+            a.ask('daily', {'on': True})
+            a.scanning()
+            self.assertEqual(a.ask('tool/start', {'id': 'navigation'})[0], 409)          # it asks first
+            self.assertEqual(a.ask('tool/start', {'id': 'navigation', 'stop_scan': True})[0], 200)
+            a.until(lambda: any(x.startswith('Beacon ARL') for x in lines(a)), 'the beacon')
+            a.ask('tool/stop', {'resume': True})
+            a.until(lambda: (a.state()['job'] or {}).get('phase') == 'scanning', 'the scan to resume')
+            self.assertFalse([c for c in a.commands() if 'CLASH' in c])
+
+    def test_the_position_tool_opens_no_ports_and_cannot_send(self):
+        with App() as a:
+            a.ask('tool/start', {'id': 'aprs'})
+            conf = a.until(lambda: (a.data / 'tool' / 'direwolf.conf').read_text() if (a.data / 'tool' / 'direwolf.conf').exists() else '', 'its settings')
+            for x in ('AGWPORT 0', 'KISSPORT 0', 'ADEVICE stdin null'):
+                self.assertIn(x, conf)
+
+    def test_a_line_that_repeats_all_the_time_does_not_fill_the_log(self):
+        with App() as a:
+            a.ask('tool/start', {'id': 'voice'})
+            a.until(lambda: len([c for c in lines(a) if 'DMR' in c]) >= 1, 'a line')
+            a.until(lambda: 'Second call' in ' '.join(lines(a)) or len(lines(a)) >= 3, 'more', 5)
+            import time
+            time.sleep(1.5)            # the stand-in repeats every 0.3 seconds
+            self.assertEqual(len([c for c in lines(a) if 'DMR' in c]), 1)
+
+
+class Reading(unittest.TestCase):
+    def test_radio_text(self):
+        self.assertEqual(tools.read_rds('{"pi":"0xD3C2","group":"2A","radiotext":"A song by a band","tp":false}'), 'Text: A song by a band')
+        self.assertEqual(tools.read_rds('{"pi":"0xD3C2","group":"3A"}'), '')
+
+    def test_aircraft_data(self):
+        self.assertEqual(tools.read_vdl2('{"vdl2":{"avlc":{"src":{"addr":"4845F2","type":"Aircraft"},"frame_type":"S"}}}'), 'Aircraft 4845F2: heard, without a message')
+        self.assertEqual(tools.read_vdl2('{"vdl2":{"avlc":{"src":{"addr":"10AB12","type":"Ground station"}}}}'), '')
+        self.assertEqual(tools.read_vdl2('[]'), '')
+
+    def test_lora(self):
+        def packet(b):
+            return tools.read_lora(json.dumps({'packet': base64.b64encode(b).decode(), 'len': len(b), 'snr_db': -3.0}))
+        self.assertEqual(packet(b'<\xff\x01N0CALL-7>APLT00:!1000.00N'), 'Text, -3.0 dB: N0CALL-7>APLT00:!1000.00N')
+        self.assertEqual(packet(b'\xff\xff\xff\xff\x01\x02'), 'Packet of 6 bytes, -3.0 dB: ff ff ff ff 01 02')
+        self.assertEqual(tools.read_lora('{"packet":"%%%","len":1,"snr_db":1}'), '')
+
+    def test_beacons(self):
+        self.assertEqual(tools.read_beacon('{"event":"status"}'), '')
+        for x in ('<7>[fgb_iq] burst=3 FSYNC FAIL best=9', 'sh: 1: lsusb: not found'):
+            self.assertEqual(tools.read_beacon(x), '')
+        self.assertEqual(tools.read_beacon('ERROR: failed to open RTL-SDR'), 'ERROR: failed to open RTL-SDR')
+        self.assertEqual(tools.read_beacon('{"event":"rejected"}'), 'A signal that could not be read')
+        self.assertEqual(tools.read_beacon('{"event":"frame","country_name":"France","position":null}'), 'Beacon: France')
+
+    def test_navigation(self):
+        def said(**d):     # the numbers of the program itself, on simulated signals
+            return tools.read_navigation(json.dumps({'radial_deg': 250.08, 'ident': None, **d, 'signal_quality': {'lock_quality': d.pop('lock', '9.63e-1')}}))
+        self.assertEqual(said(ident='KLO'), 'Beacon KLO: direction 250° from the beacon, good signal')
+        self.assertEqual(said(radial_deg=359.7), 'Beacon: direction 0° from the beacon, good signal')
+        self.assertEqual(said(lock='5.01e-1'), 'Beacon: direction 250° from the beacon, weak signal')
+        for lock in ('4.37e-3', '1.51e-1', 'NaN'):     # noise, or a beacon that drowns in it: the direction and the name mean nothing
+            self.assertEqual(said(lock=lock, ident='XYZ'), 'No clear beacon')
+        for x in ({'radial_deg': None}, {'radial_deg': 1e999}, {'lock': 'x'}):
+            self.assertEqual(said(**x), '', x)
+        error = 'Error: Custom { kind: Other, error: "RTL-SDR error: failed to open USB device" }'
+        self.assertEqual(tools.read_navigation(error), error)
+
+    def test_navigation_shows_at_once_that_a_beacon_goes_and_comes_back(self):
+        # a line that repeats must not be left out here: the last line is the state now
+        said: list[str] = []
+        out = [json.dumps({'radial_deg': 115.1, 'ident': 'ARL', 'signal_quality': {'lock_quality': x}}) for x in ('9.9e-1', '4.3e-3', '9.9e-1')]
+        tools.Tools.relay(SimpleNamespace(say=lambda text, found: said.append(text)), tools.TOOLS['navigation'], out, '')
+        good = 'Beacon ARL: direction 115° from the beacon, good signal'
+        self.assertEqual(said, [good, 'No clear beacon', good])
+
+    def test_navigation_has_the_channels_of_beacons_and_not_those_of_landing_beams(self):
+        have = [x[0] for x in tools.TOOLS['navigation'].freqs]
+        self.assertEqual((len(have), have[0], have[-1]), (160, '108.00 MHz', '117.95 MHz'))
+        self.assertTrue({'108.05 MHz', '108.20 MHz', '111.85 MHz', '112.10 MHz'} <= set(have))
+        self.assertFalse({'108.10 MHz', '108.15 MHz', '111.95 MHz'} & set(have))
+
+    def test_voice(self):
+        self.assertEqual(tools.read_voice('\x1b[33m SLOT 1 TGT=99 SRC=1234 \x1b[0m'), 'SLOT 1 TGT=99 SRC=1234')
+        for x in ('20:00:00 Sync: no sync', '', 'Digital Speech Decoder'):
+            self.assertEqual(tools.read_voice(x), '')
+
+    def test_broken_text_is_never_an_error(self):
+        for t in tools.TOOLS.values():
+            for x in ('', 'x', '{', '[]', '1', 'null', '{}', '\x00\xff', '{"vdl2":1}', '{"event":"frame","position":1}', '{"packet":1}'):
+                self.assertIsInstance(t.read(x), str, (t.id, x))
+
+
+class Page(unittest.TestCase):
+    def test_the_page_and_the_installer_give_no_legal_advice(self):
+        # people use it all over the world. Only the installation guide says that this is up to them
+        import re
+        for f in ('sdr-scan/tools.py', 'sdr-scan/index.html', 'install.sh', 'README.md', 'docs/using.md'):
+            self.assertIsNone(re.search(r'your country|private details|other people|can be private', (ROOT / f).read_text()), f)
+        self.assertIn('Your responsibility', (ROOT / 'docs/install.md').read_text())
+
+    def test_every_tool_has_a_group_and_says_where_it_listens(self):
+        for t in tools.TOOLS.values():
+            self.assertIn(t.group, tools.GROUPS, t.id)
+            self.assertEqual(not t.spots, t.id == 'webrx', t.id)
+            for lo, hi in t.spots:
+                self.assertTrue(.5 <= lo < hi <= 1766, t.id)        # below 24: with direct sampling
+
+    def test_the_page_gets_the_spots_the_group_and_the_port_for_sdrpp(self):
+        with App() as a:
+            r = {t['id']: t for t in a.ask('tool')[1]['tools']}
+        self.assertEqual(r['voice']['group'], 'Pagers, voice and amateur radio')
+        self.assertEqual(r['aircraft']['spots'], [[1088, 1092]])
+        self.assertEqual({k for k, t in r.items() if t['sdrpp']}, {'voice', 'aprs'})
+        self.assertIn('7355', r['voice']['sdrpp'])
+
+    def test_each_choice_of_frequency_lies_in_a_spot(self):
+        import re
+        for t in tools.TOOLS.values():
+            for text, _ in t.freqs:
+                for x in re.findall(r'\d+\.\d+|\b1090\b', text):
+                    self.assertTrue(any(lo <= float(x) <= hi for lo, hi in t.spots), (t.id, text))
+
+    def test_the_installer_knows_every_tool(self):
+        text = (ROOT / 'install.sh').read_text()
+        for t in tools.TOOLS.values():
+            self.assertTrue('--with-%s ' % t.flag in text, t.flag)
+            for p in t.needs if t.id in NEW else ():
+                self.assertTrue(p == 'rtl_fm' or '=%s' % p in text, p)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,9 @@
+[sdr]
+sdr_quantity = 1
+[sdr_1]
+device_idx = 0
+[sondehub]
+# a comment
+sondehub_enabled = True
+[aprs]
+station_beacon_icon = /`

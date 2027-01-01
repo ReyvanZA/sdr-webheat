@@ -1,0 +1,101 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 0}
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy python3-pil python3-venv shellcheck
+      - run: make -C tests setup PY=/usr/bin/python3
+      - run: make -C tests check PY=/usr/bin/python3
+  install:
+    # a real installation on a clean machine, without a dongle
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo ./install.sh --yes --port 8088
+      - run: sudo touch /var/lib/sdr-scan/keep-me
+      - run: sudo ./install.sh --with-rtl433 --with-dump1090 --with-ais-catcher --with-multimon-ng --with-radiosonde --with-wmbusmeters --with-acarsdec --with-redsea --with-dumpvdl2 --with-direwolf --with-rxx-lora --with-dec406 --with-dsd-fme --with-dumphfdl --with-masts --with-voracious
+      - name: the page sees the tools, and no tool runs by itself
+        run: |
+          curl -fsS localhost:8088/tool | python3 -c 'import json,sys; d={t["id"]: t["installed"] for t in json.load(sys.stdin)["tools"]}; print(d); assert d == {"webrx": False, "rtl433": True, "aircraft": True, "ships": True, "pagers": True, "sondes": True, "meters": True, "acars": True, "rds": True, "vdl2": True, "aprs": True, "lora": True, "beacons": True, "voice": True, "satellites": False, "masts": True, "hfdl": True, "navigation": True}'
+          ! systemctl is-active dump1090-fa direwolf
+          ! pgrep -a 'AIS-catcher|dump1090|auto_rx|direwolf'
+          test -e /var/lib/sdr-scan/keep-me
+          grep -qx SDR_PORT=8088 /etc/default/sdr-scan
+      - name: a used port and a risky number of days are refused, and nothing changes
+        run: |
+          python3 -m http.server 8077 & sleep 1
+          ! sudo ./install.sh --yes --port 8077
+          ! sudo ./install.sh --keep-days 2 < /dev/null
+          grep -qx SDR_PORT=8088 /etc/default/sdr-scan && grep -qx SDR_KEEP_DAYS=180 /etc/default/sdr-scan
+          curl -fsS localhost:8088/state > /dev/null
+      - name: a number of days given to the installer is used
+        run: |
+          sudo ./install.sh --yes --keep-days 200
+          curl -fsS localhost:8088/settings | python3 -c 'import json,sys; assert json.load(sys.stdin)["days"]["value"] == "200"'
+      - name: the built programs run
+        run: |
+          wmbusmeters --version
+          dumpvdl2 --help 2>&1 | grep -q -- --bias
+          python3 tests/shortwave-tools.py
+          sh tests/built-tools.sh
+          rtl_wmbus -h 2>&1 | head -3
+          sudo -u sdrscan radiosonde-auto-rx --help | head -5
+          for p in dump1090-fa acarsdec redsea dumpvdl2 dumphfdl direwolf; do ldd "$(command -v $p)" | grep 'not found' && exit 1; done; true
+      - name: a tool is built again only when its version in the script changed
+        run: |
+          V=/var/lib/sdr-webheat-versions; cat $V
+          at() { stat -c %Y:%i "/usr/local/bin/$1"; }
+          beacons=$(at dec406_scan) lora=$(at rtl_lora)
+          cp $V /tmp/versions
+          sudo rm $V                       # as on a computer where nothing was written down yet
+          sudo ./install.sh --yes
+          diff <(sort $V) <(sort /tmp/versions)
+          test "$beacons $lora" = "$(at dec406_scan) $(at rtl_lora)"
+          sudo sed -i 's/^dec406=.*/dec406=moricef\/dec406\/archive\/0000000000000000000000000000000000000000/; s/^radiosonde=.*/radiosonde=older/' $V
+          sudo ./install.sh --yes
+          diff <(sort $V) <(sort /tmp/versions)
+          test "$beacons" != "$(at dec406_scan)" && test "$lora" = "$(at rtl_lora)"
+          sudo -u sdrscan radiosonde-auto-rx --help | head -5
+          ! ls -d /opt/radiosonde_auto_rx.*
+          test -e /var/lib/sdr-scan/keep-me
+          sh tests/built-tools.sh
+      - name: looking for newer versions, at the real GitHub (only shown, because it can refuse when many ask)
+        run: |
+          curl -fsS localhost:8088/updates -H 'Content-Type: application/json' -d '{"on": true}' > /dev/null; sleep 20
+          curl -fsS localhost:8088/tool | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["updates"], indent=1))'
+          journalctl -u sdr-scan | grep updates: || true
+      - run: sudo ./install.sh --uninstall && test -e /var/lib/sdr-scan/keep-me
+  debian:
+    # Debian 13, with a stand-in for systemd
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v5
+      - run: apt-get update && apt-get install -y python3 procps iproute2 && install -m 755 tests/systemctl /usr/local/bin/systemctl
+      - run: ./install.sh --yes --port 8088
+      - run: df -k --output=used / | tail -1 > /tmp/before
+      - name: the tools that are built, and what they weigh
+        run: |
+          for t in wmbusmeters radiosonde rxx-lora dec406 dsd-fme masts voracious; do
+              ./install.sh --with-$t; apt-get clean
+              echo "SIZE $t: $(( ($(df -k --output=used / | tail -1) - $(cat /tmp/before)) / 1024 )) MB"
+              df -k --output=used / | tail -1 > /tmp/before
+          done
+          if command -v g++ || command -v cargo || ls -d /var/tmp/tmp.*; then echo 'something for building stayed behind'; exit 1; fi
+          du -sh /opt/radiosonde_auto_rx/* /usr/local/bin/*
+          ./install.sh --with-satdump; apt-get clean
+          echo "SIZE satdump: $(( ($(df -k --output=used / | tail -1) - $(cat /tmp/before)) / 1024 )) MB"
+      - run: ./install.sh --with-rtl433 --with-dump1090 --with-ais-catcher --with-multimon-ng --with-acarsdec --with-redsea --with-dumpvdl2 --with-dumphfdl --with-direwolf
+      - run: |
+          python3 -c 'import json, urllib.request as u; d = {t["id"]: t["installed"] for t in json.load(u.urlopen("http://127.0.0.1:8088/tool"))["tools"]}; print(d); assert all(v or k == "webrx" for k, v in d.items())'
+          wmbusmeters --version
+          dumpvdl2 --help 2>&1 | grep -q -- --bias
+          python3 tests/shortwave-tools.py
+          sh tests/built-tools.sh
+          runuser -u sdrscan -- radiosonde-auto-rx --help | head -5
+          for p in dump1090-fa acarsdec redsea dumpvdl2 dumphfdl direwolf satdump; do ldd "$(command -v $p)" | grep 'not found' && exit 1; done; true

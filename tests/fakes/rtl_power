@@ -1,0 +1,33 @@
+#!/usr/bin/python3
+"""Stands in for rtl_power, and for shortwave.py: writes sweeps with one steady and one short signal, then waits until stopped."""
+import datetime, os, random, signal, sys, time
+a = sys.argv
+log = os.environ.get('FAKE_LOG')
+lock = os.environ.get('FAKE_LOG', '/tmp/x') + '.dongle' + (a[a.index('-d') + 1] if '-d' in a else '0')
+def held():      # like a real dongle: free again when the program that had it was killed. An empty file: held by something else
+    try:
+        pid = open(lock).read()
+    except OSError:
+        return False
+    return not pid or os.path.exists('/proc/' + pid)
+if log:
+    open(log, 'a').write(os.path.basename(a[0]) + ' ' + ' '.join(a[1:]) + '\n')
+if held():
+    open(log, 'a').write('CLASH ' + os.path.basename(a[0]) + '\n'); sys.exit(1)
+open(lock, 'w').write(str(os.getpid()))
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+try:
+    lo, hi, step = (float(x) for x in a[a.index('-f') + 1].split(':'))
+    step = max(step, (hi - lo) / 4000)
+    secs = float(a[a.index('-e') + 1])
+    time.sleep(float(os.environ.get('FAKE_LATE', '0')))      # a long time before the first line
+    t, start, rnd, s = datetime.datetime.now(), time.time(), random.Random(1), 0
+    while time.time() - start < min(secs, float(os.environ.get('FAKE_SECONDS', '1e9'))):
+        for k in range(max(1, round((hi - lo) / 2.5e6))):
+            w = (hi - lo) / max(1, round((hi - lo) / 2.5e6)); a0 = lo + k * w; n = max(4, int(w / step))
+            v = [-20 + rnd.random() + (15 if k == 0 and i == n // 2 else 0) + (25 if k == 0 and i == n // 4 and s in (5, 6, 12) else 0) for i in range(n)]
+            print((t + datetime.timedelta(seconds=10 * s)).strftime('%Y-%m-%d, %H:%M:%S'), a0, a0 + w, w / n, 100, *('%.2f' % x for x in v), sep=', ')
+        sys.stdout.flush(); s += 1
+        time.sleep(0 if s < 20 else .3)
+finally:
+    os.unlink(lock)

@@ -1,0 +1,117 @@
+# Using SDR WebHeat
+
+## Reading a heat map
+
+Frequency runs from left to right and time from top to bottom. Bright means strong.
+
+| View | Use it to |
+| --- | --- |
+| As measured | See the real strength. Strong stations can hide weak ones |
+| Evened out | See weak signals next to strong ones |
+| Only changes | See what comes and goes. Everything that is always there turns dark |
+
+Click a scan in the list above the map to see only that one. Click it again for the whole day. **Past maps** has the older ones, and finds them by frequency, band or comment. **Current map** in the menu brings back the map that you had open, with the band or signal that you selected. For the newest scan, choose **Back to the current map** above a past map.
+
+A dark spot does not prove that nothing was sent. The dongle hears about 2 MHz at a time and hops across the range, so a short burst is easily missed. A narrower range catches more.
+
+## Analysis
+
+Click a band or a signal in the table on the map page, and then **Analyse**. You can also open **Analysis** in the menu, and choose a scan and a band there. The list has the same scans as **Past maps**, and the current one, newest first. When you choose another scan, the band stays the same if that scan has it, so you can compare days. A scan whose raw log is deleted is grey.
+
+| Part | What it shows |
+| --- | --- |
+| Time on air | How much of the scanned time a signal was heard, for each 15 or 30 minutes, 1, 3 or 6 hours of the day |
+| Strength | The average and peak level for the same parts of the day |
+| On and off | Each time that it was heard, how long it lasted and how long it was silent before |
+| Likely match | What this part of the spectrum is mostly used for, and the tools that may fit |
+
+Striped parts of the day were not scanned, or only for a small part. Busiest and quietest leave out blocks that were hardly scanned. In a band, signals that are there most of the time are left out of the time on air, and the page says how much of the band they take. One line of the map is the smallest piece of time, so a shorter transmission can be missed, or look longer than it was.
+
+## Signal index
+
+A list of what is known to send from 500 kHz to 1.8 GHz, with the tool that reads it. Search for a frequency, such as 433.92 or 518 kHz, for a range, such as 430 to 440, or for a word, such as ships. Click a tool to open it. **Live receiver** is for what you listen to, and for the decoders that OpenWebRX+ has itself.
+
+A blue button is another tool, and opens its own site in a new tab. The small text says where that tool runs: in a console, as a web page, or as a program on your desktop. SDR WebHeat does not use these tools for that signal, and they are not tested with it. A few, such as SatDump, are in the app for other signals. Their site says which receiver and aerial they need. Choose **With a link to another tool** to see them all, and **Without any tool** for the signals for which we found nothing.
+
+Below each signal that a tool reads are its mode, such as USB or NFM, and its bandwidth.
+
+The list shows what a frequency is mostly used for in Europe, and not what your dongle heard. Your scans are under **Current map** and **Past maps**.
+
+## Scans
+
+<img src="images/scan-and-settings.png" alt="The windows Scan now and Dongle settings" width="800">
+
+| Choice | What it does |
+| --- | --- |
+| Step size | How fine the frequencies are. Smaller shows more detail, and makes bigger logs |
+| Interval | How much time each line of the map covers. Shorter shows better when a signal started and stopped. Longer shows weak, steady signals better. For the daily scan this is automatic |
+
+**Stop and free the dongle** stops the daily scan for today only. To stop it for good, open **Daily scan** and choose **Turn off**. Your plan is kept.
+
+Compare only maps with the same step size, interval and gain. The page warns you when they differ.
+
+## Dongle settings
+
+| Setting | Default | The page asks "Are you sure?" |
+| --- | --- | --- |
+| Gain | 29.7 dB | above 40 dB. Strong signals can then overload the dongle and show false signals |
+| Frequency correction | 0 ppm | above 100 ppm, or below -100 ppm |
+| Power on the antenna cable (bias tee) | Off | always when you turn it on. It can damage an antenna or a device that is not made for it |
+| Direct sampling | Off | when you choose "On, other dongles". Most dongles need a special connection for it |
+| Days to keep the raw logs | 180 | below 7 or above 730 |
+
+If you keep a risky setting, the page marks it with a caution sign.
+
+**Two dongles.** The settings belong to the serial number of a dongle. Many dongles have the same number, 00000001. If two dongles have the same number, the app keeps the power on both antenna cables off. Give one of them another number with `rtl_eeprom -s SDR1`, and plug it in again. A name such as SDR1 is better than a plain number, because some programs read a plain number as a count.
+
+## Below 24 MHz
+
+An RTL-SDR Blog V3 can also receive shortwave, from 0.5 to 24 MHz. Open **Settings** and set **Direct sampling** to **On, RTL-SDR Blog V3**. Then choose **Own range** in **Scan now** or in the daily plan. Scans above 24 MHz stay the same.
+
+- **Two dongles.** Scans below 24 MHz, and the tool for long-range aircraft, use the dongle that has this turned on by themselves.
+- **Aerial.** A small whip hears almost nothing here. Use a long wire or a loop aerial, outside and away from electronics.
+- **Gain.** It makes no difference here, because the signal does not go through the part of the dongle that has the gain.
+- **Mirror images.** Strong stations also show at the same distance on the other side of 14.4 MHz. A station at 9.4 MHz then also shows at 19.4 MHz. This is how the dongle works.
+- **Other dongles.** Some have a shortwave connection on the other input. Choose **On, other dongles** for those.
+
+## Tools
+
+One tool can run at a time. If a scan is using the dongle, the page asks before it stops the scan. When you stop the tool, the daily scan continues, unless you had stopped it yourself.
+
+**The page of a tool.** Choose **Open** at a tool. At the top you set it up, and below that you see its output. **Start** and **Stop** are there too. A tool that ran gets a tab in the menu, with its name. Click the tab for a list of the tools that ran while this window was open. Each keeps the output of its last run. **Close** takes a tool off the list. If it is running, it stops first.
+
+**Apply.** Change the configuration of a tool while it runs, and **Save** becomes **Apply**. It saves the change and starts the tool again. The output and results then start empty.
+
+**Results.** Pagers and data, Sensors and remotes, and Aircraft messages show each message in plain words above the output, newest first. **Details** gives the rest. A sensor often sends a message several times in a row: the results show it once. On 169.65 MHz, a pager channel of emergency services, the page also shows the service and the urgency. The name of a sensor is the type that rtl_433 recognises, which can differ from the brand on the box.
+
+**Aircraft messages in the results.** The page explains position reports, arrival forecasts, positions for air traffic control and the permission to cross the ocean. Any other message stays as it was sent, and so does a damaged one. A repeat within a few seconds shows once. Times inside a message are UTC. Positions are latitude, longitude. Airports and points on the route show as the codes in the message.
+
+**How to listen.** Below the configuration is a list of the signals of that tool, with the mode (such as USB, LSB or NFM), the bandwidth and what to set. A decoder sets the mode and bandwidth by itself. For the live receiver you choose them yourself.
+
+**Suggestions.** Choose a scan on the page of the tool. The list has only scans that cover its frequencies. The page then shows the signals that the scan found there, and **Use** fills in the frequency. It also shows settings that the makers or users of the tool advise. Nothing is saved until you choose **Save** or **Start**. If the steps of the scan are too large to tell the exact frequency, the page says which step size you need.
+
+**Own frequency.** Sensors, pagers, weather balloons, aircraft messages and digital voice can listen on a frequency of your own, inside the ranges that the page shows. A tool can also have its own gain. Above 40 dB, the page asks "Are you sure?".
+
+The page can start and stop tools, but it cannot install them. See [Add a tool later](install.md#add-a-tool-later).
+
+**Newer versions of tools.** Under **Settings** you can turn on a look for newer versions, once a month. It is off until you do. It asks GitHub and installs nothing. If something cannot be checked, it tries again after a day, and **Settings** says what it was. The Tools page then says when an update is ready, with the command. It also names what the makers have that is not tested with SDR WebHeat yet. For those you do not need to do anything. It covers the tools that are built on your computer, except navigation beacons (voracious). The others come with the updates of your system, except AIS-catcher, which stays as it is.
+
+**Which tool fits?** Look at a scan and then open **Tools**. **For this scan** shows only the tools for that range, installed ones first. **All** shows every tool, with a blue border around the ones that fit. You can also click a band or a signal in the table on the map page, and then **Find tools for this**. A tool "may fit": several kinds of signals can share a band.
+
+**SDR++.** Digital voice (DSD-FME) and amateur radio positions (Dire Wolf) can take their sound from SDR++. The page shows the port. You start them by hand for that, not from the page.
+
+**Long-range aircraft.** Aircraft above the oceans report through ground stations on shortwave (HFDL). You need an RTL-SDR Blog V3 with **Direct sampling** set to **On, RTL-SDR Blog V3**, and an aerial for [below 24 MHz](#below-24-mhz). Start with 8.825 to 8.977 MHz. In general, the lower ranges work better at night and the higher ones by day. A line such as "Ground station Shannon, Ireland: heard" means that the reception works. Seven channels that lie far from the others are not in the list. Each ground station sends such a signal every 32 seconds, and the output shows it at most once a minute. Positions are latitude, longitude. The tool sends nothing to other computers.
+
+**Navigation beacons.** Aircraft find their way with radio beacons (VOR) between 108 and 118 MHz. Choose the frequency of one near you. The output shows its name of three letters, and the direction in degrees from the beacon to you, measured from magnetic north. The direction stays the same as long as your aerial does not move. There is a new line every 10 seconds. The name can take a little longer to appear. The results get a new row only when something changes: the name, the signal, or the direction by more than 5 degrees. "No clear beacon" means that the signal is missing or too weak to trust. These signals travel in a straight line, so hills and buildings block them. The tool does not turn on power on the aerial cable. It works only with dongles that have an R820T, R860 or R828D tuner and report themselves as the standard type (USB number 0bda:2832 or 0bda:2838), as most do.
+
+**Mobile masts.** Choose 4G, 2G or railway (GSM-R) at Frequency. A round takes about half a minute for 4G and the railways, a little longer around 1400 MHz, and a few minutes for 2G. A mast shows when it is new, or when its strength changed by 3 dB or more. For 4G you see the cell number, the frequency and the width. For 2G and the railways you also see whose mast it is, or the number of the network. The strength is only for comparing: it is not an exact measurement. The tool cannot read 5G, which also uses these bands.
+
+The 4G frequencies in the list are the middles of blocks that are common in Europe. Networks divide the bands around 700 and 1400 MHz in different ways, and partly use them for 5G, so finding nothing there is normal. The exact frequency of a 4G mast also shows how far off your dongle is. Fill in that number at **Frequency correction** in Settings. 2G only works when the correction is right to about 15 ppm.
+
+**Emergency beacons.** This tool works only when there is one dongle, because it resets all of them when it starts.
+
+**Weather balloons.** The tracker has its own page with a map, on port 5000. Sending what you receive to SondeHub is off. The map itself comes from the internet. In most countries, balloons go up around 00:00 and 12:00 UTC.
+
+**Weather satellites.** The Meteor-M satellites send pictures on 137.9 or 137.1 MHz. One passes over a few times a day, for about 10 minutes. You can leave the tool on: a few minutes after a pass, the pictures show on the page, and it listens for the next one. The daily scan waits all that time. Or set **When a satellite has passed** to wait, and start and stop it yourself around a pass. You find the times on sites such as [N2YO](https://www.n2yo.com/passes/?s=59051), with the numbers 57166 (Meteor-M N2-3) and 59051 (N2-4). Click a picture to see it in full, or download one picture or everything of that pass. The 30 latest passes stay, and fewer when the disk is almost full. An upright whip indoors often gives broken pictures or none: a V-dipole outside, with a clear view of the sky, works much better. SatDump gets the orbits of the satellites from celestrak.org. After a restart of the computer, you start the tool again yourself.
+
+**Water and heat meters.** You see every meter that the dongle hears, with its number. Under **Configuration** you can give a meter a name. Some meters encrypt their readings. You then need a key from your supplier, and fill it in there. The app keeps the key on your computer and never sends it to the page. Not every meter uses this kind of radio.

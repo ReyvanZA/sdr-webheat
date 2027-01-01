@@ -1,0 +1,14 @@
+#!/bin/bash
+# Stands in for systemd in a container: starts and stops only the app.
+P=/run/sdr-scan.pid
+stop() { if [ -f $P ]; then kill "$(cat $P)" 2>/dev/null; rm -f $P; sleep 1; fi; }
+case "$*" in
+    *stop*sdr-scan|*disable*sdr-scan) stop ;;
+    'restart sdr-scan')
+        stop; mkdir -p /var/lib/sdr-scan; chown sdrscan /var/lib/sdr-scan
+        ( set -a; while IFS= read -r l; do case $l in SDR_RELEASE=*) ;; SDR_*) export "${l?}" ;; esac; done < /etc/default/sdr-scan; export SDR_RELEASE=
+          setsid runuser -u sdrscan -- /usr/bin/python3 /opt/sdr-scan/app.py >/tmp/app.log 2>&1 & echo $! > $P ) ;;
+    'is-active --quiet sdr-scan') kill -0 "$(cat $P)" 2>/dev/null ;;
+    is-active*) exit 3 ;;
+    is-enabled*) exit 1 ;;
+esac

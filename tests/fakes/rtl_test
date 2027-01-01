@@ -1,0 +1,13 @@
+#!/usr/bin/python3
+"""Stands in for rtl_test. FAKE_DONGLES holds the serial numbers, split by commas."""
+import os, sys
+s = [x for x in os.environ.get('FAKE_DONGLES', '00000001').split(',') if x]
+if not s:
+    sys.exit('No supported devices found.')
+print('Found %d device(s):' % len(s), file=sys.stderr)
+for i, x in enumerate(s):
+    print('  %d:  Realtek, RTL2838UHIDIR, SN: %s' % (i, x), file=sys.stderr)
+if '-t' in sys.argv:
+    print('\nFound Rafael Micro R820T tuner\nSupported gain values (29): 0.0 0.9', file=sys.stderr)
+else:
+    sys.exit('No matching devices found.')

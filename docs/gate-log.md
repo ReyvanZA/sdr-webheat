@@ -1,0 +1,59 @@
+# What the checks caught
+
+| Date | Caught by | Problem |
+| --- | --- | --- |
+| 2026-12-30 | Tests | Settings could not be saved if no dongle had been looked for yet |
+| 2026-12-30 | Browser test | The page was wider than a phone screen |
+| 2026-12-30 | Browser test | The page icon was missing |
+| 2026-12-30 | Checks on GitHub | A test file had the name of a part of Python, so tests failed with older versions |
+| 2026-12-30 | Reviewer | A tool could start on the dongle of a running scan without asking, after the dongle got another role |
+| 2026-12-30 | Reviewer | Two dongles with the same serial number counted as one, also for aerial power |
+| 2026-12-30 | Reviewer | After a save in Settings, the number of days from the installer was ignored |
+| 2026-12-30 | Reviewer | Smaller: signals missing on a new map, today's map hidden by a single scan, two gains in one map, direct sampling stayed on |
+| 2026-12-30 | Acceptance tester | Finished ranges disappeared from the current map when the next range started |
+| 2026-12-30 | Acceptance tester | Stopping a single scan also stopped the daily scan |
+| 2026-12-30 | Acceptance tester | Settings dropped a wrong value without a message; Compare did not put the best match first; small texts |
+| 2026-12-30 | Reviewer, round 2 | The first fix for the number of days had gaps: an old choice could come back, and settings of the first build stopped the app |
+| 2026-12-30 | Reviewer, round 2 | If the dongles could not be listed, a tool could give aerial power to the wrong dongle |
+| 2026-12-30 | Acceptance tester, round 2 | A refused Start of a second tool emptied the log on the screen |
+| 2026-12-30 | First use on a real server | The aircraft program of the installer does not exist for Debian 13 |
+| 2026-12-30 | Tests | The balloon tracker left its receiver running, so the scan could not resume |
+| 2026-12-30 | Installation on GitHub | The two programs that are built did not install: a wrong folder, and a wrong name |
+| 2026-12-30 | Reviewer | With two dongles, the balloon tracker could open the wrong one, also with aerial power. A failed download could break the updates of the computer |
+| 2026-12-30 | Acceptance tester | Correcting the number of a meter deleted its key. A second window could delete a meter |
+| 2026-12-30 | Reviewer | The page gave the wrong reason for an interval that could not be chosen |
+| 2026-12-30 | Browser test, repeated | Settings undid a change made in the first second. Searching past maps for a number also found clock times |
+| 2026-12-30 | Reviewer | LoRa never started when the dongle had a frequency correction: the program names that option in its help, but refuses it. The stand-in accepted it |
+| 2026-12-30 | Reviewer | "apt autoremove" could remove libraries that a built tool needs |
+| 2026-12-30 | Reviewer | The installer: an update could install an old copy from the current folder, cleaning up could remove a system update, a stop halfway left the compiler, and a risky number of days was not questioned |
+| 2026-12-30 | Acceptance tester | A tool refused to start, but the reason was out of view: Start seemed to do nothing |
+| 2026-12-31 | Reviewer | A scan with large steps still offered an exact frequency when it was in the list of the tool, such as one of eight walkie-talkie channels |
+| 2026-12-31 | Reviewer | Smaller: unsaved changes were lost when you opened another tool, a frequency from a fine scan was rounded, "Saved" disappeared after two seconds |
+| 2026-12-31 | Reviewer | Results: a tyre sensor that counts its repeats showed four times, a battery at 1% showed as good, and a tyre pressure warning was hidden in the details |
+| 2026-12-31 | Acceptance tester | Results: "As received" was cut off for a message to more than 30 pagers |
+| 2026-12-31 | Reviewer | Apply: a Stop that was pressed while the tool started again was ignored |
+| 2026-12-31 | Acceptance tester | Apply: after "Keep scanning" and a reload, nothing said that the saved change was not in use |
+| 2026-12-31 | Acceptance tester | Pressing Enter twice on Turn off turned the daily scan off and on again |
+| 2026-12-31 | Reviewer | Apply in a second window could stop a scan that you had just chosen to keep |
+| 2026-12-31 | Reviewer | Analysis: Back while another answer was loading left buttons that did nothing. Near the edge of a wide scan, a weak signal of the list could count as not heard |
+| 2026-12-31 | Acceptance tester | Analysis: six hours of which one minute was scanned looked like six quiet hours. Opened during a first scan, the page said that there were no maps |
+| 2026-12-31 | Reviewer | Aircraft results: the confirmation of an ocean crossing showed as the permission, and the real permission was not recognised. A damaged position report could show a wrong place. Two kinds of message had the wrong name |
+| 2026-12-31 | Reviewer | Choosing a scan on the Analysis page: today's first scan was listed twice, and going to the map from a whole scan left a button that did nothing |
+| 2026-12-31 | Acceptance tester | The newest scan could still be chosen after its log was deleted |
+| 2027-01-01 | Reviewer | Replacing a tool: on a full disk the old tool was destroyed, while the script said that it stays. A tool that was removed by hand would be announced forever |
+| 2027-01-01 | Acceptance tester | Looking for newer versions: it went on asking after it was turned off, and news disappeared when GitHub did not answer |
+| 2027-01-01 | GitHub checks | Four tests failed because they ran in the last two minutes of the day, when the app starts no daily scan. In the tests it is now always around noon |
+| 2027-01-01 | Reviewer | Keeping the map page: after the Back button, the page itself was at the top again. Past maps marked another map than the menu opened |
+| 2027-01-01 | Test build | Navigation beacons: voracious does not build with the Rust compiler of Debian 13 or Ubuntu 24.04, although it says so nowhere. The installer now brings a newer one for the build |
+| 2027-01-01 | Reviewer | Navigation beacons: when a beacon went away and came back, the output could say "No clear beacon" for up to a minute. Two checks for what stays behind after building could never fail |
+| 2027-01-01 | Reviewer | Mobile masts: after you filled in the frequency correction that the tool advised, it found no 4G masts, or advised 0. A 2G recording stayed on the disk after Stop |
+| 2027-01-01 | Reviewer | Weather satellites: power on the aerial cable came back at the next pass after it was turned off in Settings. A daily scan that was turned on while the pictures were made, paused itself again |
+| 2027-01-01 | Reviewer | Weather satellites: with the dongle unplugged, the tool stayed on for ever and kept the scans waiting. Data that gave no pictures was thrown away |
+| 2027-01-01 | Real SatDump, with a made-up signal | It printed errors about parts for other receivers, which looked as if something was broken |
+| 2027-01-01 | Reviewer | Weather satellites: after Apply and then Stop, a daily scan that was turned on again still paused itself |
+| 2027-01-01 | Reviewer | With two dongles, a scan below 24 MHz was refused when the shortwave dongle was not the first. Nothing tested that the right input is chosen |
+| 2027-01-01 | Acceptance tester | The refusal of a range below 24 MHz did not name the setting that it needs |
+| 2027-01-01 | Reviewer | Signal index: a search for 433 or 169 did not find the sensors or the pagers, and the list had a time station that closed in 2026 |
+| 2027-01-01 | Acceptance tester | Signal index: a range with a unit at both ends, such as 500 kHz to 1 MHz, found nothing |
+| 2027-01-01 | The owner, on the real server | A daily scan of 25 to 170 MHz showed no map for more than an hour. The gzip program held back the measurements, so the log was still empty at the first picture, and the next try was an hour later. The simulated dongle only measured wide ranges in the daily scan, where this does not happen |
+| 2027-01-01 | Reviewer | Signal index links: a search for air also found television, through the name and address of a link. The page said that SatDump is not part of the app |

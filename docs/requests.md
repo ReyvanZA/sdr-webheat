@@ -1,0 +1,51 @@
+# Requests
+
+New requests go here first. They are planned at the start of the next round.
+
+| Request | State |
+| --- | --- |
+| Slim top bar with pop-ups, past maps on their own page, compare, step size, sort and filter | In the public version |
+| Dongle settings with safe defaults and "Are you sure?" | In the public version |
+| Tools page with five tools | In the public version |
+| Several dongles at the same time, each with its own scan | Parked. Now: one dongle for scans, one for tools |
+| A map for aircraft, like the one for ships | Parked. The aircraft program in Debian has no usable map page |
+| Weather balloon tracker, radiosonde_auto_rx, as a sixth tool | Built, waits for the owner |
+| Water and heat meters by radio (wireless M-Bus, 868 MHz), with wmbusmeters | Built, waits for the owner |
+| Text messages between aircraft and airlines (ACARS, about 131 MHz), with acarsdec | Built, waits for the owner |
+| More decoders: redsea, dumpvdl2, Dire Wolf, rxx_lora, dec406 and DSD-FME. In the list, not installed. rtl-wmbus came with the water and heat meters | Built, waits for the owner |
+| Tools page: "For this scan" or "All", in groups, with the fitting tools marked. From a band or signal on the map to its tools | Built, waits for the owner |
+| Navigation beacons of aircraft (VOR, 108 to 118 MHz), with voracious | Built, waits for the owner |
+| Readable results for navigation beacons: time, beacon, direction and signal, with a new row only when something changes | Built. The owner approved the example |
+| A page for each tool, with the configuration above the output. A tab in the menu with the tools that ran, and Close to take one off. Open in the list, Start and Stop on the page | Built, waits for the owner |
+| Suggestions for the configuration of a tool, from a scan that you choose there and from its makers | Built, waits for the owner |
+| A frequency of your own for digital voice, instead of a fixed list | Built, waits for the owner. Also for sensors, pagers, balloons and aircraft messages |
+| Readable results above the output, for pagers and for sensors and remotes: time, who or which sensor, and the message in plain words | Built, waits for the owner |
+| Readable results for aircraft messages: time, aircraft, what it is about, and the message in plain words | Built, waits for the owner |
+| Apply: save changed settings of a tool that runs, and start it again with them | Built, waits for the owner |
+| No "Installed" or "Not installed" on the page of a tool: Start and the install command show it already. The list of tools keeps it | Built, waits for the owner |
+| Messages of aircraft far away, on shortwave (HFDL), with dumphfdl | Built, waits for the owner |
+| Scans below 24 MHz with an RTL-SDR Blog V3 | Built, waits for the owner |
+| Readable results for aircraft far away | Waits for the owner, with an example |
+| Mobile masts: a list of the masts near you, for 4G (700, 800 and 1400 MHz), 2G and the railways (GSM-R) | Built, waits for the owner |
+| The installer replaces a tool when its version in `install.sh` was raised | Built, waits for the owner |
+| Look once a month for newer versions of tools, as a setting that is off at first | Built, waits for the owner |
+| Compare two maps that share only part of a band | From the test of 2026-12-30. Now a whole band must be in both maps |
+| A band table for ranges that hold no whole band, such as 720 to 780 MHz | From the test of 2026-12-30. Now only "Whole scan" shows |
+| Share weather balloons with SondeHub, under your own name and place | Idea. Off now, because it shows where the receiver is |
+| Click a scan in the list of today to see only its bands, signals and picture. Click again for the whole day | Built, waits for the owner |
+| Choose the interval for Scan now, and show how long one pass takes | Built, waits for the owner |
+| Weather satellites with SatDump. You do the setup and choose when it runs. The pictures are on the page, to download | Built, waits for the owner |
+| Leave SatDump on: make the pictures after each pass, and listen for the next one | Built, waits for the owner |
+| Analyse one band or signal: Analyse on the map, and an Analysis page that is always in the menu, with the time on air and the strength per 15 or 30 minutes, 1, 3 or 6 hours | Built, waits for the owner |
+| Keep the map page as you left it when you go to another page and back: the map, the selected band or signal, and the place in the picture | Built, waits for the owner |
+| Choose a previous scan on the Analysis page, and then one of its bands | Built, waits for the owner |
+| On that page: how busy it is, when it was on and off, and what it may be | Built. Recommended to the owner, who said to go on |
+| A signal index: all known signals from 500 kHz to 1.8 GHz, each with its tool | Built, waits for the owner |
+| In the signal index: links to web, console and desktop tools for the signals that have no tool in the app, as blue buttons. The page is last in the menu, before Settings | Built, waits for the owner |
+| The menu stays on the screen when you scroll, on every page | Built, waits for the owner |
+| How to listen, on the page of each tool: mode (USB, LSB, NFM and others), bandwidth and what to set for each signal. Mode and bandwidth are in the signal index too | Built, waits for the owner |
+| More for that page: a repeating pattern, the shape, a comparison with other days | Idea |
+| Less memory for finding signals in scans with very small steps. Now up to 700 MB for 160 MHz in 5 kHz steps | Idea |
+| A better page on GitHub: pictures, less in the top folder, easier to find. The name is SDR WebHeat | Built |
+| An installer that a beginner can use, with a short and a detailed guide | Built |
+| Turn off next to Resume now, in the window of a daily scan that is stopped for today | Built, waits for the owner |

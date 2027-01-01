@@ -1,0 +1,794 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23171724'/%3E%3Cpath d='M3 13V9M6.5 13V5M10 13V3M13 13V8' stroke='%23e0457b' stroke-width='2'/%3E%3C/svg%3E">
+<title>SDR WebHeat</title>
+<style>
+:root{color-scheme:dark;--head:57px;--bars:57px;scroll-padding-top:calc(var(--bars) + 32px)}header *,#whead *{scroll-margin-top:calc(-32px - var(--bars))}*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#12121c;color:#eee;font:16px/1.5 system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+button,select,input{font:inherit;color:#eee;background:#2a2a42;border:1px solid #55557a;border-radius:6px;padding:0 12px;min-height:44px;max-width:100%}
+button{cursor:pointer}button:disabled,select:disabled{opacity:.4;cursor:not-allowed}a{color:#9db8ff}h1,h2,h3,p{margin:0}h2{font-size:20px;line-height:1.3}h3{font-size:18px;line-height:1.3}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}.go{background:#b42a6a;border-color:#b42a6a;color:#fff}.soft{color:#aab;font-size:14px}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:6px 16px;background:#1a1a28;border-bottom:1px solid #55557a;flex:none;position:sticky;top:0;z-index:6}h1{font-size:20px;line-height:44px}
+nav{display:flex;flex-wrap:wrap;gap:4px}nav button{background:none;border-color:transparent;padding:0 14px;display:flex;align-items:center;gap:8px}nav button:hover{background:#2a2a42}nav button[aria-current=page]{background:#3a3a58}
+#right{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}#now{display:flex;align-items:center;gap:8px;color:#ccd}#now::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}#now.on{color:#4be37a}#now.on::before{animation:beat 2s infinite}#stop{background:#8a2433}
+@keyframes beat{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){#now.on::before{animation:none}}
+main{flex:1 0 auto;display:flex;flex-direction:column;gap:12px;padding:12px 16px 16px}#vmap{flex:1 1 auto}#msg{color:#ffb86b;padding:8px 16px;position:sticky;top:var(--head);z-index:5;background:#12121c}#msg:empty{display:none}
+#old{background:#3a2340;border-radius:6px;padding:8px 12px}#cb,#fb{display:flex;align-items:center;gap:8px;min-width:0}#cmp{width:280px;min-width:0}#mt{font-size:18px;line-height:44px}.seg{display:inline-flex;border:1px solid #55557a;border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;background:#1c1c2c}.seg button+button{border-left:1px solid #55557a}.seg button[aria-pressed=true]{background:#b42a6a;color:#fff}
+#lvrow{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}#lvbox{flex:0 1 auto;max-height:260px;overflow:auto;border:1px solid #55557a;border-radius:6px;padding:0 12px;max-width:100%}#lvbox.wide{width:100%}
+table{border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{padding:4px 18px 4px 0;text-align:left}td.n,th.n{text-align:right}thead{position:sticky;top:0;background:#12121c;z-index:1}th button{background:none;border:0;padding:0;font-weight:700;min-height:36px}th button::after{content:" \2195";color:#778}th[aria-sort=ascending] button::after{content:" \2191";color:#fff}th[aria-sort=descending] button::after{content:" \2193";color:#fff}
+th input,th select{min-height:34px;padding:0 6px;font-size:14px;font-weight:400;width:100%;min-width:70px}tr[data-b]{cursor:pointer}tr.on td{background:#ffffff14}tr.pick td{background:#b42a6a66}.up{color:#7ddf8a}.dn{color:#ff8f8f}.new{color:#4be37a;font-weight:600}
+#gr{flex:1 1 460px;min-width:0;margin:0;position:relative}#gs{overflow-x:auto}#gr svg{display:block}#gr text{fill:#aab;font-size:12px}#gr figcaption{display:flex;flex-wrap:wrap;gap:4px 16px;color:#ccd;font-size:14px}#gt{flex-basis:100%}.lg{display:inline-flex;gap:6px;align-items:center}.lg i{width:12px;height:12px;border-radius:3px}.lg .a,.avg{background:#d95590;fill:#d95590}.lg .p,.peak{background:#c98500;fill:#c98500}.lg .p,.lg .c,.lg .f{height:3px}.lg .c,.cmp{background:#fff;fill:#fff}.lg .f{background:#3987e5}.floor{fill:none;stroke:#3987e5;stroke-width:2;pointer-events:none}
+.col{cursor:pointer}.hit{fill:transparent}.col.on .hit,.col:hover .hit{fill:#ffffff14}.col.pick .hit{fill:#b42a6a66}.col:focus{outline:none}.col:focus-visible .hit{stroke:#fff}#tip,.tip{position:absolute;z-index:4;max-width:260px;padding:8px 10px;border:1px solid #55557a;border-radius:8px;background:#1a1a28;font-size:14px;line-height:1.4;pointer-events:none}
+#key{display:flex;align-items:center;gap:8px;color:#aab}#key i{width:140px;height:12px;border-radius:6px;background:linear-gradient(90deg,#00001e,#280082,#b4146e,#ff8c00,#ffffc8)}
+#slots{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;max-height:72px;overflow:auto;flex:none}#slots button{min-height:32px;padding:2px 10px;border-radius:6px;background:#1a1a28;border:1px solid #55557a;font-size:14px}#slots button:disabled{border-color:#2c2c40;color:#aab;opacity:1}#slots .running{border-color:#4be37a;color:#4be37a}#slots button[aria-pressed=true]{background:#b42a6a;border-color:#b42a6a;color:#fff}
+#pic{flex:1 0 360px;overflow:auto;position:relative}#hd{position:sticky;top:0;height:0;z-index:2;pointer-events:none}#hd i{display:block;background-repeat:no-repeat;box-shadow:0 3px 8px #000}#big{position:relative;display:inline-block;max-width:100%;overflow:hidden;vertical-align:top}#img{display:block;max-width:100%;cursor:zoom-in}#hl span{position:absolute;pointer-events:none}#hl .dim{background:#0009}#hl .lit{min-width:3px;outline:2px solid #fff}#hl .tag{height:auto!important;width:auto!important;transform:translateY(4px);margin-left:6px;padding:2px 8px;border-radius:4px;background:#fff;color:#12121c;font-size:13px;line-height:1.4;white-space:nowrap}#hl .tag.end{transform:translate(calc(-100% - 12px),4px)}
+#ptbox{overflow-x:auto;border:1px solid #55557a;border-radius:6px;padding:0 16px}#ptbox table{width:100%}#ptbox td{padding-block:6px;border-top:1px solid #2c2c40}#ptbox thead{position:static}
+#tnews,#tready{display:flex;flex-direction:column;gap:8px}#tready{padding:16px;background:#1a1a28;border:1px solid #9db8ff;border-radius:12px}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:12px}.card{display:flex;flex-direction:column;gap:8px;padding:16px;background:#1a1a28;border:1px solid #55557a;border-radius:12px}.card.on{background:#3a2340}.card p{flex:1}.card h4{margin:0;font-size:18px;line-height:1.3}.card.fit{border:2px solid #9db8ff;padding:15px}#cards>h3{grid-column:1/-1;margin-top:8px}.fits{color:#9db8ff}.yes{color:#4be37a}.no{color:#ffb86b}
+#tdrop{position:fixed;inset:auto;margin:0;padding:6px;background:#1a1a28;color:#eee;border:1px solid #55557a;border-radius:8px;max-width:calc(100vw - 16px);box-shadow:0 6px 20px #000a}#tdrop button{display:flex;gap:16px;justify-content:space-between;width:100%;text-align:left;background:none;border-color:transparent}#tdrop button:hover{background:#2a2a42}#tdrop button[aria-current=page]{background:#3a3a58}#tmenu.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#4be37a}
+#whead{position:sticky;top:var(--head);z-index:4;background:#12121c;padding:4px 0}#wconf{padding:16px;background:#1a1a28;border:1px solid #55557a;border-radius:12px;display:flex;flex-direction:column;gap:14px}#wcols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:start}#wform{display:flex;flex-direction:column;gap:14px}#wsug{display:flex;flex-direction:column;gap:10px;padding:12px;background:#12121c;border-radius:8px}#wlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}#wlist li{display:flex;gap:12px;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid #2c2c40}#wlist li>span{min-width:0}#wlist strong,#wlist .soft{display:block}#wlist button{flex:none}@media(max-width:900px){#wcols{grid-template-columns:minmax(0,1fr)}}
+#res{padding:16px;background:#1a1a28;border:1px solid #55557a;border-radius:12px;display:flex;flex-direction:column;gap:8px}#rbox{max-height:460px;overflow:auto}#rt{width:100%;white-space:normal}#rt thead{background:#1a1a28}#rt th{color:#aab;font-size:14px;padding-right:16px;border-bottom:1px solid #55557a}#rt td{padding:10px 16px 10px 0;vertical-align:top;border-top:1px solid #2c2c40;overflow-wrap:anywhere}#rt td:first-child{white-space:nowrap}#rt .soft{display:block}#rt .main{width:50%}#rt b.fire{color:#ffb86b}#rt b.care{color:#9db8ff}#rt summary{cursor:pointer;color:#9db8ff;font-size:14px;line-height:28px}#rt dl{margin:4px 0 0;padding:10px 12px;background:#12121c;border-radius:6px;font-size:14px}#rt dt{display:inline;color:#aab}#rt dd{display:inline;margin:0;white-space:pre-line}
+@media(max-width:700px){#rt thead{display:none}#rt,#rt tbody,#rt tr,#rt td,#rt .main{display:block;width:auto}#rt tr{padding:8px 0;border-top:1px solid #2c2c40}#rt td{padding:1px 0;border:0}}
+#ibox{border:1px solid #55557a;border-radius:6px;padding:0 16px}#itb thead{top:var(--head)}#itb{width:100%;white-space:normal}#itb td{padding-block:10px;vertical-align:top;border-top:1px solid #2c2c40;overflow-wrap:anywhere}#itb td:nth-child(1){width:24%}#itb td:nth-child(2){width:20%}#itb td:nth-child(4){width:22%}#itb strong,#itb .soft{display:block}#itb button{min-height:36px}#itb .ext{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:8px;background:#0b57d0;color:#fff}#itb .ext:hover{background:#1f6ae6}#itb .ext small{color:#d6e4ff}#itb summary{color:#9db8ff;font-size:14px;line-height:28px}
+@media(max-width:700px){#ibox{padding:0 12px}#itb,#itb tbody,#itb tr,#itb td,#itb td:nth-child(n){display:block;width:auto}#itb thead{display:none}#itb tr{padding:10px 0;border-top:1px solid #2c2c40}#itb td{padding:2px 0;border:0}}
+#how{padding:16px;background:#1a1a28;border:1px solid #55557a;border-radius:12px}#hbox{max-height:460px;overflow:auto}#htb{width:100%;white-space:normal}#htb thead{background:#1a1a28}#htb td{padding-block:10px;vertical-align:top;border-top:1px solid #2c2c40;overflow-wrap:anywhere}#htb td:nth-child(1){width:22%}#htb td:nth-child(2){width:17%}#htb td:nth-child(3){width:13%}#htb td:nth-child(4){width:13%}
+@media(max-width:700px){#htb,#htb tbody,#htb tr,#htb td,#htb td:nth-child(n){display:block;width:auto}#htb thead{display:none}#htb tr{padding:10px 0;border-top:1px solid #2c2c40}#htb td{padding:2px 0;border:0}}
+@media(max-width:700px){#htb td:nth-child(3)::before{content:"Mode: ";color:#aab}#htb td:nth-child(4)::before{content:"Bandwidth: ";color:#aab}}@media(max-height:450px){#whead{position:static}}#how>summary h3{display:inline}#how>p{margin:4px 0 8px}
+#logbox{border:1px solid #55557a;border-radius:12px;overflow:hidden}#logbox .bar{padding:10px 16px;background:#1a1a28}#log{height:320px;overflow:auto;padding:12px 16px;background:#0b0b14;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace}#log div{display:flex;gap:16px}#log time{color:#aab;flex:none}
+dialog{background:#1a1a28;color:#eee;border:1px solid #55557a;border-radius:12px;padding:20px;width:420px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px)}dialog[open]{display:flex;flex-direction:column;gap:14px}dialog>*{flex:none}dialog::backdrop{background:#000a}.meter{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:12px;background:#12121c;border-radius:6px}.meter .wide{grid-column:1/-1}dialog.warn{border:2px solid #ffb86b;width:480px}#dlg{width:620px}#dset{width:760px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}.f input,.f select{width:100%}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px 20px;align-items:start}.note{display:flex;gap:8px;align-items:flex-start;color:#ffb86b;font-size:14px}.sign{flex:none}.risk input,.risk select{border:2px solid #ffb86b}#biasbox{padding:12px;border:1px solid #55557a;border-radius:6px}#biasbox.risk{border:2px solid #ffb86b}#biasbox label{display:flex;gap:10px}#biasbox input{width:20px;min-height:20px;height:20px;margin:2px 0 0;flex:none}
+.err{color:#ffb86b}.err:empty{display:none}code{display:block;padding:10px 12px;background:#0b0b14;border-radius:6px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}#facts{margin:0;padding:12px;background:#12121c;border-radius:6px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px}#facts dt{color:#aab;font-size:14px}#facts dd{margin:0}
+#today{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:260px;overflow:auto}#today li{display:flex;justify-content:space-between;gap:12px;padding:6px 10px;border-radius:6px;background:#2a2a42}#today .running{color:#4be37a}
+#mone{display:grid;gap:8px}#rng label{display:grid;grid-template-columns:auto 1fr;gap:0 10px;padding:6px 0;cursor:pointer}#rng input{width:18px;min-height:18px;height:18px;margin:3px 0 0;accent-color:#b42a6a}#rng small{grid-column:2;color:#aab}#tt p{margin:0 0 4px}#tt ol{margin:0;padding:4px;list-style:none;max-height:220px;overflow:auto;border:1px solid #55557a;border-radius:6px;font-variant-numeric:tabular-nums}#tt li{display:grid;grid-template-columns:130px 1fr auto auto;gap:6px;align-items:center;padding:3px 4px 3px 10px;border-radius:6px}#tt li.moved{background:#b42a6a55}#tt li button{min-height:32px}#len,#num{width:110px}
+#abody{display:flex;flex-direction:column;gap:20px}#abody section{display:flex;flex-direction:column;gap:8px}.tiles{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.tiles div{padding:12px 16px;background:#1a1a28;border:1px solid #55557a;border-radius:12px}.tiles dt{color:#aab;font-size:14px}.tiles dd{margin:0;font-size:22px;font-weight:600;line-height:1.4}
+#agr{margin:0;position:relative}#ags{overflow-x:auto}#agr svg{display:block}#agr text{fill:#aab;font-size:12px}#alg{display:flex;flex-wrap:wrap;gap:4px 16px;color:#ccd;font-size:14px}#agr .bk:hover .hit,#agr .bk:focus .hit{fill:#ffffff14}#agr .bk:focus{outline:none}#agr .bk:focus-visible .hit{stroke:#fff}.lg .u{background:repeating-linear-gradient(45deg,#66668a 0 1px,#1c1c2c 1px 5px)}.abox{max-height:320px;overflow:auto;border:1px solid #55557a;border-radius:6px;padding:0 12px;width:fit-content;max-width:100%}summary{cursor:pointer;line-height:36px}
+@media(max-width:700px){header{padding:4px 12px;gap:0 12px}h1{font-size:17px;line-height:36px}nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav button{flex:none;padding:0 10px}#right{gap:8px;font-size:14px}#stop{min-height:36px;padding:0 8px;font-size:14px}main{gap:8px;padding:8px 12px 12px}#mt{line-height:1.3}#lvbox{max-height:190px}#vt,#tl,#gr{display:none}}
+#gotl{display:grid;gap:12px;margin-top:8px}#gotl details{padding:8px 16px;border:1px solid #55557a;border-radius:8px}#gotl summary{cursor:pointer;line-height:36px}#gotl details>a{line-height:44px}.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px}.pics figure{margin:0;min-width:0}.pics img{display:block;width:100%;height:260px;object-fit:contain;background:#000;border-radius:6px}.pics figcaption{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px;overflow-wrap:anywhere}.pics figcaption a{flex:none}
+</style>
+<header><h1>SDR WebHeat</h1>
+<nav aria-label="Menu"><button data-go="map" aria-current="page">Current map</button><button data-go="past">Past maps</button><button data-go="analysis">Analysis</button><button data-open="dscan">Scan now</button><button data-open="ddaily" id="dbtn">Daily scan</button><button data-go="tools">Tools</button><button id="tmenu" popovertarget="tdrop" aria-haspopup="true" hidden></button><button data-go="index">Signal index</button><button data-open="dset" id="sbtn">Settings<span id="ssign" hidden><svg class="sign" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5 19 18H1z" fill="#ffb86b"/><path d="M10 7v5" stroke="#12121c" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="15" r="1.2" fill="#12121c"/></svg></span></button></nav>
+<div id="right"><strong id="now" role="status">Loading</strong><button id="stop" hidden>Stop and free the dongle</button></div></header>
+<div id="tdrop" popover aria-label="Tools that ran"></div>
+<p id="msg" role="alert"></p>
+<main id="vmap">
+<div class="bar" id="old" hidden><strong>You are looking at a past map</strong><button class="go" data-go="">Back to the current map</button><button data-go="past">All past maps</button></div>
+<div class="bar"><span class="seg" id="tab" role="group" aria-label="Table"><button data-t="bands">Bands</button><button data-t="signals">Signals</button></span><h2 id="mt"></h2><span class="soft" id="mn"></span>
+<span id="cb"><label for="cmp">Compare with</label> <select id="cmp"></select></span><span id="fb" hidden><label for="fil">Show</label> <select id="fil"><option value="hunt">Comes and goes, or new</option><option value="new">New only</option><option value="more">More than once</option><option value="all">Everything</option></select></span><button id="fopen" aria-expanded="false">Filter</button><button id="panalyse" class="go" style="visibility:hidden">Analyse</button><button id="ptools" style="visibility:hidden">Find tools for this</button><span id="raws"></span></div>
+<p class="note" id="cw" hidden><svg class="sign" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5 19 18H1z" fill="#ffb86b"/><path d="M10 7v5" stroke="#12121c" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="15" r="1.2" fill="#12121c"/></svg><span></span></p><p class="soft" id="tl"></p>
+<div id="lvrow"><div id="lvbox" tabindex="0" role="region" aria-label="Table"><table id="lv"></table><table id="sg" hidden></table></div>
+<figure id="gr" hidden><figcaption><span id="gt"></span><span class="lg"><i class="a"></i>Average</span><span class="lg"><i class="p"></i>Peak</span><span class="lg" id="lgf"><i class="f"></i>Noise floor</span><span class="lg" id="lgc"><i class="c"></i>Average of the other map</span></figcaption><div id="gs"></div><div id="tip" hidden></div></figure></div>
+<div class="bar"><div class="seg" id="view" role="group" aria-label="Colours"><button data-v="plain">As measured</button><button data-v="even">Evened out</button><button data-v="change">Only changes</button></div><span id="key" aria-hidden="true">weak <i></i> strong</span><span class="soft" id="vt"></span></div>
+<ol id="slots" aria-label="Ranges of today"></ol>
+<p id="none" hidden></p>
+<div id="pic" tabindex="0" role="region" aria-label="Heat map"><div id="hd" aria-hidden="true"><i hidden></i></div><a id="big" target="_blank" title="Open full detail in a new tab"><img id="img" alt="" hidden><span id="hl"></span></a></div>
+</main>
+<main id="vpast" hidden><h2>Past maps</h2>
+<div class="bar" style="align-items:flex-end"><label class="f" style="flex:0 1 440px">Find a frequency, band or comment<input id="q" type="search" placeholder="433.92, or FM radio"></label><label class="f">Kind of scan<select id="qk"><option value="">All</option><option value="daily">Daily scan</option><option value="manual">Scan now</option></select></label><button id="qx" hidden>Clear</button></div>
+<p id="qn" role="status"></p><div id="ptbox"><table id="pt"></table></div></main>
+<main id="vindex" hidden><h2>Signal index</h2><p>What is on the air from 500 kHz to 1.8 GHz, and the tool that reads it. This is mostly the European use. A blue button opens the site of another tool. SDR WebHeat does not use that tool for this signal, and it is not tested with it.</p>
+<p class="soft">Below 24 MHz a long wire or a loop aerial works best, and the live receiver may need a profile with direct sampling on.</p>
+<div class="bar" style="align-items:flex-end"><label class="f" style="flex:0 1 440px">Find a frequency or a signal<input id="iq" type="search" placeholder="433.92, 518 kHz or ships"></label><label class="f">Kind<select id="ik"><option value="">All</option></select></label><label class="f">Tool<select id="it"><option value="">All signals</option><option value="yes">With a tool in this app</option><option value="link">With a link to another tool</option><option value="no">Without any tool</option></select></label><button id="ix" hidden>Clear</button></div>
+<p id="in" role="status"></p><div id="ibox" hidden><table id="itb"></table></div></main>
+<main id="vanalysis" hidden><div class="bar"><h2 id="at">Analysis</h2><span class="soft" id="am"></span></div>
+<div class="bar"><label for="ascan">Scan</label> <select id="ascan"></select><label for="aband">Band or signal</label> <select id="aband"></select><button id="amap">Show it on the map</button></div>
+<p id="asay" role="status"></p>
+<div id="abody" hidden><dl class="tiles" id="atiles"></dl><p class="soft" id="anote"></p>
+<section aria-labelledby="ach"><h3 id="ach">During the day</h3><div class="bar"><div class="seg" id="awhat" role="group" aria-label="What to show"><button data-w="air">Time on air</button><button data-w="level">Strength</button></div><div class="seg" id="asize" role="group" aria-label="Time block"><button data-m="15">15 min</button><button data-m="30">30 min</button><button data-m="60">1 hour</button><button data-m="180">3 hours</button><button data-m="360">6 hours</button></div></div>
+<p class="soft" id="ahow"></p><figure id="agr"><figcaption id="alg"></figcaption><div id="ags"></div><div class="tip" id="atip" hidden></div></figure>
+<details><summary>Show the numbers</summary><div class="abox"><table id="anum"></table></div></details></section>
+<section aria-labelledby="ath"><h3 id="ath">On and off</h3><p class="soft" id="atn"></p><div class="abox" id="atb" tabindex="0" role="region" aria-label="On and off times"><table id="atimes"></table></div></section>
+<section aria-labelledby="alh"><h3 id="alh">Likely match</h3><p id="ause"></p><p class="soft" id="alt"></p><div class="bar" id="atools"></div></section></div></main>
+<main id="vtools" hidden><h2>Tools</h2><p>Each tool needs a dongle to itself. Only one tool can run at a time. Open a tool to set it up, start it and see what it finds.</p>
+<div id="tnews" hidden><div id="tready"><strong id="tnr"></strong><span>Run this on the computer that runs SDR WebHeat. It updates SDR WebHeat too, and building can take some minutes:</span><code id="tnc"></code><div class="bar"><button id="tncopy">Copy the command</button></div></div><p class="soft" id="tnm"></p></div>
+<div class="bar"><div class="seg" id="tf" role="group" aria-label="Which tools"><button data-f="scan">For this scan</button><button data-f="all">All</button></div><span id="tfor" role="status"></span><button id="tfx" hidden>Use the whole scan</button></div>
+<div id="cards"></div>
+</main>
+<main id="vtool" hidden><div class="bar" id="whead"><h2 id="wt"></h2><span class="soft" id="wp"></span><span id="wst" class="yes" role="status"></span><span class="bar" style="margin-left:auto"><button id="wgo" class="go"></button><button id="wclose">Close</button></span></div>
+<p class="err" id="wwhy" role="alert"></p><p id="wwhat"></p><p class="soft" id="wsd"></p>
+<section id="wconf" aria-labelledby="wch"><h3 id="wch">Configuration</h3>
+<div id="cno" class="card" style="border-color:#ffb86b" hidden><span>To install it, run this on the computer that runs SDR WebHeat:</span><code id="cc"></code><div class="bar"><button id="ccopy">Copy the command</button><button id="cagain">Check again</button></div></div>
+<div id="wcols"><div id="wform"><div class="two"><label class="f">Frequency<select id="cf"></select></label><label class="f" id="cob">Own frequency (MHz)<input id="co" inputmode="decimal" autocomplete="off"><span class="soft" id="coh"></span></label><label class="f">Dongle<select id="cd"></select></label><label class="f">Gain<select id="cg"></select><span class="soft" id="cgh"></span></label></div><div class="two" id="copts"></div>
+<div id="cmb" style="display:grid;gap:10px" hidden><strong>Meters with a name or a key</strong><span class="soft">Optional. The number has 8 digits: it is printed on the meter, and it is in the log. Some meters encrypt their readings. You then need the key from your supplier.</span><div id="cml" style="display:grid;gap:12px"></div><div class="bar"><button id="cmadd">Add a meter</button></div></div>
+<p class="err" role="alert"></p><div class="bar"><button id="csave">Save</button><span class="soft" id="csay" role="status"></span></div></div>
+<div id="wsug"><h3>Suggestions</h3><label class="f" id="wsb">From this scan<select id="ws"></select></label><p class="soft" id="wsn"></p><ul id="wlist"></ul></div></div></section>
+<details id="how" open hidden><summary><h3>How to listen</h3></summary><p id="hown"></p><div id="hbox" tabindex="0" role="region" aria-label="How to listen"><table id="htb"></table></div></details>
+<section id="res" aria-labelledby="resh" hidden><div class="bar"><h3 id="resh">Results</h3><span class="soft" id="rn"></span></div><div id="rbox" tabindex="0" role="region" aria-label="Results"><table id="rt"><thead></thead><tbody></tbody></table></div></section>
+<section id="got" aria-labelledby="goth" hidden><div class="bar"><h3 id="goth">Pictures</h3><span class="soft" id="gotn" role="status"></span></div><div id="gotl"></div></section>
+<section id="logbox" aria-label="Output"><div class="bar"><h3 style="line-height:44px">Output</h3><span class="bar" style="margin-left:auto"><button id="lp" hidden></button><button id="ls">Save the log</button></span></div><div id="log" role="log" tabindex="0"></div></section></main>
+
+<dialog id="dscan" aria-labelledby="dscanh"><h2 id="dscanh">Scan now</h2>
+<label class="f">Band<select id="band"></select></label><div id="cust" class="two" hidden><label class="f">From (MHz)<input id="low" type="number" step="any"></label><label class="f">To (MHz)<input id="high" type="number" step="any"></label></div>
+<label class="f">How long<select id="mins"><option value="2">2 minutes</option><option value="10" selected>10 minutes</option><option value="60">1 hour</option><option value="180">3 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option></select></label>
+<label class="f">Step size (smaller shows more detail)<select id="sstep"></select><span class="soft" id="ssteph"></span></label><label class="f">Interval (time for each line on the map)<select id="sint"></select><span class="soft" id="sinth"></span></label><label class="f">Comment (optional)<input id="comment" maxlength="300"></label><p class="soft">The daily scan pauses while this runs, then carries on.</p><p class="err" role="alert"></p>
+<div class="bar"><button class="go" id="start">Start scan</button><button data-close>Cancel</button></div></dialog>
+
+<dialog id="ddaily" aria-labelledby="dh1"><div class="bar" style="justify-content:space-between"><h2 id="dh1"></h2><div class="bar"><button id="daily"></button><button id="dayoff" hidden>Turn off</button></div></div><p id="dtext"></p><ol id="today"></ol><p class="soft" id="dnext"></p>
+<div class="bar"><button class="go" id="plan">Change the plan</button><button data-close>Close</button></div></dialog>
+
+<dialog id="dlg" aria-labelledby="dh"><h2 id="dh">Plan the daily scan</h2>
+<div class="seg" id="mode" role="group" aria-label="Kind of daily scan"><button data-m="one">One range all day</button><button data-m="aerial">Aerial scanning</button></div>
+<div id="mone"><label class="f">Range<select id="pband"></select></label><div id="pcust" class="two" hidden><label class="f">From (MHz)<input id="plow" type="number" step="any"></label><label class="f">To (MHz)<input id="phigh" type="number" step="any"></label></div></div>
+<div id="maer"><p class="bar"><label for="ant">Aerial</label><select id="ant"><option value="500">Magnet whip, 500 mm</option><option value="1000">1 metre whip</option><option value="170">170 mm, made for 433 MHz</option><option value="86">86 mm, made for 868 MHz</option><option value="">Other length</option></select><input id="len" type="number" min="40" max="3000" step="1" aria-label="Aerial length in millimetres"> mm</p>
+<p class="bar" style="margin-top:8px"><label for="num">Scans per day</label><input id="num" type="number" min="1" max="48" step="1"><label for="buf">Buffer on each side</label><select id="buf"><option value="0">none</option><option value="5">5 MHz</option><option value="10">10 MHz</option><option value="20">20 MHz</option><option value="30">30 MHz</option><option value="50">50 MHz</option></select></p>
+<div id="rng"></div><p class="soft">An estimate for a straight whip that is a quarter wave long. A coil in the whip or a poor base shifts these ranges.</p><div id="tt"></div></div>
+<label class="f">Step size (smaller shows more detail)<select id="pstep"></select><span class="soft" id="psteph"></span></label><label class="f">Comment (optional)<input id="pcom" maxlength="300"></label><p class="soft">The plan repeats every day until you change it.</p><p id="perr" class="err" role="alert"></p>
+<div class="bar"><button id="pnow" class="go">Start today</button><button id="ptom">Start tomorrow</button><button data-close>Cancel</button></div></dialog>
+
+<dialog id="dset" aria-labelledby="dseth"><h2 id="dseth">Dongle settings</h2>
+<div class="bar" style="align-items:flex-end"><label class="f" style="flex:1 1 300px">Dongle<select id="dsel"></select></label><button id="dlook">Look for dongles</button><button id="dtest">Test this dongle</button></div>
+<dl id="facts"><div><dt>State</dt><dd id="dstate"></dd></div><div><dt>Test</dt><dd id="dres" role="status">Not tested yet</dd></div></dl>
+<div class="two"><label class="f">Name<input id="dname" maxlength="40"></label><label class="f">Use this dongle for<select id="duse"><option value="both">Scans and tools</option><option value="scans">Scans only</option><option value="tools">Tools only</option></select></label>
+<label class="f" data-k="gain">Gain<select></select><span class="soft">Higher shows weaker signals, but can overload near masts.</span></label>
+<label class="f" data-k="ppm">Frequency correction (ppm)<input type="number"><span class="soft">Recommended: 0, or a value you measured. Usual range: -100 to 100.</span></label>
+<label class="f" data-k="crop">Cut off the edges of each step<select></select><span class="soft">Hides stripes. Higher makes a scan slower. Not used for scans wider than 1000 MHz.</span></label>
+<label class="f" data-k="direct">Direct sampling<select></select><span class="soft">Only for what is below 24 MHz. Only some dongles can do this. The gain has no effect there.</span></label></div>
+<div id="biasbox" data-k="bias"><label><input type="checkbox"><span>Send power up the aerial cable<br><span class="soft">Recommended: off. Only for an amplifier that needs it.</span></span></label></div>
+<label class="f" data-k="days" style="max-width:340px">Days to keep raw logs, for all dongles<input type="number"><span class="soft">Recommended: 180. Older logs are deleted.</span></label>
+<div><label style="display:flex;gap:10px;cursor:pointer"><input type="checkbox" id="dupd" style="width:18px;min-height:18px;height:18px;margin:3px 0 0;flex:none;accent-color:#b42a6a"><span>Look once a month for newer versions of tools<br><span class="soft">This asks GitHub. It only tells you on the Tools page, and never installs anything. <span id="dupw"></span></span></span></label></div>
+<p class="err" role="alert"></p><div class="bar"><button class="go" id="dsave">Save</button><button data-close>Cancel</button><button id="dbest" style="margin-left:auto">Use all recommended values</button></div></dialog>
+
+<dialog id="dask" aria-labelledby="ah"><h2 id="ah" class="bar"></h2><div id="ab" style="display:grid;gap:10px"></div><div class="bar"><button class="go" id="ayes"></button><button id="ano"></button></div></dialog>
+<script>
+const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const REPO = 'https://raw.githubusercontent.com/ReyvanZA/sdr-webheat/main/install.sh';
+let S = null, note = '', view = 'plain', tab = 'bands', picked = '', shown = '', sig = null, sigKey = '', sigMap = '', listTop = 0, drawn = '', wide = innerWidth, last = null, finished = null;
+const VT = {plain: 'Colours show the signal strength as the dongle measured it. Strong stations can hide weak ones.', even: 'Each part is compared with its surroundings, so you can see detail in strong blocks. Bright does not always mean strong.', change: 'Constant signals turn dark. Only what comes and goes lights up. This needs at least 5 sweeps.'};
+const SIG = new Map(), KIND = {burst: 'Comes and goes', started: 'Started once', stopped: 'Stopped once', changes: 'Always there, varies', always: 'Always there'};
+const mhz = v => +v.toFixed(Math.abs(v) < 500 ? 3 : 1), span = r => mhz(r[0]) + ' to ' + mhz(r[1]) + ' MHz', same = (a, b) => a !== b && a != null && b != null;
+
+const bars = new ResizeObserver(() => { const h = document.querySelector('header').offsetHeight, root = document.documentElement.style; root.setProperty('--head', h + 'px'); root.setProperty('--bars', h + $('whead').offsetHeight + 'px'); });   // what sticks below the menu, and a field that gets the focus, have to know how high it is
+bars.observe(document.querySelector('header')); bars.observe($('whead'));
+
+// ---- pages: the address says what is shown, so the Back button works
+const page = () => location.hash === '#past' ? 'past' : location.hash === '#tools' ? 'tools' : location.hash === '#index' ? 'index' : location.hash.startsWith('#tool=') ? 'tool' : /^#analysis(=|$)/.test(location.hash) ? 'analysis' : 'map';
+const wanted = () => location.hash.startsWith('#map=') ? decodeURIComponent(location.hash.slice(5)) : '';
+let kept = null, mapAt = '', mapTop = 0;   // how the map page was left: which map, what was selected and where it was scrolled. mapAt: its address. mapTop: how far the page was scrolled; read while it shows, because Back moves the page before it says so
+addEventListener('scroll', () => { if (!$('vmap').hidden && location.hash === mapAt) mapTop = scrollY; });
+const mapHash = () => page() === 'map' ? location.hash : kept && (!kept.map || S && S.maps.some(m => m.name === kept.map)) ? kept.hash : '';
+function go(to) { if (!to || to.startsWith('map=')) kept = null; if (location.hash.slice(1) === to) route(); else location.hash = to; }
+let part = '';   // one scan of today, chosen in the list above the map
+function chosen() { const w = wanted(); if (!w && part) { const m = S.parts.find(m => m.name === part); if (m) return m; part = ''; } return S.maps.find(m => m.name === w) || S.maps.find(m => m.name === S.current); }
+function route() {
+  const p = page(); if (p === 'map') mapAt = location.hash; for (const x of ['map', 'past', 'analysis', 'index', 'tools', 'tool']) $('v' + x).hidden = x !== p;
+  const old = p === 'map' && S && wanted() && wanted() !== S.current && S.maps.some(m => m.name === wanted());
+  for (const b of document.querySelectorAll('nav [data-go]')) b.toggleAttribute('aria-current', false), (b.dataset.go === (p === 'tool' && !ran.includes(at()) ? 'tools' : p)) && b.setAttribute('aria-current', 'page');
+  $('old').hidden = !old; if (!S) return;
+  if (p === 'map') show(); if (p === 'past') past(); if (p === 'analysis') analysis(); if (p === 'index') known(); if (p === 'tools' || p === 'tool') tools(); menu();
+}
+let back = null;   // from the analysis to the map: what to select there
+addEventListener('hashchange', () => {
+  if (page() === 'map' && !$('vmap').hidden && location.hash === mapAt && !back) return;   // away and back again before the page could change
+  const away = $('vmap').hidden, box = $('lvbox'), pic = $('pic'); if (page() !== 'map' && !away) kept = {hash: mapAt, map: decodeURIComponent(mapAt.slice(5)), part, picked, pic: pic.scrollTop, list: box.scrollTop, top: mapTop};
+  const k = page() === 'map' && away && !back && kept && kept.hash === location.hash ? kept : null; picked = k ? k.picked : ''; part = k ? k.part : ''; listTop = 0;
+  if (back && page() === 'map') { part = back.part; tab = back.band ? 'bands' : 'signals'; if (!back.band) $('fil').value = 'all'; } else back = null; route(); if (back && back.band) { const b = back.band; back = null; pick(b); }
+  if (k) { pic.scrollTop = k.pic; box.scrollTop = k.list; if (!sig) listTop = k.list; } scrollTo(0, k ? k.top : 0);
+});
+
+// ---- tables that sort and filter by their headings
+const G = {};
+function hits(c, r, q) {
+  q = q.trim().toLowerCase().replace(',', '.'); if (!q) return true; if (c.group) return c.group(r).toLowerCase() === q;
+  const n = c.val ? c.val(r) : null, m = q.match(/^([<>])=?\s*(-?[\d.]+)$/), w = q.match(/^(-?[\d.]+)\s*(?:to|-)\s*(-?[\d.]+)$/);
+  if (c.num && m) return m[1] === '<' ? n <= +m[2] : n >= +m[2]; if (c.num && w) return n >= +w[1] && n <= +w[2];
+  if (c.within && /^[\d.]+$/.test(q)) return c.within(r, +q); return c.text(r).toLowerCase().includes(q);
+}
+function grid(t, name, cols, rows, make) {
+  const g = G[name] ||= {sort: null, dir: 1, f: {}, open: false}, sign = cols.map(c => c.h).join('|') + g.open; g.again = () => grid(t, name, cols, rows, make);
+  if (t.dataset.sign !== sign) {
+    t.dataset.sign = sign; t.replaceChildren(el('thead'), el('tbody')); const h = t.tHead.insertRow(), f = g.open ? t.tHead.insertRow() : null;
+    cols.forEach((c, i) => {
+      const th = el('th', undefined, c.num ? 'n' : ''); if (c.val) { const b = el('button', c.h); b.onclick = () => { g.dir = g.sort === i ? -g.dir : c.num ? -1 : 1; g.sort = i; g.again(); }; th.append(b); } else th.textContent = c.h; h.append(th);
+      if (!f) return; const cell = el('th'); f.append(cell); if (c.nofilter) return;
+      const x = el(c.group ? 'select' : 'input'); x.setAttribute('aria-label', 'Filter ' + c.h); if (c.group) x.add(new Option('All', '')); else x.placeholder = c.num ? '> 10' : c.within ? '433' : 'contains'; x.oninput = () => { g.f[i] = x.value; g.again(); }; x.value = g.f[i] || ''; cell.append(x);
+    });
+  }
+  const f = t.tHead.rows[1]; if (f) cols.forEach((c, i) => { if (!c.group) return; const x = f.cells[i].firstChild, o = [...new Set(rows.map(c.group))].sort(); if ([...x.options].slice(1).map(y => y.value).join('|') !== o.join('|')) { x.replaceChildren(new Option('All', ''), ...o.map(y => new Option(y))); x.value = o.includes(g.f[i]) ? g.f[i] : ''; if (!x.value) g.f[i] = ''; } });
+  [...t.tHead.rows[0].cells].forEach((th, i) => g.sort === i ? th.setAttribute('aria-sort', g.dir > 0 ? 'ascending' : 'descending') : th.removeAttribute('aria-sort'));
+  let r = g.open ? rows.filter(x => cols.every((c, i) => hits(c, x, g.f[i] || ''))) : rows.slice();
+  if (g.sort !== null && cols[g.sort]) { const v = cols[g.sort].val; r.sort((a, b) => { const x = v(a), y = v(b); return x == null ? 1 : y == null ? -1 : (x < y ? -1 : x > y ? 1 : 0) * g.dir; }); }
+  t.tBodies[0].replaceChildren(...r.map(x => { const tr = el('tr'); cols.forEach(c => { const td = el('td', undefined, (c.num ? 'n ' : '') + (c.cls ? c.cls(x) : '')); td.append(c.node ? c.node(x) : c.text(x)); tr.append(td); }); if (make) make(tr, x); return tr; }));
+  if (!r.length && rows.length) { const td = t.tBodies[0].insertRow().insertCell(); td.colSpan = cols.length; td.textContent = 'Nothing matches the filter.'; }
+  return r.length;
+}
+
+// ---- the map page
+function show() {
+  focusOn = null; from = (chosen() || {}).name || '';
+  const f = chosen(), j = S.job, live = f && (f.name === S.current || f.name === part); $('vt').textContent = VT[view]; for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.v === view);
+  $('mt').textContent = f ? f.title : ''; const k = S.slots.findIndex(s => s.state === 'running');
+  $('mn').textContent = !f ? '' : [live && j && j.phase === 'scanning' ? k >= 0 && j.kind === 'daily' && (!part || part === j.map) ? 'Range ' + (k + 1) + ' of ' + S.slots.length + ' is running' : j.map === f.name ? 'Running now' : '' : '', f.step ? f.step + ' kHz steps' : '', f.sec ? f.sec + ' seconds per line' : '', f.gain ? 'Gain ' + (f.gain === 'auto' ? 'automatic' : f.gain + ' dB') : '', f.comment].filter(Boolean).join('. ');
+  const waits = !wanted() && j && !S.maps.some(m => m.name === S.current); $('none').hidden = !!f && !waits; $('none').textContent = waits ? 'The first picture of this scan comes ' + (j.kind === 'manual' && j.minutes <= 60 ? 'after a minute or two.' : 'about 10 minutes after the scan starts.') : 'No heat maps yet. Choose Scan now to make one.';
+  $('img').hidden = !f; $('slots').hidden = !!f && !live; slotList();
+  $('raws').replaceChildren(...(f ? f.raws : []).map((r, i, a) => { const x = el('a', a.length > 1 ? (i ? ' ' : 'Raw logs: ') + (i + 1) : 'Raw log'); x.href = 'raw/' + encodeURIComponent(r); return x; }));
+  const key = f ? f.name + f.time + view : ''; if (f && key !== drawn) { $('img').src = 'maps/' + encodeURIComponent(f.name) + '?v=' + view + '&t=' + f.time; $('img').alt = 'Heat map ' + f.title; $('big').href = 'full/' + encodeURIComponent(f.name) + '?v=' + view; } drawn = key;
+  compareList(f); levels();
+}
+function slotList() {   // click a scan to see only that one; click it again to see the whole day
+  const at = [...$('slots').querySelectorAll('button')].indexOf(document.activeElement);
+  $('slots').replaceChildren(...S.slots.map(s => { const l = el('li'), b = el('button', span([s.lo, s.hi]) + ': ' + SLOT(s), s.state); b.disabled = !s.map; b.setAttribute('aria-pressed', !!part && part === s.map); b.title = !s.map ? 'No picture yet' : part === s.map ? 'Show the whole day again' : 'Show only this scan'; b.onclick = () => { part = part === s.map ? '' : s.map; picked = ''; $('pic').scrollTop = 0; show(); }; l.append(b); return l; }));
+  if (at >= 0 && $('slots').querySelectorAll('button')[at]) $('slots').querySelectorAll('button')[at].focus();
+}
+const SLOT = s => ({done: 'finished', running: 'running now', later: S.daily && !S.paused ? 'starts at ' + s.from : 'stopped for today', missed: 'not scanned at ' + s.from, waiting: S.daily && !S.paused ? 'waiting' : 'stopped for today'})[s.state];
+const bandsOf = m => m.levels.filter(l => l[0] !== 'Whole scan').map(l => l[0]);
+const sameRange = (a, b) => a.ranges.length === b.ranges.length && a.ranges.every((r, i) => Math.abs(r[0] - b.ranges[i][0]) < .5 && Math.abs(r[1] - b.ranges[i][1]) < .5);
+function compareList(f) {   // only maps that share a whole band, best match first
+  const c = $('cmp').value, mine = f ? new Set(bandsOf(f)) : new Set();
+  const o = S.maps.filter(m => f && m !== f && m.name !== f.name && !(part && m.name === S.current)).map(m => ({m, n: bandsOf(m).filter(b => mine.has(b)).length, all: sameRange(m, f), like: (m.step === f.step) + (m.gain === f.gain) + (m.sec === f.sec)})).filter(x => x.n || (x.all && f.levels.length)).sort((a, b) => b.all - a.all || b.n - a.n || b.like - a.like || b.m.time - a.m.time);
+  $('cmp').replaceChildren(new Option(o.length ? 'nothing' : 'no similar map yet', ''), ...o.map(x => new Option(x.m.title + ' (' + (x.all ? 'same range' : x.n === mine.size ? 'all bands' : x.n + (x.n === 1 ? ' band' : ' bands')) + (x.m.step ? ', ' + x.m.step + ' kHz' : '') + (x.m.gain ? ', ' + (x.m.gain === 'auto' ? 'automatic gain' : x.m.gain + ' dB') : '') + ')', x.m.name)));
+  if (o.some(x => x.m.name === c)) $('cmp').value = c;
+}
+function levels() {
+  const f = chosen(), g = S.maps.find(m => m.name === $('cmp').value), sel = tab === 'signals'; $('hl').replaceChildren();
+  $('lv').hidden = sel; $('sg').hidden = !sel; $('cb').hidden = sel; $('fb').hidden = !sel; $('lvbox').classList.toggle('wide', sel); for (const b of $('tab').children) b.setAttribute('aria-pressed', b.dataset.t === tab);
+  $('fopen').setAttribute('aria-expanded', !!(G[tab] && G[tab].open)); $('lvrow').hidden = !f; $('cw').hidden = true; if (!f) return;
+  const why = g && !sel ? [same(f.step, g.step) ? 'the step size (' + f.step + ' and ' + g.step + ' kHz)' : '', same(f.gain, g.gain) ? 'the gain (' + f.gain + ' and ' + g.gain + ' dB)' : '', same(f.sec, g.sec) ? 'the interval (' + f.sec + ' and ' + g.sec + ' seconds)' : ''].filter(Boolean) : [];
+  const gap = g && !sel ? ['step', 'gain', 'sec'].filter(k => k === 'sec' ? (f.sec == null) !== (g.sec == null) : f[k] == null || g[k] == null).map(k => ({step: 'step size', gain: 'gain', sec: 'interval'})[k]) : [];
+  $('cw').hidden = !why.length && !gap.length; $('cw').lastElementChild.textContent = (why.length ? 'These maps differ in ' + why.join(' and ') + '. ' : '') + (gap.length ? 'The ' + gap.join(' and ') + ' of a map is not known, or changed during the scan. ' : '') + 'The levels may not be a fair comparison.';
+  const at = new Map(S.plan.map(b => [b[0], [b[1], b[2]]])), o = new Map(g ? g.levels.filter(l => l[0] !== 'Whole scan' || sameRange(f, g)).map(l => [l[0], l]) : []);
+  const d = i => r => o.has(r[0]) ? r[i] - o.get(r[0])[i] : null, sg = i => r => { const x = d(i)(r); return x === null ? '' : (x > 0 ? '+' : '') + x.toFixed(1); }, cls = i => r => { const x = d(i)(r); return x === null || Math.abs(x) < 1 ? '' : x > 0 ? 'up' : 'dn'; };
+  const num = (h, i) => ({h, num: 1, val: r => r[i], text: r => r[i] === undefined ? '' : r[i].toFixed(1)});
+  grid($('lv'), 'bands', [{h: 'Band', val: r => r[0], text: r => r[0]}, {h: 'Range (MHz)', val: r => at.has(r[0]) ? at.get(r[0])[0] : 0, text: r => at.has(r[0]) ? at.get(r[0]).map(mhz).join(' to ') : '', within: (r, q) => at.has(r[0]) && at.get(r[0])[0] <= q && q <= at.get(r[0])[1]}, num('Average dB', 1), num('Peak dB', 2), num('Noise floor dB', 3), ...(g ? [{h: 'Average change', num: 1, val: d(1), text: sg(1), cls: cls(1)}, {h: 'Peak change', num: 1, val: d(2), text: sg(2), cls: cls(2)}] : [])], f.levels, (tr, r) => { if (at.has(r[0])) link(tr, r[0]); });
+  chart(f, g); if (sel) $('gr').hidden = true; signals(f);
+  if (picked && !(sig ? SIG.has(picked) : picked.startsWith('sig:')) && !f.levels.some(l => l[0] === picked)) picked = ''; mark(picked);
+}
+async function signals(f) {   // the list belongs to the chosen map and is renewed with it
+  const key = f.name + f.time;
+  if (key !== sigKey) { sigKey = key; if (f.name !== sigMap) { sigMap = f.name; sig = null; hunted(); } try { const q = await (await fetch('signals/' + encodeURIComponent(f.name), {cache: 'no-store'})).json(); if (key !== sigKey) return; sig = q; } catch (e) { if (key === sigKey) { sigKey = ''; sig = null; } return; } }
+  hunted();
+}
+function isNew(s) { return s.scans > 0 && !s.known; }
+function clock(s) {   // harmonics of common clocks: 25 MHz (network), 28.8 MHz (the dongle), 48 MHz (USB)
+  if (s.kind !== 'always' || s.hi - s.lo > .4) return '';
+  const c = [[25, 'network gear'], [28.8, 'the dongle itself'], [48, 'USB']].find(([m]) => Math.abs(s.mhz - Math.round(s.mhz / m) * m) <= .06);
+  return c ? 'maybe ' + c[1] : '';
+}
+function hunted() {
+  const all = sig ? sig.signals : [], w = $('fil').value, pick = {all: () => true, new: isNew, more: s => s.kind === 'always' || s.times > 1, hunt: s => s.kind === 'burst' || isNew(s)}, rows = all.filter(pick[w]); SIG.clear();
+  $('tab').lastElementChild.textContent = sig ? 'Signals (' + all.filter(pick.hunt).length + ')' : 'Signals';
+  const near = s => S.plan.filter(b => b[1] <= s.mhz && s.mhz <= b[2]).sort((a, b) => a[2] - a[1] - b[2] + b[1])[0], id = s => 'sig:' + s.mhz + ':' + s.kind + ':' + s.first, seen = s => s.kind === 'always' ? 'Always' : s.times === 1 ? 'Once' : 'More than once';
+  for (const s of rows) SIG.set(id(s), [s.mhz.toFixed(2) + ' MHz', s.lo, s.hi]);
+  if (sig && picked.startsWith('sig:') && !SIG.has(picked)) {   // a renewed list can describe the same signal in another way: find it by its frequency
+    const at = +picked.split(':')[1], s = all.filter(x => x.lo <= at && at <= x.hi).sort((a, b) => Math.abs(a.mhz - at) - Math.abs(b.mhz - at))[0]; picked = s ? id(s) : ''; if (s) SIG.set(picked, [s.mhz.toFixed(2) + ' MHz', s.lo, s.hi]);
+  }
+  const n = grid($('sg'), 'signals', [{h: 'MHz', num: 1, val: s => s.mhz, text: s => s.mhz.toFixed(2)}, {h: 'Band', val: s => (near(s) || [''])[0], text: s => (near(s) || [''])[0]}, {h: 'Above normal', num: 1, val: s => s.db, text: s => '+' + s.db.toFixed(0) + ' dB'},
+    {h: 'Seen', val: s => s.kind === 'always' ? 1e9 : s.times, text: s => s.kind === 'always' ? 'always' : s.times === 1 ? 'once' : s.times + ' times', group: seen}, {h: 'First', val: s => s.first, text: s => s.first.slice(11, 16)}, {h: 'Last', val: s => s.last, text: s => s.last.slice(11, 16)}, {h: 'Type', val: s => KIND[s.kind], text: s => KIND[s.kind] + (clock(s) ? ', ' + clock(s) : ''), group: s => KIND[s.kind]},
+    {h: 'Earlier days', val: s => s.scans ? s.known / s.scans : null, text: s => !s.scans ? 'not scanned' : isNew(s) ? 'New' : 'in ' + s.known + ' of ' + s.scans + ' scans', cls: s => isNew(s) ? 'new' : '', group: s => !s.scans ? 'Not scanned' : isNew(s) ? 'New' : 'Seen before'}], rows, (tr, s) => { link(tr, id(s)); tr.title = 'From ' + s.lo.toFixed(2) + ' to ' + s.hi.toFixed(2) + ' MHz. Heard in ' + s.seen + ' of ' + s.of + ' sweeps.'; });
+  $('tl').textContent = tab !== 'signals' ? 'Point at a band to see it in the map. Click to keep it selected.' : !sig ? 'Loading' : !sig.sweeps ? 'No signal list for this map.' : !n ? 'Nothing found.' : n + (n === 1 ? ' signal in ' : ' signals in ') + sig.sweeps + ' sweeps. ' + (all.some(s => s.scans) ? 'Click one to see it in the map.' : 'New signals can only be marked once there is an earlier day to compare with.');
+  mark(picked); if (sig && listTop) { $('lvbox').scrollTop = listTop; listTop = 0; } if (back && sig && page() === 'map') again();
+}
+function again() { const q = back, x = [...SIG].find(([, y]) => y[1] === q.lo && y[2] === q.hi); back = null; if (x) pick(x[0]); }   // the signal that was analysed is selected again
+function mark(name) {   // light up one band in the picture, dim the rest
+  shown = name; $('ptools').style.visibility = $('panalyse').style.visibility = S.plan.some(x => x[0] === picked) || SIG.has(picked) ? '' : 'hidden'; const f = chosen(), p = f && f.levels[0] && f.levels[0][4], b = S.plan.find(x => x[0] === name) || SIG.get(name), q = [];
+  for (const e of document.querySelectorAll('#lv tr[data-b], #sg tr[data-b], .col')) { e.classList.toggle('on', !!name && e.dataset.b === name); e.classList.toggle('pick', !!picked && e.dataset.b === picked); }
+  if (p && b) {
+    const box = (c, x0, x1, y0, y1) => { const e = document.createElement('span'); e.className = c; e.style.cssText = 'left:' + 100 * x0 / p.w + '%;width:' + 100 * (x1 - x0) / p.w + '%;top:' + 100 * y0 / p.h + '%;height:' + 100 * (y1 - y0) / p.h + '%'; q.push(e); return e; };
+    let first = true;
+    for (const [lo, hi, y0, y1] of p.blocks) {
+      const x = v => p.left + (p.w - p.left) * (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo);
+      if (b[2] <= lo || b[1] >= hi) { box('dim', p.left, p.w, y0, y1); continue; }
+      const l = x(b[1]), r = x(b[2]); box('dim', p.left, l, y0, y1); box('dim', r, p.w, y0, y1); box('lit', l, r, y0, y1);
+      if (first) { first = false; const t = box(l > p.w * .7 ? 'tag end' : 'tag', l, r, y0, y0); t.textContent = b[0] + ', ' + +b[1].toFixed(1) + ' to ' + +b[2].toFixed(1) + ' MHz'; }
+    }
+  }
+  $('hl').replaceChildren(...q);
+}
+function head() {   // keep the frequency scale of the range in view at the top of the map
+  if (!S) return;
+  const f = chosen(), p = f && f.levels[0] && f.levels[0][4], m = $('img'), h = $('hd').firstElementChild, t = $('pic').scrollTop, z = p ? m.clientWidth / p.w : 0;
+  h.hidden = true; if (!z || !m.src) return;
+  let top = 0, end = 0, next = Infinity;
+  for (const [i, b] of p.blocks.entries()) { const from = i ? p.blocks[i - 1][3] : 0; if (from * z <= t) { top = from; end = b[2]; } else { next = Math.min(next, from * z); } }
+  if (t <= top * z) return;
+  h.style.cssText = 'width:' + m.clientWidth + 'px;height:' + (end - top) * z + 'px;background-image:url("' + m.src + '");background-size:' + m.clientWidth + 'px ' + m.clientHeight + 'px;background-position:0 ' + -top * z + 'px;transform:translateY(' + Math.min(0, next - t - (end - top) * z) + 'px)';
+  h.hidden = false;
+}
+function pick(name) {
+  picked = picked === name ? '' : name; mark(picked); if (!picked) return; lastPick = pickOf(picked);
+  const r = document.querySelector((tab === 'bands' ? '#lv' : '#sg') + ' tr.pick'), x = $('lvbox'); if (r) { const t = r.offsetTop - 34; if (t < x.scrollTop || r.offsetTop + r.offsetHeight > x.scrollTop + x.clientHeight) x.scrollTop = t; }
+  const c = $('pic'), l = [...document.querySelectorAll('#hl .lit')], v = c.getBoundingClientRect(), seen = e => { const q = e.getBoundingClientRect(); return q.bottom > v.top + 40 && q.top < v.bottom - 20; };
+  if (l.length && !l.some(seen)) c.scrollTop += l[0].getBoundingClientRect().top - v.top - 60;
+}
+function link(e, name) { e.dataset.b = name; e.tabIndex = 0; e.addEventListener('pointerenter', () => mark(name)); e.addEventListener('pointerleave', () => mark(picked)); e.addEventListener('click', () => pick(name)); e.addEventListener('keydown', k => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); pick(name); } }); }
+function chart(f, g) {
+  const at = new Map(S.plan.map(b => [b[0], b])), o = new Map(g ? g.levels.map(l => [l[0], l]) : []);
+  const d = f ? f.levels.filter(l => at.has(l[0])) : [];
+  $('gr').hidden = d.length < 2; if (d.length < 2) return; $('gs').replaceChildren();
+  const W = Math.max(420, $('gr').clientWidth), H = 230, L = 38, B = 46, T = 8, w = Math.min(46, (W - L) / d.length), bar = Math.max(3, Math.min(24, w - 2));
+  const all = d.flatMap(l => [l[1], l[2]]).concat(d.filter(l => l[3] !== undefined).map(l => l[3]), d.filter(l => o.has(l[0])).map(l => o.get(l[0])[1]));
+  const lo = Math.floor(Math.min(...all) / 10) * 10 - (Math.min(...all) % 10 === 0 ? 10 : 0), hi = Math.ceil(Math.max(...all) / 10) * 10;
+  const y = v => T + (H - T - B) * (hi - v) / (hi - lo), N = 'http://www.w3.org/2000/svg';
+  const add = (q, n, a, t) => { const e = document.createElementNS(N, n); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; q.append(e); return e; };
+  const v = document.createElementNS(N, 'svg'); v.setAttribute('width', W); v.setAttribute('height', H); v.setAttribute('role', 'img'); v.setAttribute('aria-label', 'Level per band in dB. The table beside it has the same numbers.');
+  const step = hi - lo > 60 ? 20 : 10;
+  for (let q = lo; q <= hi; q += step) { add(v, 'line', {x1: L, x2: W, y1: y(q), y2: y(q), stroke: q === lo ? '#66668a' : '#2c2c40'}); add(v, 'text', {x: L - 6, y: y(q) + 4, 'text-anchor': 'end'}, q); }
+  let last = -99, path = '';
+  d.forEach((l, i) => {
+    const x = L + i * w + (w - bar) / 2, b = at.get(l[0]), h = Math.max(0, y(lo) - y(l[1])), r = Math.min(4, bar / 2, h), c = o.get(l[0]), k = add(v, 'g', {class: 'col'});
+    add(k, 'rect', {class: 'hit', x: L + i * w, y: T, width: w, height: H - T - B});
+    add(k, 'path', {class: 'avg', d: `M${x} ${y(lo)}V${y(l[1]) + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${y(lo)}z`});
+    add(k, 'rect', {class: 'peak', x, y: y(l[2]) - 1, width: bar, height: 2});
+    if (c) add(k, 'rect', {class: 'cmp', x: x - 1, y: y(c[1]) - 1.5, width: bar + 2, height: 3});
+    if (l[3] !== undefined) path += (path ? 'L' : 'M') + (L + i * w) + ' ' + y(l[3]) + 'H' + (L + (i + 1) * w);
+    if (i * w - last >= 34) { last = i * w; add(v, 'text', {x: x + bar / 2, y: H - B + 16, 'text-anchor': 'middle'}, Math.round(b[1])); }
+    k.onpointerenter = k.onpointermove = e => {
+      const t = $('tip'), n = document.createElement('strong'), m = document.createElement('div'), z = document.createElement('div');
+      n.textContent = l[0]; m.textContent = b[1] + ' to ' + b[2] + ' MHz'; z.textContent = 'Average ' + l[1].toFixed(1) + ' dB, peak ' + l[2].toFixed(1) + ' dB' + (l[3] === undefined ? '' : ', noise floor ' + l[3].toFixed(1) + ' dB') + (c ? '. Other map: ' + c[1].toFixed(1) + ' dB' : '');
+      t.replaceChildren(n, m, z); t.hidden = false; const q = $('gr').getBoundingClientRect();
+      t.style.left = Math.max(0, Math.min(e.clientX - q.left + 12, q.width - t.offsetWidth)) + 'px'; t.style.top = Math.max(0, e.clientY - q.top - t.offsetHeight - 12) + 'px';
+    };
+    k.onpointerleave = () => { $('tip').hidden = true; }; link(k, l[0]);
+  });
+  if (path) add(v, 'path', {class: 'floor', d: path});
+  $('lgf').hidden = !path;
+  add(v, 'text', {x: L + (W - L) / 2, y: H - 6, 'text-anchor': 'middle'}, 'Start of each band in MHz');
+  $('gt').textContent = 'Strongest on average: ' + [...d].sort((a, b) => b[1] - a[1]).slice(0, 3).map(l => l[0]).join(', ') + '. In dB.';
+  $('lgc').hidden = !g; $('tip').hidden = true; $('gs').replaceChildren(v);
+}
+
+// ---- the analysis of one band or signal. The address has the map, the range in MHz and, for a signal, its strongest frequency
+let A = null, aKey = '', aWait = '', aBusy = null, size = 60, measure = 'air', lastPick = '';   // A: the answer of the server for aKey. lastPick: for the tab, when nothing is in its address
+const inHash = () => location.hash.startsWith('#analysis=') ? decodeURIComponent(location.hash.slice(10)) : '', mapOf = h => { const n = h.split(';')[0]; return n && (S.parts.find(x => x.name === n) || S.maps.find(x => x.name === n)); };
+const asked = () => { const h = inHash() || (!from || lastPick.startsWith(from + ';') ? lastPick : ''), [, lo, hi, peak] = h.split(';'), m = mapOf(h); return m && +lo < +hi ? {m, lo: +lo, hi: +hi, peak: +peak || 0} : null; };
+const pickOf = name => { const f = chosen(), b = S.plan.find(x => x[0] === name), s = SIG.get(name); return f && (b ? [f.name, b[1], b[2]].join(';') : s ? [f.name, s[1], s[2], parseFloat(name.split(':')[1])].join(';') : ''); };
+const planned = q => !q.peak && S.plan.find(x => x[1] === q.lo && x[2] === q.hi), nameOf = q => { const b = planned(q); return b ? b[0] : q.peak ? q.peak.toFixed(2) + ' MHz' : span([q.lo, q.hi]); };
+$('panalyse').onclick = () => { const q = pickOf(picked); if (q) go('analysis=' + encodeURIComponent(q)); };
+const wholeOf = m => m && !S.plan.some(b => bandsOf(m).includes(b[0])) && m.ranges.length === 1 ? m.ranges[0] : null;   // a scan too narrow for a whole band can still be analysed
+function scanList(m, q) {   // newest first. The band or signal stays chosen when the other scan has it too
+  const s = $('ascan'), all = m && !S.maps.some(x => x.name === m.name) ? [m, ...S.maps] : S.maps, sign = JSON.stringify(all.map(x => [x.name, x.title, x.comment, x.log]));
+  if (s.dataset.sign !== sign) { s.dataset.sign = sign; s.replaceChildren(...(all.length ? all : [null]).map(x => { if (!x) return new Option('No scans yet', ''); const o = new Option(x.title + (x.comment ? ', ' + x.comment : '') + (x.log ? '' : ' (log deleted)'), x.name); o.disabled = !x.log; return o; })); }
+  s.value = m ? m.name : ''; s.disabled = !all.length;
+  s.onchange = () => { const n = mapOf(s.value), all = q && !q.peak && !planned(q) && wholeOf(n), keep = q && (q.peak ? n.ranges.some(r => r[0] <= q.peak && q.peak <= r[1]) : bandsOf(n).includes(nameOf(q))); go('analysis=' + encodeURIComponent([n.name, ...(all ? [...all, ''] : keep ? [q.lo, q.hi, q.peak || ''] : [])].join(';'))); };
+}
+async function analysis() {
+  const q = asked(), m = q ? q.m : mapOf(inHash()) || base() || S.maps[0], opts = m ? S.plan.filter(b => bandsOf(m).includes(b[0])) : [], mine = q ? [q.lo, q.hi, q.peak || ''].join(';') : '', s = $('aband'), whole = wholeOf(m);
+  scanList(m, q);
+  s.replaceChildren(new Option(opts.length || whole ? 'Choose a band' : 'No bands in this scan', ''), ...opts.map(b => new Option(b[0] + ' (' + span([b[1], b[2]]) + ')', [b[1], b[2], ''].join(';'))), ...(whole ? [new Option('Whole scan (' + span(whole) + ')', [...whole, ''].join(';'))] : [])); if (q && ![...s.options].some(o => o.value === mine)) s.add(new Option('Signal at ' + nameOf(q), mine), 1); s.value = mine; s.disabled = s.options.length < 2;
+  s.onchange = () => { if (s.value) go('analysis=' + encodeURIComponent(m.name + ';' + s.value)); }; $('amap').hidden = !q;
+  $('at').textContent = q ? 'Analysis: ' + nameOf(q) : 'Analysis'; $('am').textContent = m ? (q && q.peak ? span([q.lo, q.hi]) : '') : '';
+  if (!q) { if (m) from = m.name; const lost = inHash() && !mapOf(inHash()); $('abody').hidden = true; $('asay').textContent = !m ? 'No heat maps yet. Choose Scan now to make one.' : lost ? 'That scan is not there any more. Choose another scan and a band.' : !m.log ? 'The raw log of this scan is deleted, so it cannot be analysed. Choose another scan.' : 'Choose a scan and a band here. Or select a band or a signal on the map, and choose Analyse.'; return; }
+  from = m.name; lastPick = [m.name, q.lo, q.hi, q.peak].join(';'); const key = lastPick + ';' + m.time; if (key === aKey) { aWait = ''; return analysed(); }
+  const again = aKey.startsWith(lastPick + ';'); asks = key !== aWait; aWait = key; if (!again) { $('abody').hidden = true; $('asay').textContent = 'Reading the log of this scan. A whole day can take a while.'; } if (!asks) return;
+  const before = aBusy, r = await (aBusy = (async () => { await before; return aWait === key ? call('analysis/' + encodeURIComponent(m.name) + '?lo=' + q.lo + '&hi=' + q.hi) : null; })()); if (!r || aWait !== key) return; aWait = '';   // one question at a time: skip what is not wanted any more
+  if (r.error) { if (!again) $('asay').textContent = r.error; if (r.error.startsWith('No connection')) setTimeout(() => page() === 'analysis' && analysis(), 4000); return; } A = r; aKey = key; if (page() === 'analysis') analysed();
+}
+$('amap').onclick = () => { const q = asked(); if (!q) return; const own = !S.maps.some(x => x.name === q.m.name); back = q.peak || planned(q) ? {band: q.peak ? '' : nameOf(q), lo: q.lo, hi: q.hi, part: own ? q.m.name : ''} : null; if (own && !back) back = {lo: 0, hi: 0, part: q.m.name}; go(q.m.name === S.current || own ? '' : 'map=' + encodeURIComponent(q.m.name)); };
+for (const b of $('asize').children) b.onclick = () => { size = +b.dataset.m; analysed(); };
+for (const b of $('awhat').children) b.onclick = () => { measure = b.dataset.w; analysed(); };
+const lasts = s => s < 90 ? Math.round(s) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : Math.floor(Math.round(s / 60) / 60) + ' h ' + Math.round(s / 60) % 60 + ' min';
+const share = x => x > 0 && x < .001 ? 'under 0.1%' : (x > 0 && x < .1 || x > .99 && x < 1 ? Math.min(99.9, 100 * x).toFixed(1) : Math.round(100 * x)) + '%';
+function blocks(min) {   // blocks of the day, added up from the quarters of an hour that the server counted
+  const n = min / 15; return Array.from({length: 96 / n}, (_, i) => { const q = A.blocks.slice(i * n, i * n + n).filter(Boolean), s = q.reduce((t, x) => t + x[0], 0); return {from: hm(i * min), to: i * min + min === 1440 ? '24:00' : hm(i * min + min), s, on: q.reduce((t, x) => t + x[1], 0), avg: s ? q.reduce((t, x) => t + x[0] * x[2], 0) / s : null, peak: s ? Math.max(...q.map(x => x[3])) : null}; });
+}
+function analysed() {
+  const q = asked(); if (!q || !A || !aKey.startsWith([q.m.name, q.lo, q.hi, q.peak].join(';') + ';')) return;
+  $('abody').hidden = !A.scans; $('asay').textContent = A.scans ? '' : A.short ? 'This scan is too short to analyse. It needs at least 5 lines.' : 'This scan did not cover ' + span([q.lo, q.hi]) + '.'; if (!A.scans) return;
+  const d = blocks(size), seen = d.filter(x => x.s), s = seen.reduce((t, x) => t + x.s, 0), on = seen.reduce((t, x) => t + x.on, 0), most = Math.max(...seen.map(x => x.s)), by = seen.filter(x => x.s >= most / 10).sort((a, b) => b.on / b.s - a.on / a.s), when = x => x.from + ' to ' + x.to, also = x => { const n = by.filter(z => z.on / z.s === x.on / x.s).length - 1; return when(x) + (n ? ', and ' + n + ' more' : ''); }, flat = by[0].on / by[0].s === by.at(-1).on / by.at(-1).s;
+  $('atiles').replaceChildren(...[['On air', share(on / s) + ' of the time'], ['Scanned', lasts(s)], ['Busiest', flat ? 'No difference' : also(by[0])], ['Quietest', flat ? 'No difference' : also(by.find(x => x.on / x.s === by.at(-1).on / by.at(-1).s))]].map(([a, b]) => { const e = el('div'); e.append(el('dt', a), el('dd', b)); return e; }));
+  $('anote').textContent = (A.steady ? 'This signal is there most of the time. ' : A.share ? share(A.share) + ' of this band holds signals that are there most of the time. They are left out here, so that you can see what comes and goes. Select such a signal on the map to analyse it on its own. ' : '') + 'One line of this scan is ' + A.line + ' seconds. A shorter transmission can be missed, or look longer than it was.' + (A.short ? ' ' + (A.short === 1 ? 'One scan was' : A.short + ' scans were') + ' too short to use.' : '');
+  for (const b of $('asize').children) b.setAttribute('aria-pressed', +b.dataset.m === size); for (const b of $('awhat').children) b.setAttribute('aria-pressed', b.dataset.w === measure);
+  $('ahow').textContent = measure === 'air' ? 'How much of the scanned time a signal was heard, for each part of the day.' : 'Average and peak level over the whole selection, in dB, for each part of the day.';
+  dayChart(d);
+  grid($('anum'), 'anum', [{h: 'Time', val: x => x.from, text: when}, {h: 'Scanned', num: 1, val: x => x.s, text: x => x.s ? lasts(x.s) : 'not scanned'}, {h: 'On air', num: 1, val: x => x.s ? x.on / x.s : null, text: x => x.s ? share(x.on / x.s) : ''}, {h: 'Average dB', num: 1, val: x => x.avg, text: x => x.s ? x.avg.toFixed(1) : ''}, {h: 'Peak dB', num: 1, val: x => x.peak, text: x => x.s ? x.peak.toFixed(1) : ''}], d);
+  const days = new Set(A.times.flatMap(x => [x[0].slice(0, 10), x[1].slice(0, 10)])).size > 1, t = x => days ? x.slice(5) : x.slice(11);
+  $('atn').textContent = !A.count ? 'Nothing was heard in this scan.' : 'Heard ' + (A.count === 1 ? 'once' : A.count + ' times') + '.' + (A.count > A.times.length ? ' The list has the last ' + A.times.length + '.' : '') + (A.times.some(x => x[5]) ? ' "Or longer" means that it was on when the scan started, stopped or was interrupted.' : ''); $('atb').hidden = !A.count;
+  grid($('atimes'), 'atimes', [{h: 'On', val: x => x[0], text: x => t(x[0])}, {h: 'Off', val: x => x[1], text: x => t(x[1])}, {h: 'Lasted', num: 1, val: x => x[2], text: x => lasts(x[2]) + (x[5] ? ' or longer' : '')}, {h: 'Silent before', num: 1, val: x => x[4], text: x => x[4] === null ? 'not known' : lasts(x[4])}, {h: 'Above normal', num: 1, val: x => x[3], text: x => '+' + x[3].toFixed(0) + ' dB'}], A.times);
+  likely(q);
+}
+function likely(q) {   // by frequency only, so "may fit" and never "is"
+  const r = [q.lo, q.hi], uses = S.plan.filter(b => q.peak ? b[1] <= q.peak && q.peak <= b[2] : meet(r, [b[1], b[2]])).sort((a, b) => a[2] - a[1] - b[2] + b[1]), c = clock({kind: A.steady ? 'always' : '', lo: q.lo, hi: q.hi, mhz: q.peak || (q.lo + q.hi) / 2});
+  $('ause').textContent = (uses.length ? 'This part of the spectrum is mostly used for: ' + uses.map(b => b[0]).join(', ') + '.' : 'No known use in the list of bands.') + (c ? ' It is at a multiple of a common clock, so it can also be ' + c.replace('maybe ', '') + '.' : '');
+  const fits = T ? T.tools.filter(t => t.spots.some(x => meet(x, r))) : []; $('alt').textContent = !T ? 'Loading the tools.' : fits.length ? 'These tools may fit. This looks at the frequency only: a scan holds no sound or data, so only a tool can show what it is.' : 'No decoder in the list of tools for this frequency.';
+  $('atools').replaceChildren(...fits.map(t => { const b = el('button', t.title + (t.installed ? '' : ' (not installed)')); b.setAttribute('aria-label', 'Open ' + t.title); b.onclick = () => openTool(t.id); return b; }));
+}
+function dayChart(d) {
+  const air = measure === 'air', seen = d.filter(x => x.s), W = Math.max(680, $('agr').clientWidth), H = 260, L = 44, B = 28, T0 = 10, w = (W - L) / d.length, bar = Math.min(48, Math.max(3, w - 2));
+  const top = Math.max(...seen.map(x => 100 * x.on / x.s)), hi = air ? [1, 2, 5, 10, 25, 50, 100].find(x => x >= top) : Math.ceil(Math.max(...seen.map(x => x.peak)) / 10) * 10, lo = air ? 0 : Math.ceil(Math.min(...seen.map(x => x.avg)) / 10) * 10 - 10, step = air ? hi / (hi === 1 || hi === 2 ? 2 : 5) : hi - lo > 60 ? 20 : 10;
+  const y = v => T0 + (H - T0 - B) * (hi - v) / (hi - lo), N = 'http://www.w3.org/2000/svg', add = (q, n, a, t) => { const e = document.createElementNS(N, n); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; q.append(e); return e; };
+  const at = document.activeElement && document.activeElement.classList.contains('bk') ? [...$('ags').querySelectorAll('.bk')].indexOf(document.activeElement) : -1, v = document.createElementNS(N, 'svg'); for (const [k, x] of Object.entries({width: W, height: H, role: 'group', 'aria-label': (air ? 'Time on air' : 'Strength') + ' per part of the day. Show the numbers has the same as a table.'})) v.setAttribute(k, x);
+  const h = add(add(v, 'defs', {}), 'pattern', {id: 'unseen', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)'}); add(h, 'line', {x1: 0, x2: 0, y1: 0, y2: 6, stroke: '#44445e'});
+  for (let q = lo; q <= hi + 1e-9; q += step) { add(v, 'line', {x1: L, x2: W, y1: y(q), y2: y(q), stroke: q === lo ? '#66668a' : '#2c2c40'}); add(v, 'text', {x: L - 6, y: y(q) + 4, 'text-anchor': 'end'}, +q.toFixed(1) + (air ? '%' : '')); }
+  const gone = A.blocks.map(b => !b || b[0] < 450), each = (W - L) / 96; gone.forEach((x, i) => { if (x) add(v, 'rect', {class: 'unseen', x: L + i * each, y: T0, width: each, height: H - T0 - B, fill: 'url(#unseen)'}); });   // per quarter of an hour, so that a long block shows which part was scanned
+  d.forEach((x, i) => {
+    const l = L + i * w, k = add(v, 'g', {class: 'bk', tabindex: 0}), value = air ? 100 * x.on / x.s : x.avg, tall = x.s ? Math.max(0, y(lo) - y(value)) : 0, r = Math.min(4, bar / 2, tall), b = l + (w - bar) / 2, words = [x.from + ' to ' + x.to, ...(x.s ? ['On air ' + share(x.on / x.s) + ', ' + lasts(x.on) + ' of ' + lasts(x.s) + ' scanned', 'Average ' + x.avg.toFixed(1) + ' dB, peak ' + x.peak.toFixed(1) + ' dB'] : ['Not scanned'])];
+    k.setAttribute('role', 'img'); k.setAttribute('aria-label', words.join('. ')); add(k, 'rect', {class: 'hit', x: l, y: T0, width: w, height: H - T0 - B});
+    if (tall) add(k, 'path', {class: 'avg', d: `M${b} ${y(lo)}V${y(value) + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${y(lo)}z`}); if (x.s && !air) add(k, 'rect', {class: 'peak', x: b, y: y(x.peak) - 1, width: bar, height: 2});
+    const tip = () => { const e = $('atip'); e.replaceChildren(el('strong', words[0]), ...words.slice(1).map(z => el('div', z))); e.hidden = false; const f = $('agr').getBoundingClientRect(), c = k.getBoundingClientRect(); e.style.left = Math.max(0, Math.min(c.left - f.left + c.width / 2 - e.offsetWidth / 2, f.width - e.offsetWidth)) + 'px'; e.style.top = c.top - f.top - e.offsetHeight - 4 + 'px'; };
+    k.onpointerenter = k.onfocus = tip; k.onpointerleave = k.onblur = () => { $('atip').hidden = true; };
+  });
+  for (let q = 0; q <= 24; q += 3) add(v, 'text', {x: L + (W - L) * q / 24, y: H - 8, 'text-anchor': q === 24 ? 'end' : q ? 'middle' : 'start'}, String(q).padStart(2, '0') + ':00');
+  const key = (c, t) => { const e = el('span', undefined, 'lg'); e.append(el('i', undefined, c), t); return e; }; $('alg').replaceChildren(...(air ? [] : [key('a', 'Average'), key('p', 'Peak')]), ...(gone.includes(true) ? [key('u', 'Not scanned, or only a small part')] : [])); $('atip').hidden = true; $('ags').replaceChildren(v); if (at >= 0 && v.querySelectorAll('.bk')[at]) v.querySelectorAll('.bk')[at].focus();
+}
+
+// ---- past maps
+function past() {
+  const q = $('q').value.trim().toLowerCase(), kind = $('qk').value, n = q.match(/^(\d+(?:[.,]\d+)?)(?:\s*(?:-|to)\s*(\d+(?:[.,]\d+)?))?\s*(?:mhz)?$/), a = n && +n[1].replace(',', '.'), b = n && (n[2] ? +n[2].replace(',', '.') : a);
+  const words = m => (m.title + ' ' + m.comment + ' ' + m.day).toLowerCase().includes(q) || bandsOf(m).some(x => x.toLowerCase().includes(q));
+  const rows = S.maps.filter(m => (!kind || m.kind === kind) && (!q || (n ? m.ranges.some(r => r[0] - .1 <= a && b <= r[1] + .1) || m.comment.includes(q) : words(m)))), cur = kept && S.maps.find(m => m.name === kept.map) || chosen();
+  $('qx').hidden = !q && !kind; $('qn').textContent = !rows.length ? n && b < 24 ? 'No maps. Without direct sampling, the dongle starts at 24 MHz.' : 'No maps found.' : rows.length + (rows.length === 1 ? ' map' : ' maps') + (n ? (rows.length === 1 ? ' includes ' : ' include ') + (a === b ? a : a + ' to ' + b) + ' MHz' : ''); $('ptbox').hidden = !rows.length;
+  grid($('pt'), 'past', [{h: 'Map', val: m => m.title, text: m => m.title}, {h: 'Date', val: m => m.day + m.time, text: m => m.day}, {h: 'Range', val: m => m.ranges.length ? m.ranges[0][0] : null, text: m => m.ranges.length > 1 ? m.ranges.map(r => mhz(r[0]) + '-' + mhz(r[1])).join(', ') + ' MHz' : m.ranges.length ? span(m.ranges[0]) : ''}, {h: 'Step size', val: m => m.step, text: m => m.step ? m.step + ' kHz' : ''}, {h: 'Kind', val: m => m.kind, text: m => m.kind === 'daily' ? 'Daily' : 'Scan now'}, {h: 'Comment', val: m => m.comment, text: m => m.comment},
+    {h: '', text: () => '', node: m => { const x = el('button', m.name === S.current ? 'Show current' : 'Show'); x.setAttribute('aria-label', 'Show ' + m.title); x.onclick = () => go(m.name === S.current ? '' : 'map=' + encodeURIComponent(m.name)); return x; }}], rows, (tr, m) => { tr.classList.toggle('on', !!cur && m === cur); tr.style.cursor = 'pointer'; tr.onclick = e => { if (!e.target.closest('button')) tr.querySelector('button').click(); }; });
+}
+$('q').oninput = $('qk').onchange = past; $('qx').onclick = () => { $('q').value = $('qk').value = ''; past(); $('q').focus(); };
+
+// ---- the signal index: what is known to send on each frequency
+let K = null;   // the list. It is part of the app, so it is asked for once
+const khz = v => +v.toFixed(4), places = k => k.at.map(([a, b]) => a === b ? khz(a) : khz(a) + ' to ' + khz(b)), toolsFor = k => T ? k.tools.map(toolOf).filter(Boolean) : [];
+async function loadKnown() {   // '' or what went wrong
+  if (!K) { const r = await call('index'); if (r.error) return r.error; if (!K) { K = r; for (const g of [...new Set(K.map(k => k.group))].sort()) $('ik').add(new Option(g)); } } return '';
+}
+async function known() {
+  const e = await loadKnown(); if (e) { $('in').textContent = e; return; }
+  await peek(); drawKnown();
+}
+function drawKnown() {
+  if (!K) return; if (!T) { $('in').textContent = 'Loading the tools.'; return; } const q = $('iq').value.trim().toLowerCase(), kind = $('ik').value, has = $('it').value;
+  const n = q.match(/^(\d*[.,]?\d+)\s*(khz|mhz|ghz)?(?:\s*(?:-|\u2013|to)\s*(\d*[.,]?\d+)\s*(khz|mhz|ghz)?)?$/), num = (x, u) => +x.replace(',', '.') * ({khz: .001, ghz: 1000}[u] || 1);
+  let a = n && num(n[1], n[2] || n[4]), b = n && (n[3] ? num(n[3], n[4] || n[2]) : a); if (a > b) [a, b] = [b, a]; if (n && a === b && a >= 30 && a < 1800 && /^\d+( *mhz)?$/.test(q)) b = a + 1;   // 433 is all of 433 to 434
+  const on = (r, near) => a === b || r[0] === r[1] ? r[0] - near <= b && a <= r[1] + near : r[0] < b && a < r[1], near = b < 30 ? .002 : .0125, width = k => k.at.reduce((s, r) => s + r[1] - r[0], 0), words = k => [k.name, k.group, k.what, ...toolsFor(k).flatMap(t => [t.title, t.program])].join(' ').toLowerCase();
+  const rows = K.filter(k => (!kind || k.group === kind) && (!has || (has === 'link' ? k.links.length > 0 : has === 'yes' ? toolsFor(k).length > 0 : !toolsFor(k).length && !k.links.length)) && (!q || (n ? k.at.some(r => on(r, a === b ? near : 0)) : q.split(/\s+/).every(w => words(k).includes(w) || k.links.some(([name]) => name.toLowerCase().split(' ').some(x => x.startsWith(w)))))));
+  if (n) rows.sort((x, y) => width(x) - width(y));   // the most exact answer first
+  $('ix').hidden = !q && !kind && !has; $('ibox').hidden = !rows.length; $('in').textContent = !rows.length ? n && (b < .5 || a > 1800) ? 'The index goes from 0.5 to 1800 MHz.' : 'No signals found.' : rows.length + (rows.length === 1 ? ' signal' : ' signals') + (n && rows.length > 1 ? ', the narrowest first' : '');
+  grid($('itb'), 'index', [{h: 'Signal', val: k => k.name.toLowerCase(), text: k => k.name, node: k => { const d = el('div'); d.append(el('strong', k.name), el('span', k.group, 'soft')); return d; }}, {h: 'Frequency (MHz)', val: k => k.at[0][0], text: k => places(k).join(', '), node: placesCell},
+    {h: 'What it is', text: k => k.what, node: whatCell}, {h: 'Tool', val: k => toolsFor(k).map(t => t.title.toLowerCase())[0] || (k.links.length ? '~' + k.links[0][0].toLowerCase() : '~~'), text: () => '', node: toolCell}], rows);
+}
+function placesCell(k) { const p = places(k), d = el('div', p.slice(0, 4).join(', ')); if (p.length > 4) { const m = el('details'); m.append(el('summary', p.length - 4 + ' more'), p.slice(4).join(', ')); d.append(m); } return d; }
+function whatCell(k) { const d = el('div', k.what); if (k.how) d.append(el('span', 'Mode: ' + k.how.mode + '. Bandwidth: ' + k.how.width + '.', 'soft')); return d; }
+function toolCell(k) {
+  const d = el('div', undefined, 'bar'), l = toolsFor(k); for (const t of l) { const b = el('button', t.title); b.setAttribute('aria-label', 'Open ' + t.title); b.onclick = () => openTool(t.id); d.append(b); if (!t.installed) d.append(el('span', 'Not installed', 'no')); }
+  for (const [name, kind, url] of k.links) { const a = el('a', name + ' \u2197', 'ext'); a.append(el('small', kind)); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('aria-label', name + ', ' + kind + ', opens its own site in a new tab'); d.append(a); }
+  if (!l.length && !k.links.length) d.append(el('span', 'None', 'soft')); return d;
+}
+$('iq').oninput = $('ik').onchange = $('it').onchange = drawKnown; $('ix').onclick = () => { $('iq').value = $('ik').value = $('it').value = ''; drawKnown(); $('iq').focus(); };
+
+// ---- asking the server
+async function call(path, data) { try { const r = await fetch(path, data === undefined ? {cache: 'no-store'} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)}), b = await r.json(); return r.ok ? b : {error: 'Something went wrong.', ...b}; } catch (e) { return {error: 'No connection to the scanner.'}; } }
+let loading = null;
+async function fetchState() { const s = await call('state?rev=' + (S ? S.rev : '')); if (s.error) { $('now').textContent = s.error; $('now').className = ''; return; } if (!s.maps) { s.maps = S.maps; s.parts = S.parts; } const fresh = !S || s.rev !== S.rev || s.current !== S.current; S = s; draw(fresh); }
+const load = () => loading ||= fetchState().finally(() => { loading = null; });
+async function act(path, data, box) { const r = await call(path, data || {}); await (loading || 0); await load(); if (r.error) { if (box) box.querySelector('.err').textContent = r.error; else { note = r.error; draw(false); } } else { note = ''; $('msg').textContent = S.msg; } return r; }
+function draw(fresh) {
+  if (!$('band').options.length) { for (const x of [$('band'), $('pband')]) { for (const [k, t] of S.bands) x.add(new Option(t, k)); x.add(new Option('Own range', 'custom')); } for (const x of [$('sstep'), $('pstep')]) { x.add(new Option('Automatic', 'auto')); for (const k of S.steps.slice().reverse()) x.add(new Option(k + ' kHz', k)); } $('sint').add(new Option('Automatic', 'auto')); for (const k of S.intervals) $('sint').add(new Option(k + ' seconds', k)); }
+  const j = S.job, on = S.daily && !S.paused; $('now').className = j && j.phase === 'scanning' || S.held ? 'on' : ''; $('now').textContent = S.held && !(j && j.phase === 'scanning') ? 'A tool is using the dongle' : j ? j.label.replace(/^aerial.*/, 'Scan') + (j.phase === 'scanning' ? ' until ' + j.end : ', ' + j.phase) : 'No scan. The dongle is free'; $('stop').hidden = !j && !S.held; $('stop').textContent = j && j.kind === 'manual' ? 'Stop this scan' : 'Stop and free the dongle';
+  $('dbtn').textContent = 'Daily scan: ' + (on ? 'On' : S.daily ? 'Paused' : 'Off'); $('ssign').hidden = !S.caution; $('sbtn').setAttribute('aria-label', S.caution ? 'Settings. Caution: a setting is outside the recommended range' : 'Settings');
+  $('dh1').textContent = on ? 'Daily scan is on' : S.daily ? 'Daily scan is stopped for today' : 'Daily scan is off'; $('daily').textContent = on ? 'Turn off' : S.daily ? 'Resume now' : 'Turn on'; $('dayoff').hidden = on || !S.daily;
+  $('dtext').textContent = S.slots.length ? 'Today:' : 'Today: ' + (S.today || S.next.label) + (S.next.step && !S.next.plan ? ', ' + S.next.step + ' kHz steps' : ''); if (S.slots.length) $('dtext').textContent = 'Today, ' + [...new Set(S.slots.map(s => s.step))].join(' or ') + ' kHz steps:'; $('today').replaceChildren(...S.slots.map(s => { const l = el('li', undefined, s.state); l.append(el('span', s.from + ' to ' + s.to), el('span', span([s.lo, s.hi]) + (s.state === 'running' ? ', now' : ''))); return l; }));
+  $('dnext').textContent = S.today && S.today !== S.next.label ? 'From tomorrow: ' + S.next.label + (S.next.step && !S.next.plan ? ', ' + S.next.step + ' kHz steps' : '') : 'This repeats every day until you change it.';
+  if (last && last.kind === 'manual' && (!j || j.map !== last.map)) finished = last; last = j; if (finished && S.current === finished.map && S.maps.some(m => m.name === finished.map)) finished = null; const done = finished && S.maps.find(m => m.name === finished.map);
+  $('msg').textContent = note || S.msg; if (done && !note && !S.msg && wanted() !== done.name && S.current !== done.name) { const x = el('button', 'Show it'); x.onclick = () => { finished = null; go('map=' + encodeURIComponent(done.name)); }; const y = el('button', 'Close'); y.onclick = () => { finished = null; draw(false); }; $('msg').replaceChildren(done.title + ' is ready. ', x, ' ', y); }
+  if (!['tools', 'tool'].includes(page()) && (!T || S.held !== held)) peek(); held = S.held;
+  if (fresh || page() === 'map') { if (fresh) route(); else quick(); }
+}
+let quickKey = ''; function quick() { const k = JSON.stringify([S.job, S.slots, S.daily, S.paused]); if (k !== quickKey) { quickKey = k; show(); } }
+document.addEventListener('click', e => { const b = e.target.closest('[data-go],[data-open],[data-close]'); if (!b) return; if (b.dataset.go === 'map') location.hash = mapHash(); else if ('go' in b.dataset) go(b.dataset.go); else if ('close' in b.dataset) b.closest('dialog').close(); else if (S) { const d = $(b.dataset.open), x = d.querySelector('.err'); if (x) x.textContent = ''; if (d.id === 'dset') settings(); else { d.showModal(); steps(); } } });
+$('stop').onclick = () => act('stop'); $('daily').onclick = () => act('daily', {on: !(S.daily && !S.paused)}); $('dayoff').onclick = async () => { const r = await act('daily', {on: false}); if (!r.error) $('ddaily').querySelector('[data-close]').focus(); };   // not on Turn on: a second Enter would start the scan
+
+// a question with two answers; true = the first
+function ask(title, parts, yes, no, warn) { const d = $('dask'); d.className = warn ? 'warn' : ''; $('ah').replaceChildren(...(warn ? [$('ssign').firstElementChild.cloneNode(true)] : []), title); $('ab').replaceChildren(...parts.map(p => el('p', p))); $('ayes').textContent = yes; $('ano').textContent = no; d.showModal(); return new Promise(r => { let a = false; $('ayes').onclick = () => { a = 'yes'; d.close(); }; $('ano').onclick = () => { a = 'no'; d.close(); }; d.onclose = () => r(a); }); }
+
+// ---- scan now, and the step size
+const range = (b, lo, hi) => b === 'custom' ? [+lo || 0, +hi || 0] : S.bands.find(x => x[0] === b).slice(2, 4), autoStep = r => Math.min(100, Math.max(1, Math.round((r[1] - r[0]) / 2)));
+const autoSec = (r, seconds) => Math.max(r[1] - r[0] > 500 ? 60 : 10, Math.floor(seconds / 1200), Math.ceil(onePass(r)));
+const onePass = r => Math.ceil((r[1] - r[0]) / (2.8 * (1 - (r[1] - r[0] <= 1000 ? S.crop : 0) / 100)) - 1e-9) * S.hop;   // seconds to go across a range once
+const near = n => n < 1 ? 'less than a second' : +n.toFixed(n < 10 ? 1 : 0) + ' seconds', and = a => a.join(', ').replace(/, (\d+)$/, ' and $1');
+function intervals(r, seconds) {
+  const s = $('sint'), wide = r[1] - r[0], step = $('sstep').value === 'auto' ? autoStep(r) : +$('sstep').value, once = onePass(r); if (!(wide > 0)) { $('sinth').textContent = ''; return; }
+  const many = n => seconds / n > S.lines || seconds / n * Math.min(30000, wide * 1000 / step) > S.cells;
+  for (const o of s.options) o.disabled = o.value !== 'auto' && (+o.value < once || many(+o.value)); if (s.selectedOptions[0].disabled) s.value = 'auto';
+  const auto = autoSec(r, seconds), n = Math.max(1, Math.round((s.value === 'auto' ? auto : +s.value) / once)), off = [...s.options].filter(o => o.disabled).map(o => +o.value);
+  s.options[0].textContent = 'Automatic: ' + auto + ' seconds'; $('sinth').textContent = 'One pass across this range takes ' + (once < 1 ? '' : 'about ') + near(once) + '. Each line is the average of ' + (n === 1 ? 'one pass.' : 'about ' + n + ' passes.') + (off.some(x => x < once) ? ' ' + and(off.filter(x => x < once)) + ' seconds: shorter than one pass.' : '') + (off.some(x => x >= once) ? ' ' + and(off.filter(x => x >= once)) + ' seconds: too many lines for one map. Choose a shorter scan or a larger step.' : '');
+}
+function stepList(id, rs, seconds) {   // rs: the ranges it is for
+  const s = $(id), wide = Math.max(...rs.map(r => r[1] - r[0]), 0); for (const o of s.options) o.disabled = o.value !== 'auto' && wide * 1000 / o.value > S.most; if (s.selectedOptions[0].disabled) s.value = 'auto';
+  s.options[0].textContent = 'Automatic' + (wide > 0 ? ': ' + [...new Set(rs.map(autoStep))].join(' or ') + ' kHz' : ''); if (!(wide > 0)) { $(id + 'h').textContent = ''; return; }
+  const each = seconds / rs.length, mb = rs.reduce((n, r) => { const k = s.value === 'auto' ? autoStep(r) : +s.value, sec = id === 'sstep' && $('sint').value !== 'auto' ? +$('sint').value : autoSec(r, each); return n + (r[1] - r[0]) * 1000 / k * each / sec * 3 / 1e6; }, 0);
+  $(id + 'h').textContent = 'The raw log takes ' + (mb < 1 ? 'less than 1' : 'about ' + Math.round(mb)) + ' MB' + (id === 'pstep' ? ' a day' : '') + '. Compare only maps with the same step size.' + ([...s.options].some(o => o.disabled) ? ' Grey steps are too small for this range.' : '');
+}
+function steps() { if (!S || !$('band').value) return; stepList('sstep', [range($('band').value, $('low').value, $('high').value)], +$('mins').value * 60); intervals(range($('band').value, $('low').value, $('high').value), +$('mins').value * 60); stepList('sstep', [range($('band').value, $('low').value, $('high').value)], +$('mins').value * 60); const p = mode === 'one' ? [range($('pband').value, $('plow').value, $('phigh').value)] : seq.length ? seq : [[0, 0]]; stepList('pstep', p, 86400); }
+$('dscan').oninput = $('dlg').oninput = () => setTimeout(steps); $('band').onchange = () => { $('cust').hidden = $('band').value !== 'custom'; };
+$('start').onclick = async () => { const r = await act('start', {band: $('band').value, minutes: +$('mins').value, low: $('low').value, high: $('high').value, comment: $('comment').value, step: $('sstep').value, interval: $('sint').value}, $('dscan')); if (!r.error) { $('dscan').close(); $('comment').value = ''; go(''); } };
+
+// ---- the planner
+let mode = 'aerial', picks = null, seq = [], seqKey = '', moved = -1;
+// good match at a quarter wave and at each odd multiple of it, within a fifth of the base frequency
+function ranges() {
+  const base = 75000 / +$('len').value, r = [];
+  const room = Math.min(+$('buf').value, Math.floor(.8 * base));   // neighbouring ranges never overlap
+  for (let n = 1; r.length < 6 && base > 0 && isFinite(base); n += 2) {
+    const lo = Math.max(37, Math.round((n - .2) * base) - room), hi = Math.min(1700, Math.round((n + .2) * base) + room);
+    if ((n - .2) * base >= 1700) break;
+    if (hi - lo >= 2) r.push([lo, hi]);
+  }
+  return r;
+}
+const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(m) % 60).padStart(2, '0');
+function what(lo, hi) { const l = S.plan.filter(b => Math.min(b[2], hi) - Math.max(b[1], lo) >= Math.min(1.5, (b[2] - b[1]) / 2)).map(b => b[0]); return l.slice(0, 4).join(', ') + (l.length > 4 ? ' and more' : ''); }
+function table() {
+  const r = ranges().filter((x, i) => picks[i]), n = +$('num').value;
+  $('tt').replaceChildren(); $('perr').textContent = '';
+  if (!ranges().length) { $('perr').textContent = 'No range fits an aerial of this length. Fill in the length in millimetres, for example 500.'; return; }
+  if (!r.length || !(Number.isInteger(n) && n >= 1 && n <= 48)) { $('perr').textContent = 'Choose at least one range, and a whole number from 1 to 48 for the scans per day.'; return; }
+  const h = 24 / n, p = document.createElement('p'), key = JSON.stringify([r, n]);
+  if (key !== seqKey) { seqKey = key; seq = Array.from({length: n}, (x, i) => r[i % r.length]); }
+  p.textContent = 'Each scan runs ' + (h >= 1 ? +h.toFixed(1) + (h === 1 ? ' hour' : ' hours') : Math.round(h * 60) + ' minutes') + '. Use the arrows to change the order.' + (n < r.length ? ' That is fewer scans than ranges, so ' + (r.length - n) + ' will not be scanned.' : '');
+  const u = document.createElement('ol');
+  const button = (t, name, to, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.disabled = to < 0 || to >= n; b.setAttribute('aria-label', name + ' ' + seq[i][0] + ' to ' + seq[i][1] + ' MHz'); b.onclick = () => { const top = u.scrollTop; [seq[i], seq[to]] = [seq[to], seq[i]]; moved = to; table(); const v = $('tt').querySelector('ol'); v.scrollTop = top; const q = v.children[to].querySelectorAll('button')[to > i ? 1 : 0]; (q.disabled ? v.children[to].querySelector('button:enabled') : q).focus(); }; return b; };
+  seq.forEach((x, i) => { const e = document.createElement('li'), t = document.createElement('span'), w = document.createElement('span'); t.textContent = hm(i * 1440 / n) + ' to ' + hm((i + 1) * 1440 / n); w.textContent = x[0] + ' to ' + x[1] + ' MHz'; e.append(t, w, button('\u25B2', 'Move up', i - 1, i), button('\u25BC', 'Move down', i + 1, i)); if (i === moved) e.className = 'moved'; u.append(e); });
+  moved = -1;
+  $('tt').append(p, u);
+}
+function list(reset) {
+  const r = ranges(); if (reset || !picks) picks = r.map((x, i) => i < 3);
+  $('rng').replaceChildren(...r.map((x, i) => { const l = document.createElement('label'), c = document.createElement('input'), b = document.createElement('span'), w = document.createElement('small'); c.type = 'checkbox'; c.checked = picks[i]; c.onchange = () => { picks[i] = c.checked; table(); }; b.textContent = x[0] + ' to ' + x[1] + ' MHz' + (i === 0 ? ', best match' : i < 3 ? ', good match' : ', fair match'); w.textContent = what(x[0], x[1]); l.append(c, b, w); return l; }));
+  table();
+}
+function setMode(m) { mode = m; $('mone').hidden = m !== 'one'; $('maer').hidden = m === 'one'; $('perr').textContent = ''; for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.m === m); if (m === 'aerial') list(false); }
+$('plan').onclick = () => {
+  const f = S.form || {length: 500, scans: 6}; $('ddaily').close(); $('len').value = f.length; $('num').value = f.scans; $('buf').value = String(f.buffer || 0); if (!$('buf').value) $('buf').value = '0'; picks = null; seqKey = ''; $('pstep').value = String(S.next.choice || 'auto');
+  if (f.order) {   // the plan as it was saved
+    const has = x => f.order.some(o => o[0] === x[0] && o[1] === x[1]), r = ranges(), k = r.map(has), u = r.filter(has);
+    if (u.length && f.order.length === f.scans) { picks = k; seq = f.order.map(o => o.slice()); seqKey = JSON.stringify([u, f.scans]); }
+  }
+  antenna(); setMode(S.form && !S.next.plan ? 'one' : 'aerial'); $('dlg').showModal(); steps();
+};
+function antenna() { const v = String(+$('len').value); $('ant').value = [...$('ant').options].some(o => o.value === v) ? v : ''; }
+$('mode').onclick = e => { if (e.target.dataset.m) { setMode(e.target.dataset.m); steps(); } };
+$('ant').onchange = () => { if ($('ant').value) { $('len').value = $('ant').value; list(true); } else $('len').focus(); };
+$('len').oninput = () => { antenna(); list(true); }; $('num').oninput = table;
+let before = [];
+$('buf').onfocus = $('buf').onpointerdown = () => { before = ranges(); };
+$('buf').onchange = () => {   // same ranges, wider: keep the ticks and the order
+  const r = ranges(), old = seq.map(x => before.findIndex(b => b[0] === x[0] && b[1] === x[1]));
+  if (r.length === before.length && old.every(i => i >= 0)) { seq = old.map(i => r[i]); seqKey = JSON.stringify([r.filter((x, i) => picks[i]), +$('num').value]); list(false); } else list(true);
+  before = r;
+};
+$('pband').onchange = () => { $('pcust').hidden = $('pband').value !== 'custom'; };
+async function savePlan(now) {
+  if (mode === 'aerial') { table(); if ($('perr').textContent) return; }
+  const q = mode === 'one' ? {mode, band: $('pband').value, low: $('plow').value, high: $('phigh').value} : {mode, length: +$('len').value, scans: +$('num').value, buffer: +$('buf').value, ranges: seq};
+  const r = await act('plan', Object.assign(q, {comment: $('pcom').value, now, step: $('pstep').value}), $('dlg')); if (!r.error) $('dlg').close();
+}
+$('pnow').onclick = () => savePlan(true); $('ptom').onclick = () => savePlan(false);
+
+// ---- dongle settings. The server knows what is a risk; the page asks it at every change.
+let touched = false;   // the user changed something: a late answer about the dongles must not undo it
+let D = null, V = {}, sure = new Set();
+const boxes = () => [...document.querySelectorAll('#dset [data-k]')], field = b => b.querySelector('input,select'), row = () => D.dongles[$('dsel').selectedIndex];
+async function settings(look = true) { if (!$('dset').open) { touched = false; if (D) fillSettings(); $('dset').querySelector('.err').textContent = ''; $('dset').showModal(); $('dstate').textContent = 'Looking'; } const keep = D && $('dsel').value, r = await call('settings' + (look ? '?look' : '')); if (r.error) { $('dset').querySelector('.err').textContent = r.error; return; } D = r;
+  $('dsel').replaceChildren(...D.dongles.map(d => new Option(d.name + (d.serial ? ', serial ' + d.serial : '') + (d.here ? '' : ' (not plugged in)'), d.serial))); if (D.dongles.some(d => d.serial === keep)) $('dsel').value = keep; if (touched && $('dsel').value === keep) dongleState(); else fillSettings(); }
+const dongleState = () => { const d = row(); $('dstate').textContent = !d.here ? 'Not plugged in' : S.held ? 'Plugged in. A tool is running' : S.job ? 'Plugged in. A scan is running' : 'Plugged in and free'; };
+function fillSettings() {
+  const d = row(); $('dname').value = d.name; $('duse').value = d.use; $('dres').textContent = 'Not tested yet'; dongleState();
+  V = {...Object.fromEntries(Object.entries(d.values)), days: D.days}; sure = new Set(); const u = D.updates; $('dupd').checked = u.on;
+  $('dupw').textContent = (u.covers.length ? 'It checks what was built on this computer: ' + u.covers.join(', ') + '.' : 'It checks tools that are built on this computer. There are none now.') + (!u.on ? '' : u.busy ? ' Looking now.' : !u.time ? ' Not looked yet.' : ' Last look: ' + new Date(u.time * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'}) + '. ' + (u.missed.length ? 'Could not check ' + u.missed.join(', ') + '. It tries again in a day.' : u.ready.length + u.makers.length ? 'See the Tools page.' : 'Nothing new.'));
+  const opts = {gain: D.gains.map(g => [g, g === 'auto' ? 'Automatic' : g + ' dB']), crop: [['0', 'None'], ['20', '20%'], ['30', '30%'], ['50', '50%'], ['70', '70%']], direct: [['off', 'Off'], ['q', 'On, RTL-SDR Blog V3'], ['on', 'On, other dongles']]};
+  for (const b of boxes()) { const k = b.dataset.k, x = field(b); if (opts[k]) x.replaceChildren(...opts[k].map(([v, t]) => new Option(t + (v === V[k].best ? ' (recommended)' : ''), v))); paint(b); }
+}
+function paint(b) { const v = V[b.dataset.k], x = field(b); if (x.type === 'checkbox') x.checked = v.value === 'on'; else x.value = v.value; b.classList.toggle('risk', !!v.why); const n = b.querySelector('.note'); if (n) n.remove(); if (v.why) { const p = el('span', undefined, 'note'); p.append($('ssign').firstElementChild.cloneNode(true), el('span', 'Caution. ' + v.why + ' Recommended: ' + v.bestShow + '.')); b.append(p); } }
+$('dset').addEventListener('input', () => { touched = true; });
+let pending = Promise.resolve(true);   // Save waits for the check of the last change, and for its question
+$('dset').addEventListener('change', e => { const b = e.target.closest('[data-k]'); if (!b) return; const before = pending, p = pending = changed(b).then(async x => await before && x); p.then(() => setTimeout(() => { if (pending === p) pending = Promise.resolve(true); }, 250)); });
+async function changed(b) {
+  const k = b.dataset.k, x = field(b), err = $('dset').querySelector('.err'), r = await call('settings/check', {key: k, value: x.type === 'checkbox' ? x.checked ? 'on' : 'off' : x.value}); err.textContent = '';
+  if (r.error) { err.textContent = V[k].name + ': ' + r.error + ' The old value is back.'; paint(b); return false; }
+  if (r.why && r.value !== V[k].value) { const a = await ask('Are you sure?', [r.name + ': ' + r.show, r.why, 'Recommended: ' + r.bestShow], 'Use the recommended value', 'Yes, use mine anyway', true); if (!a) { paint(b); return false; }
+    if (a === 'no') { sure.add(k); V[k] = r; } else if (a === 'yes') { sure.delete(k); V[k] = await call('settings/check', {key: k, value: r.best}); } } else { V[k] = r; if (!r.why) sure.delete(k); }
+  paint(b); return true;
+}
+$('dsel').onchange = fillSettings; $('dlook').onclick = () => { $('dstate').textContent = 'Looking'; settings(); };
+$('dtest').onclick = async () => { $('dres').textContent = 'Testing'; const r = await call('settings/test', {serial: row().serial}); $('dres').textContent = r.result || r.error; };
+$('dbest').onclick = async () => { for (const b of boxes()) { V[b.dataset.k] = await call('settings/check', {key: b.dataset.k, value: V[b.dataset.k].best}); paint(b); } sure.clear(); };
+$('dsave').onclick = async () => { const fine = await pending; pending = Promise.resolve(true); if (!fine) return; const {days, ...values} = V, r = await act('settings', {serial: row().serial, name: $('dname').value, use: $('duse').value, values: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.value])), days: days.value, sure: [...sure]}, $('dset'));
+  if (r.risks) {   // changed somewhere else since this window opened
+    for (const [k, x] of Object.entries(r.risks)) { if (await ask('Are you sure?', [x.name + ': ' + x.show, x.why, 'Recommended: ' + x.bestShow], 'Go back', 'Yes, use mine anyway', true) !== 'no') return; sure.add(k); }
+    $('dset').querySelector('.err').textContent = ''; $('dsave').click(); return;
+  }
+  if (r.error) return; if ($('dupd').checked !== D.updates.on) { const u = await call('updates', {on: $('dupd').checked}); if (u.error) { $('dset').querySelector('.err').textContent = u.error; return; } } D = r; $('dset').close(); if (S.job) { note = 'Saved. The scan that runs now keeps its old settings. The next scan uses the new ones.'; draw(false); setTimeout(() => { note = ''; draw(false); }, 8000); } };
+
+// ---- tools
+let T = null, seen = 0, lines = [], rows = [], logOf = null, timer = 0, held = null;
+// which tools fit: from is the map that was open last, focusOn a band or signal that was picked in it
+let from = '', focusOn = null, only = 'scan', refused = {};   // refused: why a tool did not start, shown on its page
+let ran = []; try { ran = JSON.parse(sessionStorage.getItem('ran') || '[]'); } catch (e) {}   // the tools that ran while this window was open, for the menu
+const at = () => page() === 'tool' ? location.hash.slice(6) : '', toolOf = id => T && T.tools.find(t => t.id === id);
+function keepRan(list) { ran = list; try { sessionStorage.setItem('ran', JSON.stringify(ran)); } catch (e) {} }
+const base = () => S.parts.find(m => m.name === from) || S.maps.find(m => m.name === from) || chosen();
+const meet = (a, b) => a[0] < b[1] && a[1] > b[0], numbers = text => text.includes(' to ') ? [] : (text.match(/\d+(\.\d+)?/g) || []).map(Number).filter(n => n > 24);   // the frequencies in a choice of the list
+const some = l => l.slice(0, 3).map(span).join(', ') + (l.length > 3 ? ' and more' : '');
+function fit(t, m) {   // null, or why the tool fits: a signal on its frequencies counts for more than the range alone
+  if (!t.spots.length) return {rank: 0, text: 'Fits every scan'};
+  const at = focusOn ? [focusOn.range] : m.ranges, mine = t.spots.filter(x => at.some(y => meet(x, y))); if (!mine.length) return null;
+  const heard = sig && sigKey === m.name + m.time ? sig.signals.filter(x => !clock(x) && mine.some(y => meet([x.lo, x.hi], y)) && at.some(y => meet([x.lo, x.hi], y))).sort((a, b) => b.db - a.db)[0] : null;
+  const set = numbers(t.listens), off = (t.freqs.length > 1 || t.own) && set.length && !set.some(v => at.some(y => y[0] <= v && v <= y[1]));   // it fits, but it is set to listen somewhere else
+  return {...(heard ? {rank: 2, text: 'May fit: signal seen at ' + heard.mhz.toFixed(2) + ' MHz'} : {rank: 1, text: 'In this range: ' + some(mine)}), off};
+}
+$('tf').onclick = e => { const b = e.target.closest('button'); if (b) { only = b.dataset.f; drawTools(); } };
+$('tfx').onclick = () => { focusOn = null; drawTools(); };
+$('ptools').onclick = () => { const b = S.plan.find(x => x[0] === picked) || SIG.get(picked); if (!b) return; focusOn = {name: b[0], range: [b[1], b[2]]}; only = 'scan'; go('tools'); };
+const onTools = () => page() === 'tools' || page() === 'tool';
+async function tools() {
+  clearTimeout(timer); const of = at(); if (of !== logOf) { logOf = of; seen = 0; lines = []; rows = []; }
+  const r = await call('tool?after=' + seen + (of ? '&of=' + encodeURIComponent(of) : '')); if (of !== at()) return; clearTimeout(timer); timer = setTimeout(() => onTools() && tools(), r.error ? 4000 : 2000); if (r.error) return;
+  if (r.count < seen) { seen = 0; lines = []; rows = []; } else if (r.log.length) { lines = lines.concat(r.log.filter(x => x[0] > seen)).slice(-500); rows = rows.concat(r.results.filter(x => x[0] > seen)).slice(-500); } seen = Math.max(seen, r.count); T = r; menu(); if (of) drawTool(); else drawTools(); heard();
+}
+async function peek() { const r = await call('tool?after=999999999'); if (!r.error) { T = r; menu(); if (page() === 'analysis') analysed(); if (page() === 'index') drawKnown(); } }   // on the other pages: which tool runs
+async function heard() {   // the signals of that scan. Asked for by the timer only, so that a server that is away is not asked non-stop
+  const m = at() ? toolScan(toolOf(at())) : base(); if (!m || !m.ranges.length || sigKey === m.name + m.time) return;
+  await signals(m); if (sig && onTools()) if (at()) drawTool(); else drawTools();
+}
+function menu() {   // a tab with the name of a tool. Its list has the tools that ran in this window, and the one that runs now
+  if (!T) return; if (T.running && !ran.includes(T.running)) keepRan([...ran, T.running]); const mine = ran.filter(toolOf), id = mine.includes(at()) ? at() : T.running || mine.at(-1), b = $('tmenu');
+  b.hidden = !mine.length; if (b.hidden) { if ($('tdrop').matches(':popover-open')) $('tdrop').hidePopover(); return; }
+  const sign = JSON.stringify([mine, id, at(), T.running]); if (b.dataset.sign === sign) return; b.dataset.sign = sign; b.textContent = toolOf(id).title + ' \u25BE'; b.classList.toggle('live', T.running === id); b.toggleAttribute('aria-current', false); if (mine.includes(at())) { b.setAttribute('aria-current', 'page'); b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 8; }
+  $('tdrop').replaceChildren(...mine.map(x => { const e = el('button', toolOf(x).title); if (x === T.running) e.append(el('span', 'Running', 'yes')); if (x === at()) e.setAttribute('aria-current', 'page'); e.onclick = () => { $('tdrop').hidePopover(); openTool(x); }; return e; }));
+}
+$('tdrop').addEventListener('beforetoggle', e => { if (e.newState !== 'open') return; const b = $('tmenu').getBoundingClientRect(), d = $('tdrop'); d.style.minWidth = b.width + 'px'; d.style.top = b.bottom + 4 + 'px'; d.style.left = Math.max(8, Math.min(b.left, innerWidth - Math.max(b.width, 290) - 8)) + 'px'; });
+async function openTool(id) {   // the fields hold one tool, so ask before another one takes them
+  if (dirty && form !== id) { if (await ask('Leave without saving?', ['You changed the configuration of ' + toolOf(form).title + '.'], 'Leave without saving', 'Go back') !== 'yes') { go('tool=' + form); return; } dirty = false; } go('tool=' + id);
+}
+function card({t, f}) {
+  const c = el('section', undefined, 'card' + (t.id === T.running ? ' on' : '') + (f && f.rank ? ' fit' : '')), b = el('div', undefined, 'bar'), o = el('button', 'Open'); o.setAttribute('aria-label', 'Open ' + t.title); o.onclick = () => openTool(t.id); b.append(o);
+  c.append(el('h4', t.title), el('span', t.program + (t.listens ? ', ' + t.listens : ''), 'soft'), el('p', t.what)); if (f) c.append(el('span', f.text, f.rank ? 'fits' : 'soft')); if (f && f.off) c.append(el('span', 'It is set to a frequency outside this range. Open it to change that.', 'no'));
+  c.append(el('span', t.id === T.running ? 'Running now' : t.installed ? '\u2713 Installed' : '\u2296 Not installed', t.installed ? 'yes' : 'no'), b); return c;
+}
+function drawNews() {   // newer versions of tools. Empty unless someone turned that on in Settings
+  const u = T.updates, sign = JSON.stringify(u), box = $('tnews'); if (box.dataset.sign === sign) return; box.dataset.sign = sign; box.hidden = !u.ready.length && !u.makers.length;
+  $('tready').hidden = !u.ready.length; $('tnr').textContent = 'An update is ready for ' + u.ready.join(', '); $('tnc').textContent = 'curl -fsSL ' + REPO + ' | sudo bash -s -- --yes';
+  $('tnm').hidden = !u.makers.length; $('tnm').replaceChildren('The makers have something newer: ', ...u.makers.flatMap((m, i) => { const a = el('a', m.name + (m.version ? ' ' + m.version : ', ' + m.count + (m.count === 1 ? ' change' : ' changes'))); a.href = m.link; a.target = '_blank'; a.rel = 'noopener'; return i ? [', ', a] : [a]; }), '. This is not tested with SDR WebHeat yet, so you do not need to do anything.');
+}
+function drawTools() {
+  drawNews();
+  const m = base(), can = !!m && m.ranges.length > 0;
+  const rows = T.tools.map(t => ({t, f: can ? fit(t, m) : null})), all = only === 'all' || !can, fits = rows.filter(x => x.f || x.t.id === T.running).sort((a, b) => b.t.installed - a.t.installed || (b.f ? b.f.rank : 0) - (a.f ? a.f.rank : 0)), n = rows.filter(x => x.f && x.f.rank).length;
+  for (const b of $('tf').children) { b.setAttribute('aria-pressed', (b.dataset.f === 'all') === all); b.disabled = !can && b.dataset.f === 'scan'; }
+  const what = !can ? 'There is no scan yet to match the tools with.' : (focusOn ? focusOn.name + (focusOn.name.endsWith('MHz') ? '' : ', ' + span(focusOn.range)) : 'Scan: ' + m.title) + (n ? '.' : '. No decoder for this range.' + (all ? '' : ' Choose All to see the others.')); if ($('tfor').textContent !== what) $('tfor').textContent = what; $('tfx').hidden = !focusOn || !can;
+  const sign = JSON.stringify([T.running, T.tools, all, rows.map(x => x.f)]); if ($('cards').dataset.sign !== sign) { $('cards').dataset.sign = sign; const groups = [...new Set(T.tools.map(t => t.group))]; $('cards').replaceChildren(...(all ? groups.flatMap(g => [el('h3', g), ...rows.filter(x => x.t.group === g).map(card)]) : fits.map(card))); }
+}
+
+// ---- the page of one tool
+let told = {}, form = '', saved = '', filled = '', dirty = false, scanOf = {}, gains = null;   // form: the tool whose settings are in the fields. saved: what the server had then. filled: the lists of dongles and gains are there too. dirty: changed and not saved. scanOf: the scan that was chosen for a tool
+function drawTool() {
+  const t = toolOf(at()); if (!t) { go('tools'); return; } const on = t.id === T.running, web = t.id === 'webrx';
+  $('wt').textContent = t.title; $('wp').textContent = t.program; $('wwhat').textContent = t.what; $('wsd').textContent = t.sdrpp ? 'Can connect to SDR++: ' + t.sdrpp + '. Set that up outside this page.' : ''; $('wsd').hidden = !t.sdrpp;
+  const st = on && T.finishing ? 'Making the pictures' : on ? 'Running' + (t.listens ? '' : ' now') : ''; if ($('wst').textContent !== st) $('wst').textContent = st;
+  $('wgo').textContent = on ? S.daily && !S.paused ? 'Stop and resume the scan' : 'Stop' : 'Start'; $('wgo').disabled = !t.installed || busy || on && T.finishing; $('wclose').disabled = busy || on && T.finishing; $('wwhy').textContent = refused.id === t.id ? refused.why : '';
+  $('cno').hidden = t.installed; $('cc').textContent = 'curl -fsSL ' + REPO + ' | sudo bash -s -- --with-' + t.flag; $('wcols').hidden = web; $('wconf').hidden = web && t.installed;
+  if (form !== t.id || !dirty && saved !== settingsOf(t)) fillTool(t); const later = on && t.waits; $('csave').textContent = on ? 'Apply' : 'Save'; $('csave').disabled = busy || on && (T.finishing || !dirty && !later);
+  $('csay').textContent = dirty ? on ? 'Changed. Apply saves it and starts the tool again.' : 'Changed. Start also saves it.' : later ? 'Saved, but not in use yet. Apply starts the tool again.' : told.id !== t.id ? '' : on ? 'Applied.' : 'Saved.'; suggestions(t);
+  drawHow(t); drawResults(t); drawPictures(t, on);
+  $('lp').hidden = !on || !(t.port || web); $('lp').textContent = web ? 'Open the live receiver' : 'Open the map'; $('ls').disabled = !lines.length; const box = $('log'), end = box.scrollHeight - box.scrollTop - box.clientHeight < 40, key = t.id + (lines.length ? lines.at(-1)[0] : '');
+  if (box.dataset.at !== key) { box.dataset.at = key; box.replaceChildren(...(lines.length ? lines.map(([, a, b]) => { const d = el('div'); d.append(el('time', a), el('span', b)); return d; }) : [el('div', 'Nothing yet. Start the tool to see what it finds.')])); if (end) box.scrollTop = box.scrollHeight; }
+}
+async function drawHow(t) {   // mode, bandwidth and settings for each signal of this tool
+  const e = await loadKnown(); if (at() !== t.id) return; const live = t.id === 'webrx', l = (K || []).filter(k => k.how && k.tools.includes(t.id)), sign = e || t.id; $('how').hidden = !e && !l.length;
+  const on = t.id + (t.id === T.running); if ($('how').dataset.on !== on) { $('how').dataset.on = on; $('how').open = live || t.id !== T.running; }   // closed while a decoder runs, so that what it finds is near the top
+  if ($('how').dataset.sign === sign) return; $('how').dataset.sign = sign; $('hbox').hidden = !l.length; $('hbox').scrollTop = 0;
+  $('hown').textContent = e || (live ? 'Choose the mode in the live receiver, where NFM is called FM, and drag the edges of the filter to the bandwidth. For signals below 24 MHz, turn on direct sampling for the receiver in its settings. An RTL-SDR Blog V3 needs the Q branch.' : 'This tool sets the mode and bandwidth by itself. Use them to listen to the same signal in the live receiver or another program.');
+  grid($('htb'), 'how', [{h: 'Signal', val: k => k.name.toLowerCase(), text: k => k.name, node: k => el('strong', k.name)}, {h: 'Frequency (MHz)', val: k => k.at[0][0], text: k => places(k).join(', '), node: placesCell}, {h: 'Mode', val: k => k.how.mode, text: k => k.how.mode}, {h: 'Bandwidth', text: k => k.how.width}, {h: 'What to set', text: k => (live ? k.how.live : k.how.tool) || 'Nothing else.'}], l);
+}
+function resultRow([n, time, [cells, details]]) {
+  const tr = el('tr'); tr.dataset.n = n; tr.append(el('td', time));
+  for (const [head, text, soft, warn, tone] of cells) {
+    const td = el('td'), main = el(['Service', 'Sensor', 'Urgency', 'Aircraft'].includes(head) ? 'b' : 'span', text, tone || undefined); td.append(main); if (warn) td.append(text ? ', ' : '', el('span', text ? warn : warn[0].toUpperCase() + warn.slice(1), 'no')); if (soft) td.append(el('span', soft, 'soft'));
+    if (head === 'Message') { td.className = 'main'; if (details.length) { const d = el('details'), l = el('dl'); for (const [k, v] of details) { const x = el('div'); x.append(el('dt', k + ': '), el('dd', v)); l.append(x); } d.append(el('summary', 'Details'), l); td.append(d); } } tr.append(td);
+  }
+  return tr;
+}
+function drawResults(t) {   // newest first. Rows that are there stay, so that open details stay open
+  $('res').hidden = !t.results; if (!t.results) return; const heads = r => r[2][0].map(c => c[0]).join(); rows = rows.filter(r => heads(r) === heads(rows.at(-1)));   // other columns: from before a restart in another window
+  const body = $('rt').tBodies[0];
+  const note = !rows.length ? 'Nothing yet. ' + (t.id === T.running ? 'Messages show here when the tool hears one.' : 'Start the tool to see what it finds.') : rows.length + (rows.length === 1 ? ' message' : rows.length === 500 ? ' messages, the latest' : ' messages') + ', newest first'; if ($('rn').textContent !== note) $('rn').textContent = note;
+  $('rbox').hidden = !rows.length; const top = body.rows.length ? +body.rows[0].dataset.n : 0; if (body.dataset.of !== t.id || !rows.some(r => r[0] === top)) { body.replaceChildren(); body.dataset.of = t.id; } const had = body.rows.length ? top : 0;
+  const fresh = rows.filter(r => r[0] > had); if (!fresh.length) return; body.prepend(...fresh.map(resultRow).reverse()); while (body.rows.length > rows.length) body.lastChild.remove();
+  const h = el('tr'); for (const x of ['Time', ...rows.at(-1)[2][0].map(c => c[0])]) { const th = el('th', x); th.scope = 'col'; h.append(th); } $('rt').tHead.replaceChildren(h);
+}
+const when = n => new Date(n.slice(0, 10) + 'T' + n.slice(11, 13) + ':' + n.slice(13, 15)).toLocaleString('en-GB', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});   // the name of a run: 2027-01-01_140500
+function drawPictures(t, on) {   // one block for each pass, newest first. At first, only the newest is open
+  $('got').hidden = !t.pictures; if (!t.pictures) return; const l = t.pictures, say = on && T.finishing ? 'Making the pictures. This can take a few minutes.' : (on ? t.chosen.passes === 'next' && !t.waits ? 'They show here a few minutes after a satellite has passed. Stop makes them at once. ' : 'They show here after you choose Stop. ' : l.length ? '' : 'Nothing yet. Start the tool to receive some. ') + (l.length ? 'Up to 30 passes stay here, fewer when the disk is almost full. Download what you want to keep.' : ''); if ($('gotn').textContent !== say) $('gotn').textContent = say;
+  const sign = JSON.stringify(l), open = new Map([...$('gotl').children].map(d => [d.dataset.n, d.open])); if ($('gotl').dataset.sign === sign) return; $('gotl').dataset.sign = sign;
+  $('gotl').replaceChildren(...l.map((x, i) => { const d = el('details'), b = el('div', undefined, 'pics'), all = el('a', 'Download everything (zip)'), at = 'pictures/' + x.name; d.dataset.n = x.name; d.open = open.get(x.name) ?? !i; all.href = at + '.zip'; all.download = '';
+    b.append(...x.files.map(f => { const g = el('figure'), a = el('a'), p = el('img'), c = el('figcaption'), s = el('a', 'Download'), name = f.split('/').at(-1).slice(0, -4).replaceAll('_', ' '), url = at + '/' + f.split('/').map(encodeURIComponent).join('/'); p.loading = 'lazy'; p.src = a.href = s.href = url; p.alt = name; a.target = '_blank'; a.rel = 'noopener'; s.download = x.name + '_' + f.split('/').at(-1); s.setAttribute('aria-label', 'Download ' + name); a.append(p); c.append(el('span', name), s); g.append(a, c); return g; }));
+    d.append(el('summary', when(x.name) + ', ' + (x.files.length ? x.files.length + (x.files.length === 1 ? ' picture' : ' pictures') : 'only data, no pictures')), all, b); return d; }));
+}
+let cseen = [];   // the meters that this window showed
+function meterRow(m) {   // the page never gets a key back, only whether there is one
+  const d = el('div', undefined, 'meter'), f = (text, value, max, hint, wide) => { const l = el('label', text, 'f' + (wide ? ' wide' : '')), x = el('input'); x.value = value; x.maxLength = max; x.placeholder = hint; x.autocomplete = 'off'; l.append(x); d.append(l); return x; };
+  const n = f('Name', m ? m.name : '', 30, 'Water meter'), i = f('Number', m ? m.id : '', 14, '12345678'), k = f('Key (optional)', '', 47, m && m.key ? 'Saved. Type a new key to change it' : '32 characters', true), x = el('button', 'Remove'); i.inputMode = 'numeric';
+  x.setAttribute('aria-label', 'Remove this meter'); x.onclick = () => d.remove(); const b = el('div', undefined, 'bar wide'); b.append(x); d.append(b);
+  d.read = () => n.value.trim() || i.value.trim() || k.value.trim() ? {name: n.value, id: i.value, was: m ? m.id : '', key: k.value.trim() || (m && m.key ? null : '')} : null; return d;
+}
+$('cmadd').onclick = () => { const r = meterRow(); $('cml').append(r); r.querySelector('input').focus(); };
+const settingsOf = t => JSON.stringify([t.dongle, t.freq, t.mhz, t.gain, t.chosen, t.meters]);
+function fillTool(t) {   // the saved settings
+  form = t.id; saved = settingsOf(t); filled = ''; dirty = false; $('wform').querySelector('.err').textContent = '';
+  $('cf').replaceChildren(...t.freqs.map((f, i) => new Option(f, i)), ...(t.own ? [new Option('Own frequency', 'own')] : [])); $('cf').value = t.mhz.length ? 'own' : t.freq; $('co').value = t.mhz.join('; '); $('cob').hidden = !t.mhz.length;
+  $('coh').textContent = t.own ? 'Between ' + t.own.ranges.map(s => s[0] + ' and ' + s[1]).join(', or ') + '.' + (t.own.most > 1 ? ' At most ' + t.own.most + ', with ; between them, and at most ' + t.own.width + ' MHz apart.' : '') + (t.own.hint ? ' ' + t.own.hint : '') : '';
+  $('copts').hidden = !t.options.length; $('copts').replaceChildren(...t.options.map(o => { const l = el('label', o.label, 'f'), s = el('select'); s.dataset.o = o.key; s.append(...o.choices.map(([v, x]) => new Option(x, v))); s.value = t.chosen[o.key]; l.append(s); if (o.hint) l.append(el('span', o.hint, 'soft')); return l; }));
+  $('cmb').hidden = t.id !== 'meters'; cseen = (t.meters || []).map(m => m.id); $('cml').replaceChildren(...(t.meters || []).map(meterRow)); if (t.id === 'meters' && !t.meters.length) $('cml').append(meterRow());
+  if (t.id !== 'webrx') fillDongles(t);
+}
+async function fillDongles(t) {
+  const show = d => { const mine = dirty && filled === t.id, had = mine ? $('cd').value : t.dongle, g = mine ? $('cg').value : t.gain; filled = t.id; $('cd').replaceChildren(new Option('Automatic', ''), ...d.dongles.filter(x => x.serial).map(x => new Option(x.name + ', serial ' + x.serial, x.serial))); $('cd').value = had; if (!$('cd').value) $('cd').value = '';
+    $('cg').replaceChildren(new Option('As in Settings', ''), ...d.gains.map(x => new Option(x === 'auto' ? 'Automatic' : x + ' dB', x))); $('cg').value = g; if ($('cg').selectedIndex < 0) $('cg').value = ''; gainNote(); };
+  if (gains) show(gains); const d = await call('settings'); if (d.error || form !== t.id) return; gains = d; show(d); suggestions(t);
+}
+function gainNote() {   // what "As in Settings" means, and a caution for a high gain. The server asks before it saves one
+  if (!gains) return; const d = gains.dongles.find(x => x.serial === $('cd').value) || gains.dongles.find(x => x.here && x.use !== 'scans') || gains.dongles[0], v = $('cg').value; $('cg').parentNode.classList.toggle('risk', +v > 40);
+  $('cgh').textContent = v === '' ? 'Now ' + d.values.gain.show + '.' : +v > 40 ? 'Caution. Strong signals nearby can overload the dongle.' : 'Only for this tool.';
+}
+function readTool() {   // a comma can be a decimal sign: 466,075
+  const own = $('cf').value === 'own', mhz = own ? $('co').value.split(/[;\s]+|,\s+/).flatMap(x => x.includes('.') ? x.split(',') : x.replace(',', '.')).filter(Boolean).map(Number) : []; if (own && !mhz.length) return null;
+  const was = toolOf(form); return {id: form, dongle: filled ? $('cd').value : was.dongle, freq: own ? was.freq : +$('cf').value, mhz, gain: filled ? $('cg').value : was.gain, options: Object.fromEntries([...$('copts').querySelectorAll('select')].map(s => [s.dataset.o, s.value])), ...(form === 'meters' ? {meters: [...$('cml').children].map(r => r.read()).filter(Boolean), seen: cseen} : {})};
+}
+async function saveTool(sure = []) {
+  const q = readTool(), id = form, err = $('wform').querySelector('.err'); if (!q) { err.textContent = 'Fill in a frequency in MHz.'; $('co').focus(); return false; } const r = await act('tool/config', {...q, sure}, $('wform'));
+  if (r.risks) { err.textContent = ''; const x = r.risks.gain; return await ask('Are you sure?', [x.name + ': ' + x.show, x.why, 'Recommended: ' + x.bestShow], 'Go back', 'Yes, use mine anyway', true) === 'no' && saveTool(['gain']); }
+  if (r.error) return false; err.textContent = ''; T.tools = r.tools; told = {id}; if (at() === id) { fillTool(toolOf(id)); drawTool(); } return true;
+}
+$('wform').addEventListener('input', () => { dirty = true; $('cob').hidden = $('cf').value !== 'own'; gainNote(); drawTool(); }); $('csave').onclick = () => { const t = toolOf(at()); if (t.id === T.running) doing(() => startTool(t)); else saveTool(); };
+$('cmadd').addEventListener('click', () => { dirty = true; drawTool(); }); $('cml').addEventListener('click', e => { if (e.target.closest('button')) { dirty = true; drawTool(); } });
+
+// what a scan says about the settings of a tool
+function toolScans(t) { return !t ? [] : [...S.maps, ...S.parts.filter(p => !S.maps.some(m => m.name === p.name))].filter(m => m.ranges.some(r => t.spots.some(s => meet(r, s)))); }
+function toolScan(t) { const l = toolScans(t), b = base(), is = n => l.find(m => m.name === n); return t && is(scanOf[t.id]) || b && is(b.name) || l[0]; }
+const strong = s => s.db.toFixed(0) + ' dB above normal, ' + (s.kind === 'always' ? 'always there' : s.times === 1 ? 'seen once' : 'seen ' + s.times + ' times');
+function suggest(t, m) {   // from the signals on its frequencies: a choice of the list where one fits, or else a frequency of your own
+  const fm = t.group === 'Broadcast' || t.id === 'navigation', worth = s => (focusOn && meet([s.lo, s.hi], focusOn.range) ? 1e4 : 0) - (s.kind === 'always' && !fm ? 1e3 : 0) + s.db;   // most tools listen for signals that come and go. FM stations and navigation beacons never stop
+  const all = sig.signals.filter(s => !clock(s) && t.spots.some(r => meet([s.lo, s.hi], r))).sort((a, b) => worth(b) - worth(a)), list = t.freqs.map(numbers), room = t.own ? t.own.raster / 2000 : .02, hit = new Map(), rest = [];
+  if (!all.length) return []; if (t.freqs.length < 2 && !t.own) return all.slice(0, 3).map(s => ({title: s.mhz.toFixed(2) + ' MHz', why: 'Signal seen: ' + strong(s) + '. The tool already listens here.'}));
+  const spans = t.freqs.map(x => x.match(/^([\d.]+) to ([\d.]+) MHz/)); if (spans.every(Boolean)) return spans.map((r, i) => ({i, got: all.filter(s => meet([s.lo, s.hi], [+r[1], +r[2]]))})).filter(x => x.got.length).sort((a, b) => worth(b.got[0]) - worth(a.got[0]) || a.i - b.i).map(({i, got}) => ({title: t.freqs[i], why: (got.length === 1 ? 'Signal' : got.length + ' signals') + ' seen there. Strongest at ' + got[0].mhz.toFixed(3) + ' MHz: ' + strong(got[0]) + '.', set: {freq: i}}));   // a choice is a whole range
+  const step = m.step || 1e3, vague = [];   // vague: the steps are too large to tell which of the listed frequencies it is
+  for (const s of all) { const [f, g] = [...new Set(list.flat())].filter(f => s.lo - room <= f && f <= s.hi + room).sort((a, b) => Math.abs(a - s.mhz) - Math.abs(b - s.mhz)); if (f === undefined) rest.push(s); else if (g !== undefined && Math.abs(f - g) * 1e3 < step - .01) vague.push(s); else if (!hit.has(f)) hit.set(f, s); }
+  const best = l => Math.max(...l.map(f => worth(hit.get(f)))), known = list.map((l, i) => ({i, got: l.filter(f => hit.has(f))})).filter(x => x.got.length).sort((a, b) => b.got.length - a.got.length || best(b.got) - best(a.got) || a.i - b.i), told = new Set();
+  const out = known.filter(x => { const k = x.got.join(); return !told.has(k) && told.add(k); }).map(x => ({title: t.freqs[x.i], why: 'Signal seen at ' + x.got.map(f => f + ' MHz: ' + strong(hit.get(f))).join('. ') + '.', set: {freq: x.i}, worth: best(x.got)}));
+  const narrow = t.own ? rest.filter(s => s.hi - s.lo <= .3 + step / 500) : [], fine = step <= t.own?.raster, near = [...vague, ...(fine ? [] : narrow)].sort((a, b) => worth(b) - worth(a));
+  if (near.length) out.push({title: 'Near ' + near.slice(0, 3).map(s => s.mhz.toFixed(2)).join(', ') + ' MHz', why: 'Signals seen, but this scan has steps of ' + (m.step ? m.step + ' kHz' : 'unknown size') + '. Scan a narrower range with steps of ' + Math.max(...S.steps.filter(k => k <= (t.own ? t.own.raster : 10))) + ' kHz or less to find the exact frequency.', worth: worth(near[0])});
+  if (fine) {
+    const own = new Map(); for (const s of narrow) { const near = Math.round(s.mhz * 1e3 / t.own.raster) * t.own.raster / 1e3, f = +(Math.abs(near - s.mhz) * 1e3 <= step / 2 + .01 ? near : s.mhz).toFixed(5); if (!own.has(f) && t.spots.some(r => r[0] <= f && f <= r[1])) own.set(f, s); }
+    if (t.own.most === 1) for (const [f, s] of [...own].slice(0, 5)) out.push({title: f + ' MHz', why: 'Signal seen: ' + strong(s) + '.', set: {mhz: [f]}, worth: worth(s)});
+    else if (own.size) { const mine = []; for (const [f] of [...own, ...hit].sort((a, b) => worth(b[1]) - worth(a[1]))) if (mine.length < t.own.most && Math.max(f, ...mine) - Math.min(f, ...mine) <= t.own.width) mine.push(f); mine.sort((a, b) => a - b); out.push({title: mine.join(', ') + ' MHz', why: 'Signals seen on ' + (mine.length === 1 ? 'this frequency.' : 'all of these.') + (t.own.hint ? ' ' + t.own.hint : ''), set: {mhz: mine}, worth: worth([...own.values()][0])}); }
+  }
+  if (!out.length) out.push({title: 'Signals near ' + all.slice(0, 3).map(s => s.mhz.toFixed(2)).join(', ') + ' MHz', why: 'They are too wide for this tool, or not on a frequency that it knows.'});
+  return out.sort((a, b) => b.worth - a.worth).slice(0, 6);
+}
+function suggestions(t) {
+  if (t.id === 'webrx') return; const l = toolScans(t), m = toolScan(t), ready = m && sig && sigKey === m.name + m.time, found = ready ? suggest(t, m) : [];
+  const names = JSON.stringify([t.id, l.map(x => [x.name, x.title])]); if ($('ws').dataset.sign !== names) { $('ws').dataset.sign = names; $('ws').replaceChildren(...l.map(x => new Option(x.title + (x.step ? ', ' + x.step + ' kHz steps' : '') + (x.comment ? '. ' + x.comment : ''), x.name))); } if (m) $('ws').value = m.name; $('wsb').hidden = !l.length;
+  $('wsn').textContent = !m ? 'No scan covers the frequencies of this tool yet: ' + t.spots.map(span).join(', ') + '. Make one with Scan now to get a suggestion.' : !ready ? 'Loading' : !found.length ? sig.sweeps ? 'No signals on the frequencies of this tool in this scan. A scan can miss short messages, so the tool may still hear some.' : 'This scan has no list of signals.' : found.some(x => x.set) ? 'A signal may fit. Several kinds of signals can share a frequency.' : '';
+  const name = (k, v) => k === 'gain' ? 'Gain: ' + (v === 'auto' ? 'automatic' : v + ' dB') : (o => o.label + ': ' + o.choices.find(c => c[0] === v)[1])(t.options.find(o => o.key === k)), rows = [...found, ...t.advice.map(([k, v, why]) => ({title: name(k, v), why, set: {[k]: v}}))], q = readTool();
+  const now = ([k, v]) => k === 'freq' ? $('cf').value === String(v) : k === 'mhz' ? $('cf').value === 'own' && !!q && [...q.mhz].sort((a, b) => a - b).join() === v.join() : k === 'gain' ? $('cg').value === v : $('copts').querySelector('[data-o=' + k + ']').value === v;
+  const view = rows.map(x => ({...x, on: !!x.set && Object.entries(x.set).every(now)})), sign = JSON.stringify([t.id, view, !!filled]); if ($('wlist').dataset.sign === sign) return; $('wlist').dataset.sign = sign;
+  $('wlist').replaceChildren(...view.map(x => { const i = el('li'), s = el('span'); s.append(el('strong', x.title), el('span', x.why, 'soft')); i.append(s); if (x.set) { const b = el('button', x.on ? 'Chosen' : 'Use'); b.disabled = x.on || !filled; b.setAttribute('aria-label', b.textContent + ' ' + x.title); b.onclick = () => useIt(x.set); i.append(b); } return i; }));
+}
+function useIt(set) {   // fills in the field. Save or Start keeps it
+  for (const [k, v] of Object.entries(set)) { if (k === 'mhz') { $('cf').value = 'own'; $('co').value = v.join('; '); } else (k === 'freq' ? $('cf') : k === 'gain' ? $('cg') : $('copts').querySelector('[data-o=' + k + ']')).value = v; }
+  $('wform').dispatchEvent(new Event('input'));
+}
+$('ws').onchange = () => { scanOf[form] = $('ws').value; drawTool(); heard(); };
+
+let busy = false;   // a start or stop is on its way
+async function doing(f) { if (busy) return; busy = true; $('wgo').disabled = $('wclose').disabled = $('csave').disabled = true; try { return await f(); } finally { busy = false; await tools(); } }
+async function startTool(t, stop) {   // or starts it again, when it runs: that is Apply
+  const again = t.id === T.running;
+  if (dirty && !await saveTool()) { $('wform').querySelector('.err').scrollIntoView({block: 'center'}); return; }
+  const r = await act(again ? 'tool/restart' : 'tool/start', {id: t.id, stop_scan: !!stop}); note = ''; refused = {}; if (!r.error) told = again ? {id: t.id} : {};
+  if (r.busy) { draw(false); if (await ask('Stop the scan?', ['A scan is using the dongle now. ' + t.title + ' (' + t.program + ') can only start if the scan stops.', 'What you have scanned so far is kept.' + (S.daily ? ' The map will have a gap until you resume.' : '')], 'Yes, stop and start the tool', 'Keep scanning') === 'yes') await startTool(t, true); return; }
+  if (r.error) { refused = {id: t.id, why: r.error}; draw(false); return; } $('msg').textContent = ''; seen = 0; lines = []; rows = []; if (!ran.includes(t.id)) keepRan([...ran, t.id]); await tools(); $(t.results ? 'res' : t.pictures ? 'got' : 'logbox').scrollIntoView({block: 'nearest'});
+}
+const endTool = () => act('tool/stop', {resume: S.daily && !S.paused});
+$('wgo').onclick = () => doing(() => at() === T.running ? endTool() : startTool(toolOf(at())));
+$('wclose').onclick = () => doing(async () => {   // off the menu. A tool that runs stops first
+  const id = at(); if (dirty && await ask('Close without saving?', ['You changed the configuration of ' + toolOf(id).title + '.'], 'Close without saving', 'Go back') !== 'yes') return;
+  if (id === T.running) { const r = await endTool(); if (r.error) return; T.running = ''; }
+  form = ''; dirty = false; refused = {}; keepRan(ran.filter(x => x !== id)); go('tools');
+});
+$('lp').onclick = () => { const t = toolOf(T.running), at = t.id === 'webrx' ? T.live[0] === ':' ? location.protocol + '//' + location.hostname + T.live : T.live : 'http://' + (T.address || location.hostname) + ':' + t.port; open(at, '_blank', 'noopener'); };
+$('ls').onclick = () => { const a = el('a'); a.href = URL.createObjectURL(new Blob([lines.map(x => x[1] + '  ' + x[2]).join('\n') + '\n'], {type: 'text/plain'})); a.download = 'sdr-webheat-' + at() + '.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+$('cagain').onclick = async () => { await tools(); refused = toolOf(at()).installed ? {} : {id: at(), why: 'Still not found.'}; drawTool(); };
+for (const [b, c] of [['ccopy', 'cc'], ['tncopy', 'tnc']]) $(b).onclick = async () => { try { await navigator.clipboard.writeText($(c).textContent); $(b).textContent = 'Copied'; } catch (e) { getSelection().selectAllChildren($(c)); $(b).textContent = 'Selected. Press Ctrl+C'; } setTimeout(() => { $(b).textContent = 'Copy the command'; }, 3000); };
+
+// ---- the rest of the map page
+$('tab').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.t !== tab) { tab = b.dataset.t; picked = ''; $('lvbox').scrollTop = 0; levels(); } };
+$('fopen').onclick = () => { const g = G[tab]; if (!g) return; g.open = !g.open; $('fopen').setAttribute('aria-expanded', g.open); if (tab === 'signals') hunted(); else levels(); };
+$('view').onclick = e => { const v = e.target.dataset.v; if (!v) return; view = v; try { localStorage.setItem('view', v); } catch (e) {} show(); };
+try { view = localStorage.getItem('view') || 'plain'; } catch (e) {} if (!(view in VT)) view = 'plain';
+$('cmp').onchange = levels; $('fil').onchange = () => { picked = ''; hunted(); }; $('pic').onscroll = head; $('img').onload = head; new ResizeObserver(head).observe($('pic'));
+addEventListener('resize', () => { if (S && innerWidth !== wide) { wide = innerWidth; if (page() === 'map') levels(); if (page() === 'analysis') analysed(); } });
+load().then(route); setInterval(load, 3000);
+</script></html>
