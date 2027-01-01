@@ -61,3 +61,5 @@
 | 2027-01-01 | Reviewer | Voice scanner: a busy channel hid the one next to it. Skip could leave out another channel than the one on the page |
 | 2027-01-01 | Acceptance tester | Voice scanner: after a call of about a second it did not wait for the answer. An own range with MHz in it was refused |
 | 2027-01-01 | Reviewer, round 2 | Voice scanner: after Skip, a very strong station came back on the channel next to it. The voice in the tests was too soft and too dull to show this |
+| 2027-01-01 | Reviewer | Rotate forgot the order that was just made with the arrows, and a wrong number of scans blocked it in a grey field |
+| 2027-01-01 | Acceptance tester | The window of the daily scan said that a random plan repeats every day |
