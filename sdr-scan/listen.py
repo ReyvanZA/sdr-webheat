@@ -2,7 +2,7 @@
 
 A dongle hears about 2 MHz at once, so each step checks all channels in it together. That is why this does not use rtl_fm, which
 listens to one channel at a time. It prints one line of JSON for everything that happens, and for each piece of sound:
-16-bit samples, 16,000 in a second. On its input it takes hold and skip, each with a frequency in MHz, and go.
+16-bit samples, 16,000 in a second. On its input it takes hold and skip, each with a frequency in MHz, squelch with a number of dB, and go.
 """
 import base64
 import ctypes
@@ -241,7 +241,8 @@ class Stay:
         self.name, self.hz, self.middle = name, hz, middle
         self.voice, self.ear = Voice(hz - middle, mode), Ear()
         self.talked = self.quiet = self.without = 0.          # seconds: with a signal, without one, and with one that is no voice
-        self.heard = self.on = False
+        self.heard = self.on = self.open = False              # open: you hear it
+        self.kept: list[Any] = []                              # the sound of before that
 
     def hear(self, on: bool, x: Any) -> Any:
         """The sound of a piece, or None when nobody sends."""
@@ -267,8 +268,10 @@ class Stay:
 
 
 class Scan:
-    def __init__(self, radio: Radio, plan: Plan, least: float, wait: float, words: 'queue.Queue[str]'):
+    def __init__(self, radio: Radio, plan: Plan, least: float, wait: float, words: 'queue.Queue[str]', every: bool = False):
         self.radio, self.plan, self.least, self.wait, self.words = radio, plan, 10 ** (least / 10), wait, words
+        self.every = every                                     # play each signal, also before there is a voice
+        self.voices: set[float] = set()                        # channels where someone talked: you hear the next call from the start
         self.hold = False
         self.last: Stay | None = None
         self.left: set[float] = set()                          # channels that someone skipped
@@ -287,6 +290,9 @@ class Scan:
         while not self.words.empty():
             word, _, mhz = self.words.get_nowait().partition(' ')
             self.told = 0.
+            if word == 'squelch':
+                self.least = 10 ** (float(mhz) / 10)
+                continue
             if word == 'go':
                 self.hold = False
                 continue
@@ -332,30 +338,46 @@ class Scan:
         self.visits[name] = now
         return Stay(name, found[name][1], middle, self.plan.mode)
 
+    def play(self, here: Stay, sound: Any) -> None:
+        """Keeps the sound until there is a voice. Most signals are none, and would only be noise."""
+        here.kept.append(sound)
+        if here.open:
+            tell(sound=base64.b64encode((np.clip(np.concatenate(here.kept) * .7, -1, 1) * 32767).astype('<i2').tobytes()).decode())
+            here.kept.clear()
+
+    def note(self, here: Stay, why: str) -> None:
+        """What the log says about a stop."""
+        if why == 'no voice':
+            self.dull[here.name] = time.monotonic(), 0
+            self.voices.discard(here.name)
+            tell(dull=round(here.name / 1e6, 5), voice=here.heard)
+        if here.short():
+            tell(short=round(here.name / 1e6, 5))
+        if here.heard:
+            tell(heard=round(here.name / 1e6, 5), seconds=round(here.talked, 1))
+
     def listen(self, here: Stay) -> None:
         """Until the voice is gone, or until someone says go."""
-        self.last, self.told, was = here, 0., None
+        self.told, was, why = 0., '', ''
         self.stops[here.name] = here
         while not self.obey(here):
             x = samples(self.radio.read(BLOCK))
             level = self.plan.level(here.middle, here.hz, spectrum(x))
             sound = here.hear(level > self.least * (FADE if here.on or not here.talked else 1), x)
+            if here.heard:
+                self.voices.add(here.name)
+            if self.every or self.hold or here.name in self.voices:
+                here.open, self.last = True, here
+            state, now = ('on' if here.on else 'quiet') if here.open else 'check', time.monotonic()
+            if was != state or now - self.told > .5:
+                was = state
+                self.status(now, state=state, mhz=round(here.name / 1e6, 5), db=round(10 * math.log10(level + 1e-9)))
             if sound is not None:
-                tell(sound=base64.b64encode((np.clip(sound * .7, -1, 1) * 32767).astype('<i2').tobytes()).decode())
-            now = time.monotonic()
-            if was != here.on or now - self.told > .5:
-                was = here.on
-                self.status(now, state='on' if here.on else 'quiet', mhz=round(here.name / 1e6, 5), db=round(10 * math.log10(level + 1e-9)))
+                self.play(here, sound)
             why = '' if self.hold else here.over(self.wait)
             if why:
-                if why == 'no voice':
-                    self.dull[here.name] = now, 0
-                    tell(dull=round(here.name / 1e6, 5), voice=here.heard)
                 break
-        if here.short():
-            tell(short=round(here.name / 1e6, 5))
-        if here.heard:
-            tell(heard=round(here.name / 1e6, 5), seconds=round(here.talked, 1))
+        self.note(here, why)
 
     def round(self) -> None:
         """Once across the range."""
@@ -390,7 +412,7 @@ def main(args: list[str], open_radio: Any = Live) -> None:
     threading.Thread(target=take_words, args=(words,), daemon=True).start()
     radio = open_radio(int(value('-d', '0')), value('-g', 'auto'), int(value('-p', '0')), '-T' in args)
     try:
-        scan = Scan(radio, Plan(lo, hi, step, MODES[value('-m', 'am')]), float(value('-l', '12')), float(value('-w', '1')), words)
+        scan = Scan(radio, Plan(lo, hi, step, MODES[value('-m', 'am')]), float(value('-l', '12')), float(value('-w', '1')), words, '-a' in args)
         while True:
             scan.round()
     finally:

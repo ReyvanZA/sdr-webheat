@@ -114,12 +114,14 @@ The page can start and stop tools, but it cannot install them. See [Add a tool l
 
 - **Hold** stays on a frequency, also when nobody talks. **Continue scanning** goes on. Just after a call ended, Hold goes back to that frequency.
 - **Skip** leaves out a channel that never stops talking, such as a recorded weather report, until you start the tool again.
-- A signal without a voice, such as data, holds it up for about 2 seconds. Then it leaves that channel alone for 5 minutes, or until it was silent. A very weak voice can look like that too. **Hold** keeps it on such a channel.
+- **Squelch** sets how strong a signal must be before it stops, in dB above the noise. Move it to the right when it stops too often, and to the left when it misses calls. It works at once, and it is kept for the next time.
+- It stays silent until it hears that someone talks, which takes about a second. Then it plays the call from the start. On a channel where someone talked before, you hear the next call at once. A call of about a second on a new channel is only in the log. Choose **Every signal** at **What to play** to hear everything that it stops for.
+- A signal without a voice, such as data, holds it up for about 2 seconds. Then it leaves that channel alone for 5 minutes, or until it was silent. A very weak voice can look like that too. Choose **Every signal** to hear those.
 - Choose **Own range** at Frequency for other frequencies between 24 and 1766 MHz. A wider range takes longer to go across, so you can miss the start of a call.
 - While a very strong station sends, a much weaker one on the channel right next to it is not found.
-- **Stop for** sets how strong a signal must be, and **When the voice stops** how long it waits for an answer.
+- **When the voice stops** sets how long it waits for an answer.
 
-It plays AM and FM. It cannot play digital voice or the sideband of radio amateurs. The sound is about half a second behind, and goes on when you open another page of the app. After you load the page again, press **Turn the sound on**.
+It plays AM and FM. It cannot play digital voice or the sideband of radio amateurs. The sound is half a second to two seconds behind, and goes on when you open another page of the app. After you load the page again, press **Turn the sound on**.
 
 **Long-range aircraft.** Aircraft above the oceans report through ground stations on shortwave (HFDL). You need an RTL-SDR Blog V3 with **Direct sampling** set to **On, RTL-SDR Blog V3**, and an aerial for [below 24 MHz](#below-24-mhz). Start with 8.825 to 8.977 MHz. In general, the lower ranges work better at night and the higher ones by day. A line such as "Ground station Shannon, Ireland: heard" means that the reception works. Seven channels that lie far from the others are not in the list. Each ground station sends such a signal every 32 seconds, and the output shows it at most once a minute. Positions are latitude, longitude. The tool sends nothing to other computers.
 

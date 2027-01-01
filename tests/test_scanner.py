@@ -7,6 +7,7 @@ import json
 import queue
 import sys
 import threading
+import time
 import unittest
 import urllib.request
 from unittest import mock
@@ -30,7 +31,7 @@ class Over(Exception):
     pass
 
 
-def run(stations, span, mode, seconds, press=(), least=12., wait=1.):
+def run(stations, span, mode, seconds, press=(), least=12., wait=1., every=False):
     """What it tells in simulated time. stations: (Hz, kind, from, until). press: (second, word)."""
     r, words, out, todo = radio.Radio([(hz, kind, lambda t, a=a, b=b: a <= t < b) for hz, kind, a, b in stations]), queue.Queue(), [], list(press)
 
@@ -41,7 +42,7 @@ def run(stations, span, mode, seconds, press=(), least=12., wait=1.):
         if r.now() > seconds:
             raise Over
     with mock.patch.object(listen, 'tell', tell), mock.patch.object(listen.time, 'monotonic', lambda: 1000 + r.now()):
-        scan = listen.Scan(r, listen.Plan(*span, listen.MODES[mode]), least, wait, words)
+        scan = listen.Scan(r, listen.Plan(*span, listen.MODES[mode]), least, wait, words, every)
         try:
             while True:
                 scan.round()
@@ -150,6 +151,48 @@ class Buttons(unittest.TestCase):
     def test_skip_leaves_a_channel_out(self):
         out = run([(124.3e6, 'am', *ALWAYS)], AIR, 'am', 10, press=[(3, 'skip 124.3')])
         self.assertEqual((told(out, 'skip'), where(out, 9)['state']), ([124.3], 'scan'))
+
+
+def heard_sound(out):
+    """Seconds of sound that the page got."""
+    return sum(len(base64.b64decode(x['sound'])) for _, x in out if 'sound' in x) / 2 / listen.SOUND
+
+
+class Silence(unittest.TestCase):
+    def test_noise_and_data_make_no_sound(self):
+        busy = [(120e6, 'tone', *ALWAYS), (121e6, 'data', *ALWAYS), (133e6, 'tone', 2, 6)]
+        out = run(busy, AIR, 'am', 12)
+        self.assertEqual((heard_sound(out), {x['state'] for _, x in out if 'state' in x}), (0, {'scan', 'check'}))
+        self.assertIsNone(where(out, 12)['last'], 'these were no stops for the page')
+        self.assertGreater(heard_sound(run(busy, AIR, 'am', 12, every=True)), 3)
+
+    def test_a_call_plays_from_its_start(self):
+        out = run([(124.3e6, 'am', 1, 5)], AIR, 'am', 8)
+        self.assertGreater(heard_sound(out), 3.7)
+        first = next(t for t, x in out if 'sound' in x)
+        self.assertLess(first, 3.2)
+        before = [x for t, x in out if t <= first and x.get('mhz') == 124.3]
+        self.assertEqual((before[0]['state'], before[-1]['state']), ('check', 'on'))
+
+    def test_the_next_call_on_a_channel_plays_at_once_also_a_short_one(self):
+        out = run([(124.3e6, 'am', 1, 4), (124.3e6, 'am', 7, 7.8)], AIR, 'am', 11)
+        self.assertLess(next(t for t, x in out if 'sound' in x and t > 6), 7.5)
+
+    def test_a_channel_that_lost_its_voice_is_silent_again(self):
+        out = run([(124.3e6, 'am', 1, 4), (124.3e6, 'tone', 7, 11), (124.3e6, 'tone', 15, 20)], AIR, 'am', 20)
+        self.assertEqual([x for t, x in out if 'sound' in x and t > 15], [])
+
+    def test_hold_plays_everything(self):
+        out = run([(120e6, 'tone', *ALWAYS)], AIR, 'am', 6, press=[(1, 'hold 120')])
+        self.assertEqual((where(out, 5)['state'], where(out, 5)['hold']), ('on', True))
+        self.assertGreater(heard_sound(out), 4)
+
+
+class Squelch(unittest.TestCase):
+    def test_it_works_while_it_scans(self):
+        # the fake voice is about 35 dB above the noise
+        out = run([(124.3e6, 'am', *ALWAYS)], AIR, 'am', 13, press=[(4, 'squelch 40'), (9, 'squelch 12')])
+        self.assertEqual([where(out, t)['state'] for t in (3.5, 8, 12.5)], ['on', 'scan', 'on'])
 
 
 class Sound(unittest.TestCase):
@@ -269,14 +312,14 @@ class InTheApp(unittest.TestCase):
                 return a.ask('tool/config', {'id': 'scanner', 'dongle': '', 'freq': 0, 'mhz': mhz, 'options': options})
             for wrong in ([118], [118, 125, 130], [118, 118.01], [100, 400], [10, 20], [1700, 1800]):
                 self.assertEqual(save(wrong)[0], 400, wrong)
-            self.assertEqual(save([125, 118.01], wait='4', level='weak')[0], 200)
+            self.assertEqual(save([125, 118.01], wait='4', play='all')[0], 200)
             t = next(t for t in a.ask('tool')[1]['tools'] if t['id'] == 'scanner')
             self.assertEqual(t['listens'], '118.01 to 125 MHz')
             a.ask('settings', {'serial': '00000001', 'values': {'gain': '29.7', 'ppm': '5'}})
             a.ask('tool/start', {'id': 'scanner'})
             a.until(lambda: any(c.startswith('radio') for c in a.commands()), 'the start')
             a.ask('tool/stop', {})
-            self.assertEqual(a.commands()[-1], 'radio -d 0 -f 118000000:125000000:8333.333 -m am -l 8 -w 4 -g 29.7 -p 5')
+            self.assertEqual(a.commands()[-1], 'radio -d 0 -f 118000000:125000000:8333.333 -m am -l 12 -w 4 -a -g 29.7 -p 5')
             self.assertEqual(save([450, 455], mode='wfm')[0], 200)
             a.ask('tool/start', {'id': 'scanner'})
             a.until(lambda: '450000000:455000000:12500.000 -m wfm' in a.commands()[-1], 'the other kind')
@@ -298,6 +341,28 @@ class InTheApp(unittest.TestCase):
             self.assertEqual(a.ask('start', {'band': '9', 'minutes': 2})[0], 200)
             a.scanning()
             self.assertFalse([c for c in a.commands() if 'CLASH' in c])
+
+    def test_the_squelch_is_kept_and_reaches_a_running_scanner(self):
+        with App() as a:
+            self.assertEqual(a.ask('tool')[1]['squelch'], 12)
+            for wrong in (5, 41, '12', None, True, 12.5, [12]):
+                self.assertEqual(a.ask('tool/squelch', {'db': wrong})[0], 400, wrong)
+            self.assertEqual(a.ask('tool/squelch', {'db': 14})[1]['squelch'], 14)
+            a.ask('tool/start', {'id': 'scanner'})
+            a.until(lambda: any('124.3 MHz: voice' in x[2] for x in a.ask('tool')[1]['log']), 'the first voice')
+            self.assertIn(' -l 14 ', [c for c in a.commands() if c.startswith('radio')][0])
+            self.assertEqual(a.ask('tool/squelch', {'db': 40})[0], 200)
+            time.sleep(1)
+            self.assertEqual({x['state'] for x in sound(a, 12)}, {'scan'})
+            self.assertFalse(next(t for t in a.ask('tool')[1]['tools'] if t['id'] == 'scanner')['waits'], 'nothing to apply')
+            a.ask('tool/stop', {})
+            self.assertEqual(a.ask('tool')[1]['squelch'], 40)
+
+    def test_the_choice_of_the_first_version_counts(self):
+        with App() as a:
+            dongles, conf = mock.Mock(), {'tools': {'scanner': {'options': {'level': 'strong'}}}}
+            tools.Tools(conf, lambda: None, dongles, mock.Mock(), '', a.data)
+        self.assertEqual(conf['squelch'], 20)
 
     def test_without_a_dongle_it_says_so(self):
         with App(FAKE_CRASH='1') as a:

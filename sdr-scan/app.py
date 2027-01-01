@@ -836,6 +836,8 @@ class Web(BaseHTTPRequestHandler):
         elif self.path == '/tool/tell':
             TOOLS.tell(q['word'], q.get('mhz'))
             return 200, {}
+        elif self.path == '/tool/squelch':
+            TOOLS.set_squelch(q['db'])
         elif self.path == '/tool/config':
             TOOLS.set_config(q)
         else:

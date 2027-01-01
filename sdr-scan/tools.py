@@ -144,7 +144,9 @@ GAPS = Option('gaps', 'Black lines in the picture', (('keep', 'Leave them', ()),
 
 MODE = Option('mode', 'Kind of sound', (('auto', 'As usual for these frequencies', ()), ('am', 'AM', ('am',)), ('fm', 'FM, narrow', ('fm',)), ('wfm', 'FM, wide channels', ('wfm',))),
               'Aircraft use AM, and ships FM with wide channels. Most others use narrow FM.')
-LEVEL = Option('level', 'Stop for', (('normal', 'Clear signals', ('-l', '12')), ('weak', 'Weak signals too', ('-l', '8')), ('strong', 'Only strong signals', ('-l', '20'))))
+PLAY = Option('play', 'What to play', (('voice', 'Only voices', ()), ('all', 'Every signal', ('-a',))),
+              'Only voices: it stays silent until it hears that someone talks, which takes about a second. Then it plays the call from the start.')
+SQUELCH = range(6, 41)                       # dB above the noise. The page can change it while the scanner runs
 WAIT = Option('wait', 'When the voice stops', (('1', 'Wait 1 second, then go on', ('-w', '1')), ('0', 'Go on at once', ('-w', '0.2')), ('4', 'Wait 4 seconds for an answer', ('-w', '4'))))
 BUTTONS = ('hold', 'go', 'skip')             # all that the page can tell a tool that runs
 
@@ -340,7 +342,7 @@ def _span(f: list[int]) -> tuple[str, ...]:
 def _scanner(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
     mode = (MODE.args(s) or [f[1]])[0]
     where = f[0] if f[0].count(':') == 2 else '%s:%.3f' % (f[0], GRID[mode])
-    return [[sys.executable, LISTEN, '-d', str(d.index), '-f', where, '-m', mode, *LEVEL.args(s), *WAIT.args(s), *_gain(s, '-g'), *_ppm(s),
+    return [[sys.executable, LISTEN, '-d', str(d.index), '-f', where, '-m', mode, '-l', str(s['squelch']), *WAIT.args(s), *PLAY.args(s), *_gain(s, '-g'), *_ppm(s),
              *(['-T'] if s['bias'] == 'on' else [])]]
 
 
@@ -1118,7 +1120,7 @@ TOOLS = {t.id: t for t in (
         ('146 to 156 MHz, two-way radio', ('146000000:156000000:6250', 'fm')), ('440 to 470 MHz, two-way radio', ('440000000:470000000:6250', 'fm')),
         ('225 to 380 MHz, military aircraft', ('225000000:380000000:25000', 'am'))), ('rtl_test',), _scanner, read_scanner,
          group='Pagers, voice and amateur radio', spots=((26.965, 27.405), (118, 137), (144, 162), (225, 380), (430, 470)),
-         own=Own(_span, 6.25, 2, 200, 'A wider range takes longer to go across.', ((24, 1766),), span=True), options=(MODE, LEVEL, WAIT), live=True),
+         own=Own(_span, 6.25, 2, 200, 'A wider range takes longer to go across.', ((24, 1766),), span=True), options=(MODE, PLAY, WAIT), live=True),
     Tool('aprs', 'Amateur radio positions', 'Dire Wolf', 'Reads positions and short messages of radio amateurs (APRS).', 'direwolf', (
         ('144.8 MHz, Europe', ('-f', '144.8M')), ('144.39 MHz, North America', ('-f', '144.39M'))), ('direwolf', 'rtl_fm'), _aprs, read_aprs,
          group='Pagers, voice and amateur radio', spots=((144.38, 144.4), (144.79, 144.81)), sdrpp='sound over UDP, for example port 7355'),
@@ -1375,6 +1377,8 @@ class Tools:
     def __init__(self, conf: dict[str, Any], write: Callable[[], None], dongles: Dongles, scans: Scans, live: str, data: Path):
         self.conf, self.write, self.dongles, self.scans, self.live, self.data = conf, write, dongles, scans, live, data
         conf.setdefault('tools', {})
+        was = conf['tools'].get('scanner', {}).get('options', {}).get('level')      # the first version had three choices
+        conf.setdefault('squelch', {'weak': 8, 'strong': 20}.get(was, 12))
         self.lock = threading.RLock()
         self.logs: dict[str, deque[tuple[int, str, str]]] = {}        # for each tool, of its last run: number, time, text
         self.found: dict[str, deque[tuple[int, str, Result]]] = {}    # the same for the results. They stay when the log moves on
@@ -1461,7 +1465,7 @@ class Tools:
         with self.lock:
             return {'running': self.id, 'finishing': self.finishing(), 'last': self.last, 'count': self.count, 'log': [x for x in self.logs.get(of or self.last, ()) if x[0] > after],
                     'results': [x for x in self.found.get(of or self.last, ()) if x[0] > after],
-                    'live': self.live, 'tools': [self.describe(t) for t in sorted(TOOLS.values(), key=lambda t: GROUPS.index(t.group))]}
+                    'live': self.live, 'squelch': self.conf['squelch'], 'tools': [self.describe(t) for t in sorted(TOOLS.values(), key=lambda t: GROUPS.index(t.group))]}
 
     def describe(self, t: Tool) -> dict[str, Any]:
         return {'id': t.id, 'title': t.title, 'program': t.program, 'what': t.what, 'flag': t.flag, 'freqs': [f[0] for f in t.freqs],
@@ -1504,7 +1508,7 @@ class Tools:
                 raise ValueError('%s is not installed.' % t.program)
             c = self.config(t)
             d, s = self.dongles.pick('tools', c['dongle'], LOW.get(t.id, ()))
-            s = {**s, **c['chosen'], 'gain': c['gain'] or s['gain'], 'listens': c['listens']}
+            s = {**s, **c['chosen'], 'squelch': self.conf['squelch'], 'gain': c['gain'] or s['gain'], 'listens': c['listens']}
             self.check(t, d)
             self.using = d.index          # first claim it, then look: a scan that starts now does the same
             self.holds = self.scans.uses(d)
@@ -1749,6 +1753,20 @@ class Tools:
             if type(mhz) not in (int, float) or not 0 < float(str(mhz)) < 1e4:
                 raise ValueError('Unknown frequency')
             word = '%s %.5f' % (word, float(str(mhz)))
+        self.pass_on(str(word))
+
+    def set_squelch(self, db: object) -> None:
+        """How strong a signal must be, for now and for later."""
+        if type(db) is not int or db not in SQUELCH:
+            raise ValueError('Choose a squelch from %d to %d dB.' % (SQUELCH[0], SQUELCH[-1]))
+        with self.lock:
+            self.conf['squelch'] = db
+            self.write()
+            if self.id and TOOLS[self.id].live and self.procs:
+                self.pass_on('squelch %d' % db)
+
+    def pass_on(self, word: str) -> None:
+        """To the live tool that runs."""
         with self.lock:
             procs = self.procs            # another list takes its place when the tool stops
             p = procs[-1] if self.id and TOOLS[self.id].live and procs else None
