@@ -53,4 +53,4 @@ New requests go here first. They are planned at the start of the next round.
 | An installer that a beginner can use, with a short and a detailed guide | Built |
 | Past maps: when each scan started and stopped, and under a day plan a line for each of its scans | Built, waits for the owner |
 | Turn off next to Resume now, in the window of a daily scan that is stopped for today | Built, waits for the owner |
-| Squelch for the voice scanner, because it stopped on many frequencies with only noise | Built, waits for the owner |
+| The panel of the voice scanner: squelch, noise reduction, Lock and Continue, Next, Skip with a list, and nothing that moves while someone talks | Built, waits for the owner |

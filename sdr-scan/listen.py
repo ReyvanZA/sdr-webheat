@@ -2,7 +2,8 @@
 
 A dongle hears about 2 MHz at once, so each step checks all channels in it together. That is why this does not use rtl_fm, which
 listens to one channel at a time. It prints one line of JSON for everything that happens, and for each piece of sound:
-16-bit samples, 16,000 in a second. On its input it takes hold and skip, each with a frequency in MHz, squelch with a number of dB, and go.
+16-bit samples, 16,000 in a second. On its input it takes lines with a word and a number:
+hold, next, skip and back with a frequency in MHz, squelch with a number of dB, clean with 0 to 2, and go without a number.
 """
 import base64
 import ctypes
@@ -15,7 +16,7 @@ import sys
 import threading
 import time
 from collections import deque
-from typing import Any, NamedTuple, Protocol
+from typing import Any, Iterable, NamedTuple, Protocol
 
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')      # for numpy. More would only keep the computer busy
 
@@ -39,6 +40,12 @@ FORGET, AGAIN = 10, 300.            # a channel without a voice is left alone un
 # who talk give 4 to 35 dB between loud and soft when the signal is 14 dB or more above the noise. Steady signals and data: 1.5 to 3.3
 TONES, MEAN, LIVELY = (300, 800, 1400, 2200, 3400), 4, 3.5
 SHORT, SURE = .4, 1.2               # seconds. A call between these, such as "Roger", is too short to tell if it is speech, so it counts as one
+
+
+# a voice also has a tone. This is how much the sound repeats itself between 70 and 400 times a second, from 0 to 1. In simulated radio, noise
+# stays below .5, also when its strength wanders or it crackles. Of people who talk, 3 in 100 pieces or more are above it. A hum always is
+PITCH, TWICE, HUM = .5, 2, .9
+REST = 60.                          # seconds that a channel is left alone after Next, when it does not go silent before that
 
 
 class Mode(NamedTuple):
@@ -212,22 +219,77 @@ class Voice:
         return self.speech(wave).real[::2]
 
 
+LONG = 2 * BLOCK * CHUNK // 2 // NARROW // 2        # samples of sound in two pieces
+HANN = np.hanning(LONG)
+HANN_ECHO = np.fft.irfft(np.abs(np.fft.rfft(HANN, 2 * LONG)) ** 2)
+
+
+def pitch(sound: Any) -> float:
+    """How much two pieces of sound have a tone, as a voice has."""
+    power = np.abs(np.fft.rfft(sound * HANN, 2 * LONG)) ** 2
+    hz = np.arange(len(power)) * SOUND / 2 / LONG
+    echo = np.fft.irfft(np.where((hz > 250) & (hz < 1500), power, 0))
+    at = slice(SOUND // 400, SOUND // 70)
+    return float((echo[at] / HANN_ECHO[at]).max() * HANN_ECHO[0] / (echo[0] + 1e-9))
+
+
 class Ear:
-    """Tells speech from noise and data, which are always equally loud."""
+    """Tells speech from noise and data. Speech is loud and soft in turns, and has a tone in between."""
 
     def __init__(self) -> None:
         self.levels: deque[Any] = deque(maxlen=round(2 / PIECE))
+        self.tones: deque[bool] = deque(maxlen=round(2 / PIECE))
+        self.before = np.zeros(LONG // 2)
 
     def __call__(self, sound: Any) -> bool:
         power = np.abs(np.fft.rfft(sound * np.hanning(len(sound)))) ** 2
         at = [round(hz * len(sound) / SOUND) for hz in TONES]
         self.levels.append([float(power[a:b].mean()) for a, b in zip(at, at[1:])])
-        if len(self.levels) < SURE / PIECE:
+        self.tones.append(pitch(np.concatenate([self.before, sound])) > PITCH)
+        self.before = sound
+        if len(self.levels) < SURE / PIECE or not TWICE <= sum(self.tones) <= HUM * len(self.tones):
             return False
         rows = np.array(self.levels)
         level = 10 * np.log10(sum(rows[i:len(rows) - MEAN + 1 + i] for i in range(MEAN)) + 1e-9)
         soft, loud = np.percentile(level, (10, 90), axis=0)
         return bool((loud - soft).max() > LIVELY)
+
+
+def mhz(hz: float) -> float:
+    """The name of a channel on the page."""
+    return round(hz / 1e6, 5)
+
+
+class Clean:
+    """Makes the hiss behind a voice softer. What is left in the softest moments of the last second and a half is the hiss."""
+    HOP = BLOCK * CHUNK // 2 // NARROW // 4                    # half of a piece. The sound comes out this much later
+    KEEP = (1., .35, .1)                                       # how much of the hiss stays: off, light and strong
+    WINDOW = np.sin(np.pi * (np.arange(2 * HOP) + .5) / 2 / HOP)
+
+    def __init__(self) -> None:
+        self.rest, self.tail = np.zeros(self.HOP), np.zeros(self.HOP)
+        self.smooth: Any = None
+        self.softest: deque[Any] = deque(maxlen=round(1.5 / PIECE * 2))
+        self.voice = np.zeros(self.HOP + 1)                    # how strong the voice was in the part before, against the hiss
+
+    def __call__(self, sound: Any, much: int) -> Any:
+        out = []
+        for part in sound.reshape(-1, self.HOP):
+            spec = np.fft.rfft(np.concatenate([self.rest, part]) * self.WINDOW)
+            self.rest = part
+            whole = np.fft.irfft(spec * self.gain(np.abs(spec) ** 2, self.KEEP[much])) * self.WINDOW
+            out.append(self.tail + whole[:self.HOP])
+            self.tail = whole[self.HOP:]
+        return np.concatenate(out)
+
+    def gain(self, power: Any, keep: float) -> Any:
+        self.smooth = power if self.smooth is None else .8 * self.smooth + .2 * power
+        self.softest.append(self.smooth)
+        ratio = power / (2 * np.min(self.softest, axis=0) + 1e-9)            # 2: the softest moment of a hiss is about half of its mean
+        likely = .96 * self.voice + .04 * np.maximum(ratio - 1, 0)           # slowly, or the hiss would sound like bells
+        gain = np.maximum(likely / (1 + likely), keep)
+        self.voice = (likely / (1 + likely)) ** 2 * ratio
+        return gain
 
 
 def tell(**what: object) -> None:
@@ -240,8 +302,10 @@ class Stay:
     def __init__(self, name: float, hz: float, middle: int, mode: Mode):
         self.name, self.hz, self.middle = name, hz, middle
         self.voice, self.ear = Voice(hz - middle, mode), Ear()
+        self.met = False                                       # was there a signal at all
         self.talked = self.quiet = self.without = 0.          # seconds: with a signal, without one, and with one that is no voice
         self.heard = self.on = self.open = False              # open: you hear it
+        self.clean = Clean()
         self.kept: list[Any] = []                              # the sound of before that
 
     def hear(self, on: bool, x: Any) -> Any:
@@ -250,12 +314,20 @@ class Stay:
         if not on:
             self.quiet += PIECE
             return None
-        self.quiet, self.talked = 0., self.talked + PIECE
+        self.met, self.quiet, self.talked = True, 0., self.talked + PIECE
         if self.ear(sound):
             self.heard, self.without = True, 0.
         else:
             self.without += PIECE
         return sound
+
+    def state(self) -> str:
+        return 'check' if not self.open else 'on' if self.on else 'quiet'
+
+    def again(self) -> None:
+        """On a locked frequency: one call ended, and the next one counts from the start."""
+        self.ear, self.heard = Ear(), False
+        self.talked = self.quiet = self.without = 0.
 
     def short(self) -> bool:
         return not self.heard and SHORT <= self.talked < SURE
@@ -268,13 +340,14 @@ class Stay:
 
 
 class Scan:
-    def __init__(self, radio: Radio, plan: Plan, least: float, wait: float, words: 'queue.Queue[str]', every: bool = False):
+    def __init__(self, radio: Radio, plan: Plan, least: float, wait: float, words: 'queue.Queue[str]', every: bool = False, left: Iterable[float] = (), clean: int = 0):
         self.radio, self.plan, self.least, self.wait, self.words = radio, plan, 10 ** (least / 10), wait, words
+        self.clean = clean                                     # noise reduction: a place in Clean.KEEP
         self.every = every                                     # play each signal, also before there is a voice
         self.voices: set[float] = set()                        # channels where someone talked: you hear the next call from the start
         self.hold = False
         self.last: Stay | None = None
-        self.left: set[float] = set()                          # channels that someone skipped
+        self.left = set(left)                                  # the MHz of channels that someone skipped
         self.dull: dict[float, tuple[float, int]] = {}         # channels without a voice: since when, and in how many looks it was silent since
         self.visits: dict[float, float] = {}
         self.stops: dict[float, Stay] = {}                     # the last stop on each channel
@@ -282,37 +355,50 @@ class Scan:
 
     def status(self, now: float, **what: object) -> None:
         self.told = now
-        tell(hold=self.hold, last=self.last and round(self.last.name / 1e6, 5), **what)
+        tell(hold=self.hold, last=self.last and mhz(self.last.name), **what)
 
     def obey(self, here: Stay | None) -> bool:
         """What someone pressed. True: leave this channel."""
         leave = False
         while not self.words.empty():
-            word, _, mhz = self.words.get_nowait().partition(' ')
+            word, _, number = self.words.get_nowait().partition(' ')
             self.told = 0.
             if word == 'squelch':
-                self.least = 10 ** (float(mhz) / 10)
-                continue
-            if word == 'go':
+                self.least = 10 ** (float(number) / 10)
+            elif word == 'clean':
+                self.clean = int(number)
+            elif word == 'back':
+                self.left.discard(float(number))
+            elif word == 'go':
+                if self.hold and self.last:
+                    tell(free=mhz(self.last.name))
                 self.hold = False
-                continue
-            # the channel that the page showed. By now, it can be on another one
-            stop = next((s for s in self.stops.values() if abs(s.name - float(mhz) * 1e6) < 100), None)
-            if not stop:
-                continue
-            leave = leave or here is not None and (here is stop) == (word == 'skip')
-            if word == 'hold':
-                self.last, self.hold = stop, True
             else:
-                self.hold = self.hold and self.last is not stop
-                self.left.add(stop.name)
-                tell(skip=round(stop.name / 1e6, 5))
+                leave = self.press(word, float(number), here) or leave
         return leave
+
+    def press(self, word: str, number: float, here: Stay | None) -> bool:
+        """Hold, next or skip, for the channel that the page showed. By now, the scanner can be on another one. True: leave this channel."""
+        stop = next((s for s in self.stops.values() if mhz(s.name) == number), None)
+        if word == 'skip':
+            self.left.add(number)
+        if not stop:
+            return False
+        if word == 'hold':
+            self.last, self.hold = stop, True
+            tell(lock=number)
+            return here is not None and here is not stop
+        self.hold = self.hold and self.last is not stop
+        if word == 'next':
+            self.dull[stop.name] = time.monotonic() - AGAIN + REST, 0
+            self.voices.discard(stop.name)
+        tell(**{word: number})
+        return here is stop
 
     def worth(self, name: float, now: float) -> bool:
         if name in self.dull and now - self.dull[name][0] > AGAIN:
             del self.dull[name]
-        return name not in self.left and name not in self.dull
+        return mhz(name) not in self.left and name not in self.dull
 
     def forget(self, middle: int, found: dict[float, tuple[float, float]]) -> None:
         """A channel without a voice that went silent can get one the next time."""
@@ -340,7 +426,7 @@ class Scan:
 
     def play(self, here: Stay, sound: Any) -> None:
         """Keeps the sound until there is a voice. Most signals are none, and would only be noise."""
-        here.kept.append(sound)
+        here.kept.append(here.clean(sound, self.clean))
         if here.open:
             tell(sound=base64.b64encode((np.clip(np.concatenate(here.kept) * .7, -1, 1) * 32767).astype('<i2').tobytes()).decode())
             here.kept.clear()
@@ -350,11 +436,11 @@ class Scan:
         if why == 'no voice':
             self.dull[here.name] = time.monotonic(), 0
             self.voices.discard(here.name)
-            tell(dull=round(here.name / 1e6, 5), voice=here.heard)
+            tell(dull=mhz(here.name), had=here.heard)
         if here.short():
-            tell(short=round(here.name / 1e6, 5))
+            tell(short=mhz(here.name))
         if here.heard:
-            tell(heard=round(here.name / 1e6, 5), seconds=round(here.talked, 1))
+            tell(heard=mhz(here.name), seconds=round(here.talked, 1))
 
     def listen(self, here: Stay) -> None:
         """Until the voice is gone, or until someone says go."""
@@ -363,20 +449,25 @@ class Scan:
         while not self.obey(here):
             x = samples(self.radio.read(BLOCK))
             level = self.plan.level(here.middle, here.hz, spectrum(x))
-            sound = here.hear(level > self.least * (FADE if here.on or not here.talked else 1), x)
-            if here.heard:
+            db, had = round(10 * math.log10(level + 1e-9)), here.heard
+            sound = here.hear(level > self.least * (FADE if here.on or not here.met else 1), x)
+            if here.heard and not had:
                 self.voices.add(here.name)
+                tell(voice=mhz(here.name), db=db)
             if self.every or self.hold or here.name in self.voices:
                 here.open, self.last = True, here
-            state, now = ('on' if here.on else 'quiet') if here.open else 'check', time.monotonic()
-            if was != state or now - self.told > .5:
-                was = state
-                self.status(now, state=state, mhz=round(here.name / 1e6, 5), db=round(10 * math.log10(level + 1e-9)))
+            now = time.monotonic()
+            if was != here.state() or now - self.told > .5:
+                was = here.state()
+                self.status(now, state=was, mhz=mhz(here.name), db=db)
             if sound is not None:
                 self.play(here, sound)
-            why = '' if self.hold else here.over(self.wait)
-            if why:
+            why = here.over(self.wait)
+            if why and not self.hold:
                 break
+            if why == 'end':
+                self.note(here, why)
+                here.again()
         self.note(here, why)
 
     def round(self) -> None:
@@ -412,7 +503,8 @@ def main(args: list[str], open_radio: Any = Live) -> None:
     threading.Thread(target=take_words, args=(words,), daemon=True).start()
     radio = open_radio(int(value('-d', '0')), value('-g', 'auto'), int(value('-p', '0')), '-T' in args)
     try:
-        scan = Scan(radio, Plan(lo, hi, step, MODES[value('-m', 'am')]), float(value('-l', '12')), float(value('-w', '1')), words, '-a' in args)
+        scan = Scan(radio, Plan(lo, hi, step, MODES[value('-m', 'am')]), float(value('-l', '12')), float(value('-w', '1')), words, '-a' in args,
+                    [float(x) for x in value('-x', '').split(',') if x], int(value('-n', '0')))
         while True:
             scan.round()
     finally:

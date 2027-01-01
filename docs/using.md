@@ -112,13 +112,16 @@ The page can start and stop tools, but it cannot install them. See [Add a tool l
 
 **Voice scanner.** It goes across a range and stops where someone talks. You hear it in the browser, on any computer or phone that has the page open. When the voice stops, it goes on.
 
-- **Hold** stays on a frequency, also when nobody talks. **Continue scanning** goes on. Just after a call ended, Hold goes back to that frequency.
-- **Skip** leaves out a channel that never stops talking, such as a recorded weather report, until you start the tool again.
+- **Lock** stays on a frequency, and you hear everything there that is stronger than the squelch. **Continue** scans on. **Go back and lock** returns to the last voice.
+- **Next** moves on now. The channel comes back when it was silent, or after a minute.
+- **Skip** takes a channel out of the scan, such as a recorded weather report or a noise. Below the panel you see the skipped channels, and you can put them back. They stay skipped after a restart.
+- **Noise reduction** makes the hiss behind a voice softer. **Strong** can make a weak voice sound watery.
 - **Squelch** sets how strong a signal must be before it stops, in dB above the noise. Move it to the right when it stops too often, and to the left when it misses calls. It works at once, and it is kept for the next time.
-- It stays silent until it hears that someone talks, which takes about a second. Then it plays the call from the start. On a channel where someone talked before, you hear the next call at once. A call of about a second on a new channel is only in the log. Choose **Every signal** at **What to play** to hear everything that it stops for.
+- It stays silent until it hears that someone talks, which takes a second or two. Then it plays the call from the start. On a channel where someone talked before, you hear the next call at once. A call of about a second on a new channel is only in the log. Choose **Every signal** at **What to play** to hear everything that it stops for.
 - A signal without a voice, such as data, holds it up for about 2 seconds. Then it leaves that channel alone for 5 minutes, or until it was silent. A very weak voice can look like that too. Choose **Every signal** to hear those.
 - Choose **Own range** at Frequency for other frequencies between 24 and 1766 MHz. A wider range takes longer to go across, so you can miss the start of a call.
 - While a very strong station sends, a much weaker one on the channel right next to it is not found.
+- Below the frequency you see the kind of sound and the bandwidth. The scanner chooses them for the whole range: AM for aircraft, FM for wide channels for ships, and narrow FM for most others. You can choose another one at **Kind of sound**.
 - **When the voice stops** sets how long it waits for an answer.
 
 It plays AM and FM. It cannot play digital voice or the sideband of radio amateurs. The sound is half a second to two seconds behind, and goes on when you open another page of the app. After you load the page again, press **Turn the sound on**.

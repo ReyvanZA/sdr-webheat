@@ -835,9 +835,10 @@ class Web(BaseHTTPRequestHandler):
                 SCAN.unpause()
         elif self.path == '/tool/tell':
             TOOLS.tell(q['word'], q.get('mhz'))
-            return 200, {}
-        elif self.path == '/tool/squelch':
-            TOOLS.set_squelch(q['db'])
+        elif self.path == '/tool/back':
+            TOOLS.put_back(q['mhz'])
+        elif self.path == '/tool/live':
+            TOOLS.set_live(q['what'], q['value'])
         elif self.path == '/tool/config':
             TOOLS.set_config(q)
         else:

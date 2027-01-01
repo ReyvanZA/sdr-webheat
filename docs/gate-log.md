@@ -66,3 +66,4 @@
 | 2027-01-01 | Reviewer | Help icons in Settings: one was empty until the dongles were found, and without tools to check, the page said that it found nothing new |
 | 2027-01-01 | Reviewer | Signal index: with the filter for Inmarsat-C the decoder would not find the signal, and the one for labels (RFID) cut off the answers. The tests only checked that a text was there |
 | 2027-01-01 | The owner, on the real server | The voice scanner played the noise of every signal that it stopped for. The simulated radio had one steady signal, and a real dongle has many |
+| 2027-01-01 | The owner, on the real server | The voice scanner took some noise for a voice. The log had no line for the frequency that was on hold, and the buttons changed size with the frequency |

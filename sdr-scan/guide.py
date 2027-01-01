@@ -81,7 +81,7 @@ GUIDE = {
     'Air traffic control, voice': How('AM', AIR, 'Channels in Europe are 8.33 kHz apart, so tune in small steps. Set the squelch just above the noise.',
         scan='Choose 118 to 137 MHz.'),
     'Aircraft emergency channel': How('AM', AIR, 'Set the squelch just above the noise: it is silent most of the time.',
-        scan='Choose 118 to 137 MHz for 121.5 MHz. For 243 MHz, choose 225 to 380 MHz. To hear only this channel, press Hold when it stops there.'),
+        scan='Choose 118 to 137 MHz for 121.5 MHz. For 243 MHz, choose 225 to 380 MHz. To hear only this channel, press Lock when it stops there.'),
     'Aircraft messages (ACARS)': How('AM', '12 kHz', 'Choose ACARS. ' + DATA, 'Choose the channels of Europe or America. Own frequencies: at most 8, within 2 MHz.'),
     'Aircraft data link (VDL2)': How('Data (D8PSK)', '25 kHz', 'Choose VDL2. ' + DATA, 'Start with 136.975 MHz. The gain that its maker advises is about 40 dB.'),
     # ---- 137 to 174 MHz

@@ -146,9 +146,9 @@ MODE = Option('mode', 'Kind of sound', (('auto', 'As usual for these frequencies
               'Aircraft use AM, and ships FM with wide channels. Most others use narrow FM.')
 PLAY = Option('play', 'What to play', (('voice', 'Only voices', ()), ('all', 'Every signal', ('-a',))),
               'Only voices: it stays silent until it hears that someone talks, which takes about a second. Then it plays the call from the start.')
-SQUELCH = range(6, 41)                       # dB above the noise. The page can change it while the scanner runs
+LIVE = {'squelch': range(6, 41), 'clean': range(3)}      # what the page can change while the scanner runs: dB above the noise, and noise reduction
 WAIT = Option('wait', 'When the voice stops', (('1', 'Wait 1 second, then go on', ('-w', '1')), ('0', 'Go on at once', ('-w', '0.2')), ('4', 'Wait 4 seconds for an answer', ('-w', '4'))))
-BUTTONS = ('hold', 'go', 'skip')             # all that the page can tell a tool that runs
+BUTTONS = ('hold', 'go', 'next', 'skip')             # all that the page can tell a tool that runs
 
 
 def _gain(s: Settings, flag: str, auto: tuple[str, ...] = ()) -> list[str]:
@@ -339,10 +339,17 @@ def _span(f: list[int]) -> tuple[str, ...]:
     return '%d:%d' % (f[0] // 25000 * 25000, f[1]), mode
 
 
+SOUNDS = {'am': 'AM, 8 kHz wide', 'fm': 'Narrow FM, 12.5 kHz wide', 'wfm': 'FM for wide channels, 17 kHz wide'}       # as MODES in listen.py
+
+
+def sound_kind(s: Settings, f: tuple[str, ...]) -> str:
+    return (MODE.args(s) or [f[1]])[0]
+
+
 def _scanner(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
-    mode = (MODE.args(s) or [f[1]])[0]
+    mode = sound_kind(s, f)
     where = f[0] if f[0].count(':') == 2 else '%s:%.3f' % (f[0], GRID[mode])
-    return [[sys.executable, LISTEN, '-d', str(d.index), '-f', where, '-m', mode, '-l', str(s['squelch']), *WAIT.args(s), *PLAY.args(s), *_gain(s, '-g'), *_ppm(s),
+    return [[sys.executable, LISTEN, '-d', str(d.index), '-f', where, '-m', mode, '-l', str(s['squelch']), '-n', str(s['clean']), *WAIT.args(s), *PLAY.args(s), *(['-x', s['skipped']] if s['skipped'] else []), *_gain(s, '-g'), *_ppm(s),
              *(['-T'] if s['bias'] == 'on' else [])]]
 
 
@@ -931,18 +938,21 @@ def mast_round(d: dict[str, Any]) -> str:
     return out
 
 
+SCANNED = {'voice': 'voice, {db} dB', 'heard': 'the voice stopped after {seconds} seconds', 'short': 'a short call, about 1 second', 'lock': 'frequency locked',
+           'free': 'lock off, scanning on', 'next': 'next. It comes back in the scan', 'skip': 'skipped, out of the scan'}
+
+
 def read_scanner(line: str) -> str:
     """What stays in the log. The page gets the rest at once, see Air."""
     d = _object(line) if not line.startswith('{"sound"') else {}
     if d is None:
         return line.strip()
-    if 'seconds' in d:
-        return '%.10g MHz: voice, %.0f seconds' % (d['heard'], max(1, d['seconds']))
     if 'dull' in d:
-        return '%.10g MHz: %s. It goes on' % (d['dull'], 'the voice stopped, but the signal stays' if d['voice'] else 'a signal without a voice')
-    if 'short' in d:
-        return '%.10g MHz: a short call, about 1 second' % d['short']
-    return '%.10g MHz: skipped until the tool starts again' % d['skip'] if 'skip' in d else ''
+        return '%.10g MHz: %s. It goes on' % (d['dull'], 'the voice stopped, but the signal stays' if d['had'] else 'a signal without a voice')
+    for k, text in SCANNED.items():
+        if k in d:
+            return '%.10g MHz: %s' % (d[k], text.format(db=d.get('db'), seconds=max(1, round(d.get('seconds', 0)))))
+    return ''
 
 
 def read_sonde(line: str) -> str:
@@ -1378,6 +1388,8 @@ class Tools:
         self.conf, self.write, self.dongles, self.scans, self.live, self.data = conf, write, dongles, scans, live, data
         conf.setdefault('tools', {})
         was = conf['tools'].get('scanner', {}).get('options', {}).get('level')      # the first version had three choices
+        conf.setdefault('clean', 1)
+        conf.setdefault('skipped', [])     # MHz. Channels that the voice scanner leaves out, until someone puts them back
         conf.setdefault('squelch', {'weak': 8, 'strong': 20}.get(was, 12))
         self.lock = threading.RLock()
         self.logs: dict[str, deque[tuple[int, str, str]]] = {}        # for each tool, of its last run: number, time, text
@@ -1387,6 +1399,7 @@ class Tools:
         self.last = ''                    # the tool that ran last
         self.holds = False                # this tool made the scans wait
         self.used: object = None          # the settings that the tool started with
+        self.kind = ''                    # the kind of sound of the live tool that runs
         self.stops = 0                    # how often someone asked to stop
         self.asked = True                 # and whether the daily scan should go on then
         self.again = threading.Lock()     # one restart at a time
@@ -1465,11 +1478,16 @@ class Tools:
         with self.lock:
             return {'running': self.id, 'finishing': self.finishing(), 'last': self.last, 'count': self.count, 'log': [x for x in self.logs.get(of or self.last, ()) if x[0] > after],
                     'results': [x for x in self.found.get(of or self.last, ()) if x[0] > after],
-                    'live': self.live, 'squelch': self.conf['squelch'], 'tools': [self.describe(t) for t in sorted(TOOLS.values(), key=lambda t: GROUPS.index(t.group))]}
+                    'live': self.live, 'squelch': self.conf['squelch'], 'clean': self.conf['clean'], 'skipped': self.conf['skipped'], 'tools': [self.describe(t) for t in sorted(TOOLS.values(), key=lambda t: GROUPS.index(t.group))]}
+
+    def heard_as(self, t: Tool) -> str:
+        """The kind of sound and the bandwidth that belong to the saved settings."""
+        c = self.config(t)
+        return SOUNDS[sound_kind(c['chosen'], frequency(t, c))] if t.live else ''
 
     def describe(self, t: Tool) -> dict[str, Any]:
         return {'id': t.id, 'title': t.title, 'program': t.program, 'what': t.what, 'flag': t.flag, 'freqs': [f[0] for f in t.freqs],
-                'port': t.port, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'results': bool(t.result), 'live': t.live, 'pictures': self.pictures.runs(self.now) if t.finish else None, 'waits': self.id == t.id and self.used != self.wanted(t),
+                'port': t.port, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'results': bool(t.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': self.pictures.runs(self.now) if t.finish else None, 'waits': self.id == t.id and self.used != self.wanted(t),
                 'own': t.own and {'raster': t.own.raster, 'most': t.own.most, 'width': t.own.width, 'hint': t.own.hint, 'span': t.own.span, 'ranges': t.ranges()},
                 'options': [{'key': o.key, 'label': o.label, 'hint': o.hint, 'choices': [c[:2] for c in o.choices]} for o in t.options], **self.config(t)}
 
@@ -1508,7 +1526,7 @@ class Tools:
                 raise ValueError('%s is not installed.' % t.program)
             c = self.config(t)
             d, s = self.dongles.pick('tools', c['dongle'], LOW.get(t.id, ()))
-            s = {**s, **c['chosen'], 'squelch': self.conf['squelch'], 'gain': c['gain'] or s['gain'], 'listens': c['listens']}
+            s = {**s, **c['chosen'], 'squelch': self.conf['squelch'], 'clean': self.conf['clean'], 'skipped': ','.join('%.5f' % x for x in self.conf['skipped']), 'gain': c['gain'] or s['gain'], 'listens': c['listens']}
             self.check(t, d)
             self.using = d.index          # first claim it, then look: a scan that starts now does the same
             self.holds = self.scans.uses(d)
@@ -1516,7 +1534,7 @@ class Tools:
                 self.using, self.holds = -1, False
                 raise Busy('A scan is using the dongle.')
             self.id, self.last, self.resume, self.serial = t.id, t.id, True, d.serial
-            self.used = self.wanted(t)
+            self.used, self.kind = self.wanted(t), self.heard_as(t)
             self.logs[t.id], self.found[t.id] = deque(maxlen=500), deque(maxlen=500)
             self.ending.clear()
             if self.holds:
@@ -1745,25 +1763,43 @@ class Tools:
             except OSError:               # gone, or of somebody else
                 pass
 
+    @staticmethod
+    def channel(mhz: object) -> float:
+        if type(mhz) not in (int, float) or not 0 < float(str(mhz)) < 1e4:
+            raise ValueError('Unknown frequency')
+        return round(float(str(mhz)), 5)
+
     def tell(self, word: object, mhz: object = None) -> None:
-        """Hold, go on or skip: for a live tool that runs."""
+        """Lock, continue, next or skip: for a live tool that runs."""
         if word not in BUTTONS:
             raise ValueError('Unknown request')
-        if word != 'go':
-            if type(mhz) not in (int, float) or not 0 < float(str(mhz)) < 1e4:
-                raise ValueError('Unknown frequency')
-            word = '%s %.5f' % (word, float(str(mhz)))
-        self.pass_on(str(word))
-
-    def set_squelch(self, db: object) -> None:
-        """How strong a signal must be, for now and for later."""
-        if type(db) is not int or db not in SQUELCH:
-            raise ValueError('Choose a squelch from %d to %d dB.' % (SQUELCH[0], SQUELCH[-1]))
         with self.lock:
-            self.conf['squelch'] = db
+            self.pass_on(str(word) if word == 'go' else '%s %.5f' % (word, self.channel(mhz)))
+            if word == 'skip' and self.channel(mhz) not in self.conf['skipped']:
+                if len(self.conf['skipped']) >= 1000:
+                    raise ValueError('There are 1000 skipped channels. Put some back first.')
+                self.conf['skipped'] = sorted([*self.conf['skipped'], self.channel(mhz)])
+                self.write()
+
+    def put_back(self, mhz: object) -> None:
+        """Skipped channels that may be heard again: one, or all."""
+        with self.lock:
+            back = list(self.conf['skipped']) if mhz == 'all' else [self.channel(mhz)]
+            self.conf['skipped'] = [x for x in self.conf['skipped'] if x not in back]
             self.write()
             if self.id and TOOLS[self.id].live and self.procs:
-                self.pass_on('squelch %d' % db)
+                for x in back:
+                    self.pass_on('back %.5f' % x)
+
+    def set_live(self, what: object, value: object) -> None:
+        """The squelch or the noise reduction, for now and for later."""
+        if not isinstance(what, str) or what not in LIVE or type(value) is not int or value not in LIVE[what]:
+            raise ValueError('Unknown choice')
+        with self.lock:
+            self.conf[what] = value
+            self.write()
+            if self.id and TOOLS[self.id].live and self.procs:
+                self.pass_on('%s %d' % (what, value))
 
     def pass_on(self, word: str) -> None:
         """To the live tool that runs."""
