@@ -681,7 +681,31 @@ class Web(BaseHTTPRequestHandler):
                 self.end_headers()
                 shutil.copyfileobj(f, self.wfile)
             return
-        self.picture(path)
+        self.stream(path)
+
+    def stream(self, path: str) -> None:
+        return self.sound() if path == '/tool/sound' else self.picture(path)
+
+    def sound(self) -> None:
+        """What the voice scanner hears, line by line, until it stops or the page goes away."""
+        try:
+            heard = TOOLS.air.join()
+        except ValueError as e:
+            return self.reply(409, {'error': str(e)})
+        try:
+            self.connection.settimeout(10)    # a phone that lost its network says nothing, and would keep its place
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/x-ndjson')
+            self.send_header('Cache-Control', 'no-store, no-transform')
+            self.send_header('X-Accel-Buffering', 'no')        # a proxy such as nginx would keep the sound back
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.end_headers()
+            while line := heard.get():
+                self.wfile.write(line.encode())
+        except OSError:                   # the page is gone
+            pass
+        finally:
+            TOOLS.air.leave(heard)
 
     def picture(self, path: str) -> None:
         """One picture that a tool made, or everything of that pass in one file."""
@@ -742,20 +766,8 @@ class Web(BaseHTTPRequestHandler):
             elif self.path == '/stop':
                 TOOLS.stop(False)
                 SCAN.stop()
-            elif self.path == '/tool/start':
-                TOOLS.start(str(q['id']), q.get('stop_scan') is True)
-                return self.reply(200, TOOLS.state())
-            elif self.path == '/tool/restart':
-                TOOLS.restart(str(q['id']), q.get('stop_scan') is True)
-                return self.reply(200, TOOLS.state())
-            elif self.path == '/tool/stop':
-                TOOLS.stop(q.get('resume') is True)
-                if q.get('resume') is True:
-                    SCAN.unpause()
-                return self.reply(200, TOOLS.state())
-            elif self.path == '/tool/config':
-                TOOLS.set_config(q)
-                return self.reply(200, TOOLS.state())
+            elif self.path.startswith('/tool/'):
+                return self.reply(*self.tool(q))
             elif self.path == '/settings/check':
                 return self.reply(200, judge(str(q['key']), q['value']))
             elif self.path == '/settings':
@@ -777,6 +789,24 @@ class Web(BaseHTTPRequestHandler):
         except (KeyError, TypeError, ValueError) as e:
             return self.reply(400, {'error': str(e)})
         self.reply(200, SCAN.state())
+
+    def tool(self, q: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        if self.path == '/tool/start':
+            TOOLS.start(str(q['id']), q.get('stop_scan') is True)
+        elif self.path == '/tool/restart':
+            TOOLS.restart(str(q['id']), q.get('stop_scan') is True)
+        elif self.path == '/tool/stop':
+            TOOLS.stop(q.get('resume') is True)
+            if q.get('resume') is True:
+                SCAN.unpause()
+        elif self.path == '/tool/tell':
+            TOOLS.tell(q['word'], q.get('mhz'))
+            return 200, {}
+        elif self.path == '/tool/config':
+            TOOLS.set_config(q)
+        else:
+            return 404, {'error': 'not found'}
+        return 200, TOOLS.state()
 
     def day_plan(self, q: Any) -> Any:
         """The day that the page asks for, and the choices to show again in its form."""

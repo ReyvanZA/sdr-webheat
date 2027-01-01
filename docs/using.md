@@ -100,6 +100,17 @@ The page can start and stop tools, but it cannot install them. See [Add a tool l
 
 **SDR++.** Digital voice (DSD-FME) and amateur radio positions (Dire Wolf) can take their sound from SDR++. The page shows the port. You start them by hand for that, not from the page.
 
+**Voice scanner.** It goes across a range and stops where someone talks. You hear it in the browser, on any computer or phone that has the page open. When the voice stops, it goes on.
+
+- **Hold** stays on a frequency, also when nobody talks. **Continue scanning** goes on. Just after a call ended, Hold goes back to that frequency.
+- **Skip** leaves out a channel that never stops talking, such as a recorded weather report, until you start the tool again.
+- A signal without a voice, such as data, holds it up for about 2 seconds. Then it leaves that channel alone for 5 minutes, or until it was silent. A very weak voice can look like that too. **Hold** keeps it on such a channel.
+- Choose **Own range** at Frequency for other frequencies between 24 and 1766 MHz. A wider range takes longer to go across, so you can miss the start of a call.
+- While a very strong station sends, a much weaker one on the channel right next to it is not found.
+- **Stop for** sets how strong a signal must be, and **When the voice stops** how long it waits for an answer.
+
+It plays AM and FM. It cannot play digital voice or the sideband of radio amateurs. The sound is about half a second behind, and goes on when you open another page of the app. After you load the page again, press **Turn the sound on**.
+
 **Long-range aircraft.** Aircraft above the oceans report through ground stations on shortwave (HFDL). You need an RTL-SDR Blog V3 with **Direct sampling** set to **On, RTL-SDR Blog V3**, and an aerial for [below 24 MHz](#below-24-mhz). Start with 8.825 to 8.977 MHz. In general, the lower ranges work better at night and the higher ones by day. A line such as "Ground station Shannon, Ireland: heard" means that the reception works. Seven channels that lie far from the others are not in the list. Each ground station sends such a signal every 32 seconds, and the output shows it at most once a minute. Positions are latitude, longitude. The tool sends nothing to other computers.
 
 **Navigation beacons.** Aircraft find their way with radio beacons (VOR) between 108 and 118 MHz. Choose the frequency of one near you. The output shows its name of three letters, and the direction in degrees from the beacon to you, measured from magnetic north. The direction stays the same as long as your aerial does not move. There is a new line every 10 seconds. The name can take a little longer to appear. The results get a new row only when something changes: the name, the signal, or the direction by more than 5 degrees. "No clear beacon" means that the signal is missing or too weak to trust. These signals travel in a straight line, so hills and buildings block them. The tool does not turn on power on the aerial cable. It works only with dongles that have an R820T, R860 or R828D tuner and report themselves as the standard type (USB number 0bda:2832 or 0bda:2838), as most do.

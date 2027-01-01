@@ -44,6 +44,7 @@ New requests go here first. They are planned at the start of the next round.
 | In the signal index: links to web, console and desktop tools for the signals that have no tool in the app, as blue buttons. The page is last in the menu, before Settings | Built, waits for the owner |
 | The menu stays on the screen when you scroll, on every page | Built, waits for the owner |
 | How to listen, on the page of each tool: mode (USB, LSB, NFM and others), bandwidth and what to set for each signal. Mode and bandwidth are in the signal index too | Built, waits for the owner |
+| A voice scanner: go quickly across a range such as aircraft voice, stop and play when someone talks, go on when it ends, and hold to stay on a frequency. The sound plays in the browser | Built, waits for the owner |
 | More for that page: a repeating pattern, the shape, a comparison with other days | Idea |
 | Less memory for finding signals in scans with very small steps. Now up to 700 MB for 160 MHz in 5 kHz steps | Idea |
 | A better page on GitHub: pictures, less in the top folder, easier to find. The name is SDR WebHeat | Built |

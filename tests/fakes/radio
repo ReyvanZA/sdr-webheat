@@ -1,0 +1,91 @@
+#!/usr/bin/python3
+"""Runs the real voice scanner with a simulated dongle. On FAKE_TALK (Hz) someone talks for 3 seconds, and then is silent for 3.
+On FAKE_TONE there is always a signal without a voice."""
+import os, sys, time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'sdr-scan'))
+import numpy as np
+import listen
+
+log = os.environ.get('FAKE_LOG', '/dev/null')
+
+
+def voice(t):
+    """A hum with overtones, in syllables."""
+    hum = sum(np.sin(2 * np.pi * 140 * k * t) / k for k in range(1, 20))
+    return hum * np.clip(np.sin(2 * np.pi * 3.1 * t), 0, 1) ** 2 * .3
+
+
+def bright(t):
+    """Syllables with as much sound at 3 kHz as at 300 Hz, as a loud voice on a radio with compression."""
+    hum = sum(np.sin(2 * np.pi * 140 * k * t + k * k) for k in range(2, 22)) / 7
+    return np.clip(hum, -1, 1) * np.clip(np.sin(2 * np.pi * 3.1 * t) * 2, 0, 1)
+
+
+class Radio:
+    """stations: (Hz, kind, on or off at second t). clock: None for real time, so that a test need not wait."""
+    def __init__(self, stations, real=False):
+        self.stations, self.real, self.hz, self.at, self.start = stations, real, 0, 0, time.time()
+        self.rng = np.random.default_rng(1)
+        self.noise = self.rng.normal(0, 3, (1 << 20, 2)).astype(np.float32).view(np.complex64)[:, 0]
+
+    def piece(self, n):
+        """Noise from another place each time: a repeat would have a rhythm, like speech."""
+        i = self.rng.integers(len(self.noise) - n)
+        return self.noise[i:i + n].copy()
+
+    def now(self):
+        return self.at / listen.RATE
+
+    def tune(self, hz):
+        self.hz, self.at = hz, self.at + listen.RATE // 125
+
+    def fresh(self):
+        self.at += listen.STALE * listen.CHUNK // 2
+
+    def read(self, chunks):
+        n = chunks * listen.CHUNK // 2
+        t, x = (self.at + np.arange(n)) / listen.RATE, self.piece(n)
+        for hz, kind, on in self.stations:
+            if abs(hz - self.hz) < listen.RATE / 2 and on(t[0]):
+                turn = 2 * np.pi * ((hz - self.hz) * t % 1)
+                if kind == 'am':
+                    x += 4 * (1 + .6 * voice(t)) * np.exp(1j * turn)
+                elif kind == 'strong am':
+                    x += 45 * (1 + .9 * bright(t)) * np.exp(1j * turn)
+                elif kind == 'strong fm':
+                    x += 45 * np.exp(1j * (turn + 2 * np.pi * 2500 * np.cumsum(bright(t)) / listen.RATE))
+                elif kind == 'tone':
+                    x += 4 * np.exp(1j * turn)
+                elif kind == 'data':
+                    x += 4 * np.exp(1j * (turn + np.cumsum(np.sign(np.sin(7e5 * np.floor(t * 1200) ** 2))) * 2 * np.pi * 2400 / listen.RATE))
+                else:
+                    x += 4 * np.exp(1j * (turn + 2 * np.pi * 2000 * np.cumsum(voice(t)) / listen.RATE))
+        self.at += n
+        if self.real:
+            time.sleep(max(0, self.start + self.now() - time.time()))
+        return np.stack([x.real, x.imag], 1).__add__(127.5).round().clip(0, 255).astype(np.uint8).tobytes()
+
+    def close(self):
+        pass
+
+
+def fake(index, gain, ppm, bias):
+    lock = log + '.dongle%d' % index
+    if os.path.exists(lock) and os.path.exists('/proc/' + (open(lock).read() or 'self')):
+        open(log, 'a').write('CLASH radio\n'); sys.exit(1)
+    if os.environ.get('FAKE_CRASH'):
+        raise OSError('The dongle refused open (-3)')
+    open(lock, 'w').write(str(os.getpid()))
+    talk, tone = float(os.environ.get('FAKE_TALK', 124.3e6)), float(os.environ.get('FAKE_TONE', 120e6))
+    radio = Radio([(talk, 'am' if talk < 137e6 else 'fm', lambda t: t % 6 < 3), (tone, 'tone', lambda t: True)], real=True)
+    radio.close = lambda: os.unlink(lock)
+    return radio
+
+
+if __name__ == '__main__':
+    open(log, 'a').write('radio ' + ' '.join(sys.argv[1:]) + '\n')
+    try:
+        listen.main(sys.argv[1:], fake)
+    except (OSError, ValueError) as e:
+        sys.exit('Error: %s' % e)

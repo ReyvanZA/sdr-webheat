@@ -30,7 +30,7 @@ class App:
             self.port = s.getsockname()[1]
         self.env = {**os.environ, 'PATH': '%s:/usr/bin:/bin' % FAKES, 'SDR_DATA': str(self.data), 'SDR_PORT': str(self.port),
                     'SDR_RELEASE': '', 'SDR_VERSIONS': str(self.data / 'versions'), 'SDR_GITHUB': 'http://127.0.0.1:9', 'SDR_LIVE': '', 'FAKE_LOG': str(self.log), 'PYTHONPATH': '',
-                    'SDR_SONDE': str(FAKES / 'sonde'), 'SDR_SHORTWAVE': str(FAKES / 'shortwave'), **env}
+                    'SDR_SONDE': str(FAKES / 'sonde'), 'SDR_SHORTWAVE': str(FAKES / 'shortwave'), 'SDR_LISTEN': str(FAKES / 'radio'), **env}
         self.start()
 
     def start(self):

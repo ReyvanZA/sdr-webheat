@@ -71,7 +71,7 @@ class Features(unittest.TestCase):
             t = {x['id']: x['installed'] for x in a.ask('tool')[1]['tools']}
             self.assertEqual(t, {'webrx': False, 'rtl433': True, 'aircraft': True, 'ships': True, 'pagers': True,
                                  'sondes': True, 'meters': True, 'acars': True, 'rds': True, 'vdl2': True, 'aprs': True, 'lora': True,
-                                 'beacons': True, 'voice': True, 'satellites': True, 'masts': True, 'hfdl': True,
+                                 'beacons': True, 'voice': True, 'scanner': True, 'satellites': True, 'masts': True, 'hfdl': True,
                                  'navigation': True})
             self.assertEqual(a.ask('tool/start', {'id': 'webrx'})[0], 400)
 

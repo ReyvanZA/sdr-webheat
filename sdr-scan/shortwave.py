@@ -76,18 +76,19 @@ def lines(dongle: Dongle, lo: float, hi: float, step: float, crop: float, every:
 class Stick:
     """The real dongle."""
 
-    def __init__(self, index: int, ppm: int, bias: bool):
+    def __init__(self, index: int, ppm: int, bias: bool, direct: int = 2, rate: int = RATE):
         name = ctypes.util.find_library('rtlsdr')
         if not name:
             raise OSError('librtlsdr is not installed')
         self.lib, self.dev = ctypes.CDLL(name), ctypes.c_void_p()
         self.ask('open', ctypes.byref(self.dev), ctypes.c_uint32(index))
         try:
-            self.ask('set_direct_sampling', self.dev, 2)                    # 2: the Q input
+            if direct:
+                self.ask('set_direct_sampling', self.dev, direct)           # 2: the Q input. 0: the tuner, as it is when it opens
             if ppm:
                 self.ask('set_freq_correction', self.dev, ppm)
             self.ask('set_bias_tee', self.dev, int(bias))
-            self.ask('set_sample_rate', self.dev, ctypes.c_uint32(RATE))
+            self.ask('set_sample_rate', self.dev, ctypes.c_uint32(rate))
             self.ask('reset_buffer', self.dev)
         except OSError:
             self.close()

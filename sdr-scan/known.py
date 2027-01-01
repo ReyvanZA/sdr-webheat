@@ -5,6 +5,7 @@ RADIO, AIR, SEA, SPACE, HAM = 'Radio and TV', 'Aircraft', 'Ships', 'Satellites',
 SMALL, PHONE, LAND, ALERT = 'Sensors and small devices', 'Phones and networks', 'Two-way radio', 'Pagers and emergency'
 ARMY, SCIENCE = 'Military and radar', 'Time and science'
 LISTEN = ('webrx',)                                 # the live receiver
+VOICES = ('scanner', 'webrx')                       # people who talk, in AM or FM
 
 # Tools for what the app does not read itself: where each one runs, and its official page. The page only links to them
 CONSOLE, WEB, DESKTOP = 'console', 'web page', 'desktop'
@@ -106,7 +107,7 @@ INDEX = (
     Known('Amateur 15 m', HAM, ((21, 21.45),), 'Radio amateurs far away, by day when the sun is active.', LISTEN),
     Known('Amateur 12 m', HAM, ((24.89, 24.99),), 'Radio amateurs far away, by day when the sun is active.', LISTEN),
     Known('Radio astronomy, shortwave', SCIENCE, ((13.36, 13.41), (25.55, 25.67)), 'Kept quiet to listen to Jupiter and the sun.', links=('Radio JOVE',)),
-    Known('CB radio', LAND, ((26.965, 27.405),), 'Voice without a licence, in FM, AM and sideband. Channel 9 is 27.065 MHz and channel 19 is 27.185 MHz.', LISTEN),
+    Known('CB radio', LAND, ((26.965, 27.405),), 'Voice without a licence, in FM, AM and sideband. Channel 9 is 27.065 MHz and channel 19 is 27.185 MHz.', VOICES),
     Known('CB radio, British channels', LAND, ((27.60125, 27.99125),), 'Forty more channels in FM, in the United Kingdom.', LISTEN),
     Known('Model cars and toys', SMALL, ((26.99, 27.2), (40.66, 40.7)), 'Remote controls of models and toys. Newer ones are on 2.4 GHz.', links=('Universal Radio Hacker',)),
     Known('Amateur 10 m', HAM, ((28, 29.7),), 'Radio amateurs, in sideband and data, and in FM above 29.5 MHz. Quiet until the sun is active.', LISTEN),
@@ -124,8 +125,8 @@ INDEX = (
     Known('FM radio', RADIO, ((87.5, 108),), 'Radio stations. They send their name and text along (RDS).', ('rds', 'webrx')),
     Known('Runway guidance (ILS)', AIR, ((108.1, 111.95), (328.6, 335.4)), 'Two tones that keep an aircraft in line with the runway, and above 328 MHz at the right height.', links=('dumpils', 'OnAir')),
     Known('Navigation beacons (VOR)', AIR, ((108, 117.975),), 'Beacons that tell an aircraft in which direction it is. They also send a name in Morse code.', ('navigation',)),
-    Known('Air traffic control, voice', AIR, ((117.975, 137),), 'Pilots, towers and weather for airports (ATIS), in AM.', LISTEN, links=('RTLSDR-Airband',)),
-    Known('Aircraft emergency channel', ALERT, on(121.5, 243), 'The guard channel: pilots in trouble, and older emergency beacons, which sound like a falling siren. 243 MHz is the military one.', LISTEN),
+    Known('Air traffic control, voice', AIR, ((117.975, 137),), 'Pilots, towers and weather for airports (ATIS), in AM.', VOICES, links=('RTLSDR-Airband',)),
+    Known('Aircraft emergency channel', ALERT, on(121.5, 243), 'The guard channel: pilots in trouble, and older emergency beacons, which sound like a falling siren. 243 MHz is the military one.', VOICES),
     Known('Aircraft messages (ACARS)', AIR, ((129.1, 131.9),), 'Short texts between aircraft and airlines. In Europe mostly 131.525, 131.725 and 131.825 MHz.', ('acars', 'webrx')),
     Known('Aircraft data link (VDL2)', AIR, ((136.6, 137),), 'The newer kind of messages of aircraft. The main channel is 136.975 MHz.', ('vdl2', 'webrx')),
     # ---- 137 to 174 MHz
@@ -133,13 +134,13 @@ INDEX = (
     Known('Orbcomm satellites', SPACE, ((137.2, 137.8),), 'Short data bursts for trackers on containers and machines.', links=('ORBCOMM-receiver', 'SatDump')),
     Known('Military and land mobile, 138 to 144 MHz', ARMY, ((137, 144),), 'Mostly air forces, in AM, and some two-way radio.', LISTEN),
     Known('Space radar GRAVES', SCIENCE, on(143.05), 'A French radar that watches satellites. Meteors and the space station bounce it to you as short whistles. Use USB.', LISTEN),
-    Known('Amateur 2 m', HAM, ((144, 146),), 'Radio amateurs nearby, in FM and digital voice, and through repeaters.', ('webrx', 'voice')),
+    Known('Amateur 2 m', HAM, ((144, 146),), 'Radio amateurs nearby, in FM and digital voice, and through repeaters.', ('scanner', 'webrx', 'voice')),
     Known('Amateur radio positions (APRS)', HAM, on(144.39, 144.8), 'Positions, weather and short messages. 144.8 MHz in Europe, 144.39 MHz in North America.', ('aprs', 'webrx')),
     Known('Space station, amateur radio', SPACE, on(145.8, 145.825), 'The ISS: voice and sometimes pictures (SSTV) on 145.8 MHz, and data on 145.825 MHz.', LISTEN),
     Known('Amateur satellites', SPACE, ((145.8, 146), (435, 438)), 'Small satellites of radio amateurs and universities. They pass in about ten minutes.', LISTEN, links=('SatNOGS', 'gr-satellites')),
-    Known('Land mobile, 2 m band', LAND, ((146, 156), (162.05, 169.4), (169.8125, 174)), 'Two-way radio of companies and services, in FM and digital voice (DMR and others).', ('voice', 'webrx')),
+    Known('Land mobile, 2 m band', LAND, ((146, 156), (162.05, 169.4), (169.8125, 174)), 'Two-way radio of companies and services, in FM and digital voice (DMR and others).', ('scanner', 'voice', 'webrx')),
     Known('Pagers, other channels', ALERT, ((148.3, 148.9), (152, 153.5), (157.7, 158.8), (454, 454.5), (465.9, 466.3), (929, 932)), 'The channel differs per country: 466.075 MHz in Germany, for example, and 152, 454 and 929 to 932 MHz in North America.', ('pagers',)),
-    Known('Ships and ports, voice', SEA, ((156, 162.05),), 'Ships, bridges, locks and ports, in FM. Channel 16 (156.8 MHz) is for calling and distress.', LISTEN),
+    Known('Ships and ports, voice', SEA, ((156, 162.05),), 'Ships, bridges, locks and ports, in FM. Channel 16 (156.8 MHz) is for calling and distress.', VOICES),
     Known('Distress calls nearby, data (DSC)', SEA, on(156.525), 'Channel 70: short digital calls between ships nearby.', LISTEN, links=('vhf-dsc-decoder',)),
     Known('Ship positions (AIS)', SEA, on(161.975, 162.025), 'Each ship sends its name, place, speed and destination.', ('ships', 'webrx')),
     Known('Weather radio, North America', RADIO, ((162.4, 162.55),), 'Spoken weather reports, day and night.', LISTEN),
@@ -148,7 +149,7 @@ INDEX = (
     Known('Wireless microphones and hearing aids', SMALL, ((173.965, 216),), 'Microphones on stages and in churches. They share the band with DAB+.', LISTEN),
     # ---- 174 to 470 MHz
     Known('Digital radio (DAB+)', RADIO, ((174, 240),), 'Many stations together in blocks of 1.5 MHz. Choose DAB in the live receiver.', LISTEN, links=('welle.io',)),
-    Known('Military aircraft', ARMY, ((225, 400),), 'Voice of air forces in AM, and data that hops between frequencies.', LISTEN),
+    Known('Military aircraft', ARMY, ((225, 400),), 'Voice of air forces in AM, and data that hops between frequencies.', VOICES),
     Known('Military satellites', SPACE, ((240, 270),), 'Old satellites that repeat whatever they hear. You can find voice and music of pirates on them.', LISTEN),
     Known('Remotes and tyre sensors, 315 MHz', SMALL, ((314.8, 315.2),), 'Car keys, garage doors and tyre sensors in North America and Japan.', ('rtl433',)),
     Known('Alarm sensors, 345 MHz', SMALL, ((344.8, 345.2),), 'Door and motion sensors of house alarms in North America.', ('rtl433',)),
@@ -158,15 +159,15 @@ INDEX = (
     Known('Weather balloons', SCIENCE, ((400.05, 406),), 'Balloons of weather services send their place, temperature and wind. Most go up around 00:00 and 12:00 UTC.', ('sondes',)),
     Known('Medical implants', SMALL, ((401, 406),), 'Pacemakers and similar devices. They are so weak that they reach only a few metres.'),
     Known('Emergency beacons (406 MHz)', ALERT, ((406, 406.1),), 'Beacons of ships, aircraft and hikers. Satellites pick them up.', ('beacons',)),
-    Known('Land mobile, 70 cm band', LAND, ((406.1, 430), (440, 446), (446.2, 470)), 'Two-way radio of companies, shops, events and security, in FM and digital voice.', ('voice', 'webrx')),
-    Known('Amateur 70 cm', HAM, ((430, 440),), 'Radio amateurs, in FM and digital voice, and through repeaters.', ('webrx', 'voice')),
+    Known('Land mobile, 70 cm band', LAND, ((406.1, 430), (440, 446), (446.2, 470)), 'Two-way radio of companies, shops, events and security, in FM and digital voice.', ('scanner', 'voice', 'webrx')),
+    Known('Amateur 70 cm', HAM, ((430, 440),), 'Radio amateurs, in FM and digital voice, and through repeaters.', ('scanner', 'webrx', 'voice')),
     Known('Sensors and remotes, 433 MHz', SMALL, ((433.05, 434.79),), 'Weather sensors, doorbells, car keys, tyre sensors and garage doors. Most are on 433.92 MHz.', ('rtl433', 'webrx')),
     Known('LoRa positions, 433 MHz', HAM, on(433.775), 'Radio amateurs send positions with LoRa, which reaches far with little power.', ('lora',)),
     Known('Amateur pagers (DAPNET)', HAM, on(439.9875), 'A pager network of radio amateurs. Choose Page in the live receiver.', LISTEN, links=('multimon-ng',)),
-    Known('Walkie-talkies (PMR446)', LAND, ((446, 446.2),), 'Walkie-talkies without a licence, in FM and digital voice. Children, shops and building sites.', ('voice', 'webrx')),
+    Known('Walkie-talkies (PMR446)', LAND, ((446, 446.2),), 'Walkie-talkies without a licence, in FM and digital voice. Children, shops and building sites.', ('scanner', 'voice', 'webrx')),
     Known('Energy network, 450 MHz', PHONE, ((451, 456), (461, 466)), 'A network for smart meters and the power grid, in several countries. It is moving to 4G. Encrypted.'),
-    Known('Radios on board ships', SEA, ((457.5125, 457.5875), (467.5125, 467.5875)), 'Crews of large ships talk to each other.', LISTEN),
-    Known('Walkie-talkies, North America (FRS and GMRS)', LAND, ((462.55, 462.725), (467.55, 467.725)), 'Walkie-talkies in FM.', LISTEN),
+    Known('Radios on board ships', SEA, ((457.5125, 457.5875), (467.5125, 467.5875)), 'Crews of large ships talk to each other.', VOICES),
+    Known('Walkie-talkies, North America (FRS and GMRS)', LAND, ((462.55, 462.725), (467.55, 467.725)), 'Walkie-talkies in FM.', VOICES),
     # ---- 470 to 960 MHz
     Known('Digital TV', RADIO, ((470, 694),), 'TV channels of 8 MHz wide. The older kind is DVB-T and the newer kind is DVB-T2.', links=('Tvheadend', 'OnAir')),
     Known('Wireless microphones, TV band', SMALL, ((470, 703), (733, 758), (823, 832), (863, 865)), 'Microphones and ear pieces at concerts and in theatres, between the TV channels. Many are FM.', LISTEN),
