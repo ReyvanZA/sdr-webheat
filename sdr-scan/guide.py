@@ -11,6 +11,7 @@ class How(NamedTuple):
     live: str = ''                                  # what else to set in the live receiver
     tool: str = ''                                  # what to set in the decoder of this app
     scan: str = ''                                  # what to set in the voice scanner
+    other: str = ''                                 # how to receive it with a program outside this app, when the app has no tool for it
 
 
 SSB, FM, AIR = '2.7 kHz', '12.5 kHz', '8 kHz'
@@ -24,6 +25,10 @@ OWN = 'Choose Own frequency and fill in the channel. Leave Kind of signal on the
 DATA = 'The receiver sets the bandwidth itself.'
 MASTS = 'Choose 4G and the band as the frequency. The tool listens to the middle of each block, so you set no bandwidth.'
 LORA = 'The tool sets bandwidth and spreading factor (SF) together with the frequency.'
+PHONE = 'There is nothing to listen to, because it is encrypted. A scan shows when and where it is on the air.'
+QUIET = 'Measure the strength instead of listening: average for some minutes, with a fixed gain. Turn automatic gain off.'
+RADAR = 'Listen in AM, as wide as the program allows: you hear a rattle or a buzz. Nothing can be read from it.'
+SKY = 'You need an aerial for this band with an amplifier at the aerial, and a free view of the sky. '
 
 GUIDE = {
     # ---- 500 kHz to 30 MHz
@@ -39,7 +44,7 @@ GUIDE = {
     'Time signals': How('AM', AIR, 'For RWM, on 4.996, 9.996 and 14.996 MHz, choose CW.'),
     'Aircraft over the ocean, voice': How('USB', SSB, 'Tune to exactly the frequency of the channel.'),
     'Aircraft over the ocean, data (HFDL)': How('USB', '3 kHz', 'Choose HFDL. Tune to exactly the frequency of the channel.',
-                                                'Direct sampling must be on for this dongle, in Settings. Choose 8 or 10 MHz to start, 11 MHz and higher by day, and 6 MHz and lower at night. Gain does nothing here.'),
+                                                'Turn on direct sampling for the dongle in Settings. Choose 8 or 10 MHz to start, 11 MHz and higher by day, and 6 MHz and lower at night. Gain does nothing with direct sampling.'),
     'Military aircraft, shortwave': How('USB', SSB),
     'Search and rescue, shortwave': How('USB', SSB),
     'Amateur 80 m': How('LSB', SSB, LOWER),
@@ -138,9 +143,58 @@ GUIDE = {
     'Aircraft positions (ADS-B)': How('Data (pulses)', '2 MHz', 'Choose ADSB on 1090 MHz. The profile needs a sample rate of 2.4 MHz.', 'Only 1090 MHz, so there is no frequency to choose. Turn on Gain that adapts.'),
     'Amateur 23 cm': How('NFM', FM, 'For far contacts around 1296.2 MHz, choose USB, 2.7 kHz wide.'),
     '1400 MHz mobile, masts': How('Data (4G)', '5 to 20 MHz for each network', '', MASTS),
+    # ---- without a tool in this app
+    'Radar over the horizon': How('AM', '10 to 40 kHz', other=RADAR),
+    'Radar for sea currents': How('USB', SSB, other='The whole signal is 25 to 150 kHz wide. In USB you hear a part of it, as a tone that sweeps past again and again.'),
+    'Contactless cards and labels (RFID)': How('AM', '2 MHz', other='Tune to 13.56 MHz and hold a small loop of wire against the reader. The answer of a card is 0.85 MHz on each side, so a decoder needs at least 2 MHz.'),
+    'Radio astronomy, shortwave': How('AM', '5 to 10 kHz', other='Bursts of Jupiter and the sun sound like waves on a beach. Choose a quiet frequency between 18 and 28 MHz, and turn automatic gain off.'),
+    'Model cars and toys': How('Data (AM or FM pulses)', '10 kHz', other='Channels are 10 kHz apart. In AM you hear a buzz that changes when someone steers.'),
+    'Military radio, 30 to 88 MHz': How('NFM', '25 kHz', other='Radios that hop give only short clicks. Voice without encryption is rare.'),
+    'Model aircraft': How('Data (FM pulses)', '10 kHz', other='Channels are 10 kHz apart. In NFM you hear a steady buzz.'),
+    'Wind radar': How('Data (radar pulses)', '0.5 to 3 MHz', other=RADAR),
+    'Runway guidance (ILS)': How('AM', AIR, other='Channels are 50 kHz apart below 112 MHz, and 150 kHz apart above 328 MHz. You hear a low hum of 90 and 150 Hz and, below 112 MHz, the name of the runway in Morse code. Tune exactly, because a decoder compares the two tones.'),
+    'Orbcomm satellites': How('Data (PSK)', '10 kHz for each channel', other='Record 1.2 MHz around 137.5 MHz to get all channels. The frequency shifts up to 3 kHz during a pass. A V-shaped dipole is enough.'),
+    'Meters and alarms, 169 MHz': How('Data (FSK)', FM, other='The channels for meters are 12.5 kHz apart, from 169.40625 MHz. Meters send only now and then, so leave it on for hours.'),
+    'Emergency services (TETRA)': How('Data (TETRA)', '25 kHz', other='Channels are 25 kHz apart. Tune to the middle of a channel that is always on the air: that is a mast. A decoder shows the network and the mast, and no voice.'),
+    'TETRA of companies': How('Data (TETRA)', '25 kHz', other='Channels are 25 kHz apart. Tune to the middle of a channel that is always on the air: that is a mast.'),
+    'Satellites, 400 MHz': How('Data (FSK or PSK)', '10 to 40 kHz', other='It differs for each satellite. The frequency shifts up to 9 kHz during a pass, so record wider than the signal.'),
+    'Medical implants': How('Data (FSK)', 'up to 300 kHz', other='There is nothing to set. They send only when a doctor or a box at home asks for it.'),
+    'Energy network, 450 MHz': How('Data (CDMA or 4G)', '1.25 to 5 MHz', other=PHONE),
+    'Digital TV': How('Data (DVB-T or DVB-T2)', '8 MHz', other='Tune to the middle of a channel, such as 474 MHz for channel 21. The steps are 8 MHz. It takes a TV receiver, because a program needs the full 8 MHz at once.'),
+    'Radio astronomy, 608 MHz': How('Noise', '1 to 2 MHz', other=QUIET),
+    '700 MHz mobile, phones': How('Data (4G or 5G)', '5 to 20 MHz for each network', other=PHONE),
+    '700 MHz mobile, middle part': How('Data (4G or 5G)', '5 to 20 MHz for each network', other=PHONE),
+    '800 MHz mobile, phones': How('Data (4G)', '5 to 20 MHz for each network', other=PHONE),
+    'Labels in shops and warehouses (RFID)': How('AM', '1 MHz or more', other='Tune to the strong steady signal of the reader. A reader uses 200 kHz, but the labels answer beside it, often 300 kHz away. They are much weaker, so stay within a few metres.'),
+    'Gliders and small aircraft (FLARM)': How('Data (FSK)', '200 kHz for each channel', other='It uses 868.2 and 868.4 MHz in turn. Record 1 MHz around 868.3 MHz to get both.'),
+    'Sigfox': How('Data (PSK)', '0.1 kHz for each message', other='A message can be anywhere within 192 kHz. Record 250 kHz around 868.13 MHz, and let the program find the messages.'),
+    'House and personal alarms': How('Data (FSK or OOK)', '12.5 to 25 kHz', other='They send only at an alarm or a test. Record some seconds around it, to look at the signal later.'),
+    'Meters and smart devices, 870 MHz': How('Data (FSK)', '25 to 250 kHz', other='Smart home devices with Z-Wave are on 869.85 MHz, and also on 868.4 MHz.'),
+    'Railway (GSM-R), trains': How('Data (GSM)', '200 kHz for each channel', other=PHONE),
+    '900 MHz mobile, phones': How('Data (GSM, 4G or 5G)', '200 kHz for GSM, 5 to 20 MHz for the others', other=PHONE),
+    'Aircraft distance (DME and TACAN)': How('Data (pulses)', '1 MHz for each channel', other='Channels are 1 MHz apart. In AM you hear a hiss of thousands of pulses a second, and the name of a beacon in Morse code.'),
+    'Military data link (Link 16)': How('Data (pulses)', '3 MHz for each burst', other='There is nothing to listen to: it is encrypted, and changes frequency thousands of times a second.'),
+    'Small aircraft, North America (UAT)': How('Data (FSK)', '1.3 MHz', other='Tune to 978 MHz, with a sample rate of 2.083334 MHz. The decoder sets both itself when it has the dongle.'),
+    'Radar that asks aircraft who they are': How('Data (pulses)', '2 MHz or more', other='Tune to 1030 MHz, with a sample rate of at least 2 MHz. You need a view of the radar, because it sends a narrow beam that turns around.'),
+    'GPS, Galileo and others, second signals': How('Data (PSK)', '2 to 20 MHz', other=SKY + 'An active GPS aerial needs power over the cable, and one for these signals says L2 or L5.'),
+    'Long range radar': How('Data (radar pulses)', '1 to 5 MHz', other=RADAR + ' It comes back each time that the aerial has turned around, about every 5 to 12 seconds.'),
+    'Wireless microphones, 1.4 GHz': How('WFM', '100 to 200 kHz', other='Digital microphones only give noise.'),
+    'Hydrogen line': How('Noise', '1 to 2 MHz', other='Tune to 1420.4 MHz. ' + QUIET + ' Compare the Milky Way with an empty part of the sky: the difference is the hydrogen.'),
+    'Radio astronomy, 1400 MHz': How('Noise', '1 to 2 MHz', other=QUIET),
+    'Fixed links, 1.4 GHz': How('Data (PSK or QAM)', '25 kHz to 3.5 MHz', other='There is nothing to listen to. A steady block on a scan, always equally strong, can be one.'),
+    'Satellite phones and internet, down': How('Data (PSK or QAM)', '31 to 200 kHz for each channel', other=SKY + 'These satellites stay in one place, so point the aerial once. Calls are encrypted.'),
+    'Safety messages for ships (Inmarsat-C)': How('USB', '4 kHz', other=SKY + 'The signal is a steady line, about 2.5 kHz wide. Tune 2.5 kHz below its middle, so that its tone is at 2.5 kHz, where stdcdec looks for it. In another decoder, set the same tone.'),
+    'Aircraft messages by satellite (Inmarsat Aero)': How('USB', '1 to 2 kHz for slow channels, 10.5 kHz for fast ones', other=SKY + 'Put the signal in the middle of the filter, and choose the same speed in the decoder: 600, 1200 or 10500.'),
+    'GPS, Galileo, GLONASS and BeiDou': How('Data (PSK)', '2 MHz for GPS', other=SKY + 'Tune to 1575.42 MHz with a sample rate of at least 2 MHz. An active GPS aerial needs power over the cable.'),
+    'Iridium satellites': How('Data (PSK)', '31.5 kHz for each channel', other=SKY + 'Record as wide as you can around 1626 MHz, where the alerts to phones and pagers are. The sample rate must be a multiple of 100 kHz.'),
+    'Satellite phones, up': How('Data (PSK)', '31 to 200 kHz for each channel', other=PHONE),
+    'Radio astronomy, 1660 MHz': How('Noise', '1 to 2 MHz', other=QUIET),
+    'Weather satellites, 1.7 GHz': How('Data (PSK)', '2 to 4.5 MHz', other='SatDump advises a sample rate of 6 MHz for MetOp, and 3 MHz is enough for Meteor. Put an amplifier and filter for this band at the dish.'),
+    '1800 MHz mobile, phones': How('Data (GSM, 4G or 5G)', '200 kHz for GSM, 5 to 20 MHz for the others', other=PHONE),
+    'Wireless microphones, 1.8 GHz': How('WFM', '100 to 200 kHz', other='Digital microphones only give noise.'),
 }
 
 
-def guide(name: str) -> dict[str, str] | None:
-    """For the page. None when the app has no tool for this signal."""
-    return GUIDE[name]._asdict() if name in GUIDE else None
+def guide(name: str) -> dict[str, str]:
+    """For the page."""
+    return GUIDE[name]._asdict()

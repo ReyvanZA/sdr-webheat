@@ -33,7 +33,7 @@ A list of what is known to send from 500 kHz to 1.8 GHz, with the tool that read
 
 A blue button is another tool, and opens its own site in a new tab. The small text says where that tool runs: in a console, as a web page, or as a program on your desktop. SDR WebHeat does not use these tools for that signal, and they are not tested with it. A few, such as SatDump, are in the app for other signals. Their site says which receiver and aerial they need. Choose **With a link to another tool** to see them all, and **Without any tool** for the signals for which we found nothing.
 
-Below each signal that a tool reads are its mode, such as USB or NFM, and its bandwidth.
+Below each signal are its mode, such as USB or NFM, its bandwidth, and what to set in each tool that reads it. If the app has no tool for it, the text says how to receive it with another program.
 
 The list shows what a frequency is mostly used for in Europe, and not what your dongle heard. Your scans are under **Current map** and **Past maps**.
 
