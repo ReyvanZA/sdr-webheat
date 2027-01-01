@@ -63,3 +63,4 @@
 | 2027-01-01 | Reviewer, round 2 | Voice scanner: after Skip, a very strong station came back on the channel next to it. The voice in the tests was too soft and too dull to show this |
 | 2027-01-01 | Reviewer | Rotate forgot the order that was just made with the arrows, and a wrong number of scans blocked it in a grey field |
 | 2027-01-01 | Acceptance tester | The window of the daily scan said that a random plan repeats every day |
+| 2027-01-01 | Reviewer | Signal index: with the filter for Inmarsat-C the decoder would not find the signal, and the one for labels (RFID) cut off the answers. The tests only checked that a text was there |
