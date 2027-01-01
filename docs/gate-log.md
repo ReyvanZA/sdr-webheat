@@ -57,3 +57,4 @@
 | 2027-01-01 | Acceptance tester | Signal index: a range with a unit at both ends, such as 500 kHz to 1 MHz, found nothing |
 | 2027-01-01 | The owner, on the real server | A daily scan of 25 to 170 MHz showed no map for more than an hour. The gzip program held back the measurements, so the log was still empty at the first picture, and the next try was an hour later. The simulated dongle only measured wide ranges in the daily scan, where this does not happen |
 | 2027-01-01 | Reviewer | Signal index links: a search for air also found television, through the name and address of a link. The page said that SatDump is not part of the app |
+| 2027-01-01 | Reviewer and acceptance tester | Times in Past maps: when the computer was off during a scan, the stop was the time of the restart. It came from the log file, and the app writes that again when it starts. An older map whose log was deleted had no times, although they were known |

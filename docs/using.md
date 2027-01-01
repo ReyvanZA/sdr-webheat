@@ -10,7 +10,7 @@ Frequency runs from left to right and time from top to bottom. Bright means stro
 | Evened out | See weak signals next to strong ones |
 | Only changes | See what comes and goes. Everything that is always there turns dark |
 
-Click a scan in the list above the map to see only that one. Click it again for the whole day. **Past maps** has the older ones, and finds them by frequency, band or comment. **Current map** in the menu brings back the map that you had open, with the band or signal that you selected. For the newest scan, choose **Back to the current map** above a past map.
+Click a scan in the list above the map to see only that one. Click it again for the whole day. **Past maps** has the older ones, and finds them by frequency, band or comment. It shows when each scan started and stopped, and a day plan has a line for each of its scans. A scan that was paused in between shows its first start and its last stop. After a power cut, the stop is the last time that it measured something. **Current map** in the menu brings back the map that you had open, with the band or signal that you selected. For the newest scan, choose **Back to the current map** above a past map.
 
 A dark spot does not prove that nothing was sent. The dongle hears about 2 MHz at a time and hops across the range, so a short burst is easily missed. A narrower range catches more.
 

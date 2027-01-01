@@ -48,4 +48,5 @@ New requests go here first. They are planned at the start of the next round.
 | Less memory for finding signals in scans with very small steps. Now up to 700 MB for 160 MHz in 5 kHz steps | Idea |
 | A better page on GitHub: pictures, less in the top folder, easier to find. The name is SDR WebHeat | Built |
 | An installer that a beginner can use, with a short and a detailed guide | Built |
+| Past maps: when each scan started and stopped, and under a day plan a line for each of its scans | Built, waits for the owner |
 | Turn off next to Resume now, in the window of a daily scan that is stopped for today | Built, waits for the owner |

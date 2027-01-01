@@ -1,8 +1,14 @@
 """The features from the backlog of 30 December 2026."""
+import datetime
+import gzip
+import json
+import subprocess
+import sys
 import time
 import unittest
 
-from helper import App
+from helper import ROOT, App
+from test_analysis import log
 
 PLAN = {'mode': 'aerial', 'ranges': [[670, 830], [970, 1130], [370, 530], [70, 230]], 'scans': 4, 'length': 500, 'buffer': 50, 'now': True}
 
@@ -105,6 +111,68 @@ class Features(unittest.TestCase):
             again = a.ask('state?rev=' + s['rev'])[1]
             self.assertEqual((again['maps'], again['parts']), (None, None))
 
+
+
+class Times(unittest.TestCase):
+    """When a scan started and stopped, asked for on 1 January 2027."""
+    DAY = '2026-05-04'
+
+    def put(self, a, name, hour, lines, side=None):
+        """A map of a scan with one line a minute, and what detect.py found in its log."""
+        raw = a.data / 'raw' / (name + '.csv.gz')
+        log(raw, datetime.datetime.fromisoformat(self.DAY) + datetime.timedelta(hours=hour), lines, lambda i: False)
+        found = subprocess.run([sys.executable, str(ROOT / 'sdr-scan' / 'detect.py'), str(raw)], capture_output=True, check=True).stdout
+        raw.unlink()      # an old log is deleted, the times stay
+        (a.data / 'signals').mkdir(exist_ok=True)
+        (a.data / 'signals' / (name + '.json')).write_bytes(found)
+        (a.data / 'maps' / (name + '.json')).write_text(json.dumps({'sec': 60, **(side or {})}))
+        (a.data / 'maps' / (name + '.png')).write_bytes(b'x')
+
+    def test_a_scan_has_the_times_of_its_first_and_last_line(self):
+        with App() as a:
+            a.ask('start', {'band': '9', 'minutes': 2})
+            a.scanning()
+            time.sleep(1)
+            a.ask('stop', {})
+            m = a.until(lambda: not a.state()['job'] and a.state()['maps'], 'the map')[0]
+            with gzip.open(a.data / 'kept' / (m['name'][:-4] + '.csv.gz'), 'rt') as f:
+                at = [datetime.datetime.strptime(x[:20], '%Y-%m-%d, %H:%M:%S') for x in f if x.strip()]
+            self.assertEqual(m['times'], [str(t)[:16] for t in (at[0] - datetime.timedelta(seconds=m['sec']), at[-1])])
+
+    def test_the_stop_is_right_when_the_computer_was_off_for_the_rest_of_the_day(self):
+        a = App()
+        raw = a.data / 'raw' / ('daily-430-to-470-MHz_%s_0600.csv.gz' % self.DAY)
+        a.stop()
+        log(raw, datetime.datetime.fromisoformat(self.DAY + ' 06:00'), 45, lambda i: False)     # no map yet: the power went off
+        (a.data / 'maps' / (raw.name[:-7] + '.json')).write_text(json.dumps({'sec': 60, 'ranges': [[430, 470]]}))
+        a.start()
+        with a:
+            m = a.until(lambda: a.state()['maps'], 'the map of that day')[0]
+            self.assertEqual(m['times'], [self.DAY + ' 06:00', self.DAY + ' 06:45'])
+
+    def test_a_map_whose_times_are_not_known_has_none(self):
+        with App() as a:
+            self.put(a, 'FM-radio_1', 15.5, 20)
+            for name, found in (('Gone_1', None), ('Empty_1', 'null'), ('Broken_1', '{"start": ')):
+                (a.data / 'maps' / (name + '.png')).write_bytes(b'x')
+                if found:
+                    (a.data / 'signals' / (name + '.json')).write_text(found)
+            self.assertEqual({m['name']: m['times'] for m in a.state()['maps']},
+                             {'FM-radio_1.png': [self.DAY + ' 15:30', self.DAY + ' 15:50'], 'Gone_1.png': [], 'Empty_1.png': [], 'Broken_1.png': []})
+
+    def test_a_day_plan_lists_each_of_its_scans_in_time_order(self):
+        with App() as a:
+            name = 'daily-%s_' + self.DAY + '_%s'
+            self.put(a, name % ('370-to-530-MHz', '0000'), 9, 30, {'ranges': [[370, 530]], 'step': 100})     # from a new plan, made at 9:00
+            self.put(a, name % ('70-to-230-MHz', '0600'), 6, 45, {'ranges': [[70, 230]], 'step': 50})
+            self.put(a, name % ('670-to-830-MHz', '0000'), 0, 10)            # so old that its range was not kept
+            (a.data / 'maps' / ('daily-Plan_%s.png' % self.DAY)).write_bytes(b'x')
+            (a.data / 'maps' / ('daily-Plan_%s.json' % self.DAY)).write_text(json.dumps({'title': 'Day plan', 'ranges': [[70, 230]]}))
+            m, = a.state()['maps']
+            self.assertEqual([(s['ranges'], s['step'], [t[11:] for t in s['times']]) for s in m['scans']], [
+                ([[670, 830]], None, ['00:00', '00:10']), ([[70, 230]], 50, ['06:00', '06:45']), ([[370, 530]], 100, ['09:00', '09:30'])])
+            self.assertEqual(m['times'], [self.DAY + ' 00:00', self.DAY + ' 09:30'])
+            self.assertEqual(m['ranges'], [[670, 830], [70, 230], [370, 530]])
 
 
 class Interval(unittest.TestCase):

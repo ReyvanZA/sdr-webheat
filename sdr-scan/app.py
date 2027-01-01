@@ -91,6 +91,7 @@ BANDS = {str(i): band(*b) for i, b in enumerate(PLAN)}
 def clip(raw: Any) -> Any:   # full-range maps show only the full range, also when the log holds more
     return ['--clip=%g:%g' % PLAN[0][1:]] if 'Full-range_' in raw.name else []
 SLOT = re.compile(r'daily-.+_(\d{4}-\d\d-\d\d)_\d{4}\.csv\.gz')
+NAMED = re.compile(r'^daily-([\d.]+)-to-([\d.]+)-MHz_')   # the range of a scan from before it was kept with the map
 def slug(t: Any) -> Any: return re.sub(r'[^A-Za-z0-9.]+', '-', t).strip('-')
 MINUTES = (2, 10, 60, 180, 720, 1440)
 now = datetime.now
@@ -122,6 +123,16 @@ def pack(src: IO[bytes], out: IO[bytes]) -> None:
                 z.flush()
                 out.flush()
                 last = time.monotonic()
+
+def times(stem: str, sec: int) -> list[str]:
+    """When a scan measured its first and last line, local time. Empty when that is not known. sec: for one line, which gets its time when it is complete.
+    From the list of signals, because that stays when the log is deleted. The time of the log file itself changes at a restart. A very large scan is read in groups of lines, so its stop can be a few lines early."""
+    try:
+        q = json.loads((SIGS / (stem + '.json')).read_text())
+        first, last = (datetime.strptime(q[k], '%Y-%m-%d %H:%M:%S') for k in ('start', 'end'))
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return [t.strftime('%Y-%m-%d %H:%M') for t in (first - timedelta(seconds=sec), last)]
 
 class Scanner(threading.Thread):
     def __init__(self) -> None:
@@ -155,7 +166,7 @@ class Scanner(threading.Thread):
         with self.cv:
             j, maps, slots = self.job, self.maps(), self.slots_today()
             parts = [self.meta(MAPS / s['map']) for s in slots if s['map']]   # today's scans, each on its own
-            new = str(hash(json.dumps([[m['name'], m['time'], m['raws'], m['log']] for m in maps + parts])))
+            new = str(hash(json.dumps([[m['name'], m['time'], m['raws'], m['log'], m['times'], m['scans']] for m in maps + parts])))
             return {
                 'job': j and {k: j.get(k) for k in ('label', 'phase', 'start', 'end', 'kind', 'map', 'step', 'minutes')},
                 'daily': self.conf['daily'], 'msg': self.msg, 'live': LIVE, 'held': self.held,
@@ -173,7 +184,16 @@ class Scanner(threading.Thread):
         files = sorted(MAPS.glob('*.png'), key=lambda p: p.stat().st_mtime, reverse=True)
         plans = {p.name[11:21] for p in files if p.name.startswith('daily-Plan_')}
         slot = {p: SLOT.fullmatch(p.stem + '.csv.gz') for p in files}
-        return [self.meta(p) for p in files if not (slot[p] and slot[p][1] in plans)]
+        return [self.whole_day(self.meta(p), [q for q in files if (d := slot[q]) and d[1] == p.name[11:21]]) if p.name.startswith('daily-Plan_') else self.meta(p)
+                for p in files if not (slot[p] and slot[p][1] in plans)]
+
+    def whole_day(self, m: dict[str, Any], files: list[Path]) -> dict[str, Any]:
+        """The map of a day plan, with what is known of each of its scans."""
+        scans = sorted((self.meta(p) for p in files), key=lambda s: s['times'][0] if s['times'] else '%s %s:%s' % (s['day'], s['name'][-8:-6], s['name'][-6:-4]))
+        ranges, spans = [x for s in scans for x in s['ranges']], [s['times'] for s in scans if s['times']]
+        return dict(m, scans=[{k: s[k] for k in ('name', 'ranges', 'step', 'times')} for s in scans],
+                    ranges=[x for i, x in enumerate(ranges) if x not in ranges[:i]] or m['ranges'],
+                    times=[min(t[0] for t in spans), max(t[1] for t in spans)] if spans else [])
 
     def current(self, maps: Any) -> Any:
         """The map to show first: today's plan, today's newest daily scan, the scan that runs, or else the newest."""
@@ -216,11 +236,17 @@ class Scanner(threading.Thread):
             if p.name.startswith('daily-Plan_'):
                 raws = [f.name for f in self.slots(p.name[11:21])]
             old = self.known[p.name] = (when, {
+                'times': times(p.stem, m.get('sec') or 0), 'scans': [],
                 'name': p.name, 'time': int(when[0]), 'title': m.get('title', p.stem), 'comment': m.get('comment', ''), 'levels': levels,
-                'ranges': m.get('ranges') or [[round(b[0], 1), round(b[1], 1)] for b in place], 'step': m.get('step'), 'gain': m.get('gain'), 'sec': m.get('sec'),
+                'ranges': m.get('ranges') or self.old_ranges(p.name, place), 'step': m.get('step'), 'gain': m.get('gain'), 'sec': m.get('sec'),
                 'kind': 'daily' if p.name.startswith('daily-') else 'manual', 'day': (re.search(r'\d{4}-\d\d-\d\d', p.name) or [''])[0], 'raws': raws})
         return dict(old[1], raws=[f for f in old[1]['raws'] if (KEPT / f).exists()],
                     log=any((d / f).exists() for f in old[1]['raws'] for d in (KEPT, RAW)))   # RAW: a scan that is not finished
+
+    @staticmethod
+    def old_ranges(name: str, place: list[list[float]]) -> list[list[float]]:
+        """For a map from before its ranges were kept with it: from the picture, or else from the name."""
+        return [[round(b[0], 1), round(b[1], 1)] for b in place] or [[float(x) for x in q] for q in NAMED.findall(name)]
 
     # what the tools need, see tools.Scans
     def busy(self) -> Any:
