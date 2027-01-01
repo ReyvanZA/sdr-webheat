@@ -1,4 +1,4 @@
-"""How to listen: every signal that a tool of the app reads has its mode, bandwidth and settings."""
+"""How to listen: every signal of the index has its mode, bandwidth and settings."""
 import re
 import sys
 import unittest
@@ -14,8 +14,12 @@ SIGNALS = {k.name: k for k in known.INDEX}
 
 
 class Guide(unittest.TestCase):
-    def test_every_signal_with_a_tool_has_guidance_and_no_other_name_is_in_it(self):
-        self.assertEqual({k.name for k in known.INDEX if k.tools}, set(guide.GUIDE))
+    def test_every_signal_has_guidance_and_no_other_name_is_in_it(self):
+        self.assertEqual({k.name for k in known.INDEX}, set(guide.GUIDE))
+
+    def test_a_signal_without_a_tool_says_how_to_receive_it_elsewhere(self):
+        for name, h in guide.GUIDE.items():
+            self.assertEqual(bool(h.other), not SIGNALS[name].tools, name)
 
     def test_every_tool_has_guidance_for_its_page(self):
         for t in tools.TOOLS:
@@ -23,13 +27,13 @@ class Guide(unittest.TestCase):
 
     def test_it_says_the_mode_the_bandwidth_and_what_to_set_in_the_decoder(self):
         for name, h in guide.GUIDE.items():
-            self.assertRegex(h.mode, r'^(AM|USB|LSB|CW|NFM|WFM|DAB|LoRa|Data \()', name)
+            self.assertRegex(h.mode, r'^(AM|USB|LSB|CW|NFM|WFM|DAB|LoRa|Noise|Data \()', name)
             self.assertRegex(h.width, r'\d ?[kM]Hz', name)
             decoder = set(SIGNALS[name].tools) - {'webrx', 'scanner'}
             self.assertEqual(bool(h.tool), bool(decoder), name)
             self.assertEqual(bool(h.scan), 'scanner' in SIGNALS[name].tools, name)
             self.assertFalse(h.live and 'webrx' not in SIGNALS[name].tools, name)
-            self.assertTrue(all(x.endswith('.') for x in (h.live, h.tool, h.scan) if x), name)
+            self.assertTrue(all(x.endswith('.') for x in (h.live, h.tool, h.scan, h.other) if x), name)
 
     def test_amateurs_use_lsb_below_10_mhz_and_usb_above_it(self):
         for name, mode in (('160 m', 'LSB'), ('80 m', 'LSB'), ('60 m', 'USB'), ('40 m', 'LSB'), ('20 m', 'USB'), ('15 m', 'USB'), ('10 m', 'USB')):
@@ -67,7 +71,7 @@ class Guide(unittest.TestCase):
             _, r = a.ask('index')
         how = {k['name']: k['how'] for k in r}
         self.assertEqual((how['Amateur 40 m']['mode'], how['Amateur 40 m']['width']), ('LSB', '2.7 kHz'))
-        self.assertIsNone(how['Digital TV'])
+        self.assertEqual(how['Digital TV']['width'], '8 MHz')
 
 
 if __name__ == '__main__':
