@@ -4,7 +4,7 @@
 :root{color-scheme:dark;--head:57px;--bars:57px;scroll-padding-top:calc(var(--bars) + 32px)}header *,#whead *{scroll-margin-top:calc(-32px - var(--bars))}*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:#12121c;color:#eee;font:16px/1.5 system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
 button,select,input{font:inherit;color:#eee;background:#2a2a42;border:1px solid #55557a;border-radius:6px;padding:0 12px;min-height:44px;max-width:100%}
-button{cursor:pointer}button:disabled,select:disabled{opacity:.4;cursor:not-allowed}a{color:#9db8ff}h1,h2,h3,p{margin:0}h2{font-size:20px;line-height:1.3}h3{font-size:18px;line-height:1.3}
+button{cursor:pointer}button:disabled,select:disabled,input:disabled{opacity:.4;cursor:not-allowed}a{color:#9db8ff}h1,h2,h3,p{margin:0}h2{font-size:20px;line-height:1.3}h3{font-size:18px;line-height:1.3}
 :focus-visible{outline:2px solid #fff;outline-offset:1px}.go{background:#b42a6a;border-color:#b42a6a;color:#fff}.soft{color:#aab;font-size:14px}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:6px 16px;background:#1a1a28;border-bottom:1px solid #55557a;flex:none;position:sticky;top:0;z-index:6}h1{font-size:20px;line-height:44px}
 nav{display:flex;flex-wrap:wrap;gap:4px}nav button{background:none;border-color:transparent;padding:0 14px;display:flex;align-items:center;gap:8px}nav button:hover{background:#2a2a42}nav button[aria-current=page]{background:#3a3a58}
@@ -36,7 +36,7 @@ dialog{background:#1a1a28;color:#eee;border:1px solid #55557a;border-radius:12px
 .f{display:flex;flex-direction:column;gap:4px;min-width:0}.f input,.f select{width:100%}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px 20px;align-items:start}.note{display:flex;gap:8px;align-items:flex-start;color:#ffb86b;font-size:14px}.sign{flex:none}.risk input,.risk select{border:2px solid #ffb86b}#biasbox{padding:12px;border:1px solid #55557a;border-radius:6px}#biasbox.risk{border:2px solid #ffb86b}#biasbox label{display:flex;gap:10px}#biasbox input{width:20px;min-height:20px;height:20px;margin:2px 0 0;flex:none}
 .err{color:#ffb86b}.err:empty{display:none}code{display:block;padding:10px 12px;background:#0b0b14;border-radius:6px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}#facts{margin:0;padding:12px;background:#12121c;border-radius:6px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px}#facts dt{color:#aab;font-size:14px}#facts dd{margin:0}
 #today{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:260px;overflow:auto}#today li{display:flex;justify-content:space-between;gap:12px;padding:6px 10px;border-radius:6px;background:#2a2a42}#today .running{color:#4be37a}
-#mone{display:grid;gap:8px}#rng label{display:grid;grid-template-columns:auto 1fr;gap:0 10px;padding:6px 0;cursor:pointer}#rng input{width:18px;min-height:18px;height:18px;margin:3px 0 0;accent-color:#b42a6a}#rng small{grid-column:2;color:#aab}#tt p{margin:0 0 4px}#tt ol{margin:0;padding:4px;list-style:none;max-height:220px;overflow:auto;border:1px solid #55557a;border-radius:6px;font-variant-numeric:tabular-nums}#tt li{display:grid;grid-template-columns:130px 1fr auto auto;gap:6px;align-items:center;padding:3px 4px 3px 10px;border-radius:6px}#tt li.moved{background:#b42a6a55}#tt li button{min-height:32px}#len,#num{width:110px}
+#mone{display:grid;gap:8px}.help{flex:none;width:26px;min-height:26px;height:26px;padding:0;border-radius:50%;color:#9db8ff;font-size:14px;font-weight:700;line-height:1}#hp{position:fixed;inset:auto;margin:0;width:300px;max-width:calc(100vw - 16px);padding:10px 12px;background:#2a2a42;color:#eee;border:1px solid #9db8ff;border-radius:8px;font-size:14px;line-height:1.45;white-space:pre-line;box-shadow:0 6px 20px #000a}#rng div{display:flex;align-items:center;gap:8px}#rng label{display:grid;grid-template-columns:auto 1fr;gap:0 10px;padding:6px 0;cursor:pointer}#rng input{width:18px;min-height:18px;height:18px;margin:3px 0 0;accent-color:#b42a6a}#ord{margin:8px 0 4px}#tt p{margin:0 0 4px}#tt ol{margin:0;padding:4px;list-style:none;max-height:220px;overflow:auto;border:1px solid #55557a;border-radius:6px;font-variant-numeric:tabular-nums}#tt li{display:grid;grid-template-columns:130px 1fr auto auto;gap:6px;align-items:center;padding:3px 4px 3px 10px;border-radius:6px}#tt .days li{grid-template-columns:60px 1fr auto auto}#tt li.moved{background:#b42a6a55}#tt li button{min-height:32px}#len,#num{width:110px}
 #abody{display:flex;flex-direction:column;gap:20px}#abody section{display:flex;flex-direction:column;gap:8px}.tiles{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.tiles div{padding:12px 16px;background:#1a1a28;border:1px solid #55557a;border-radius:12px}.tiles dt{color:#aab;font-size:14px}.tiles dd{margin:0;font-size:22px;font-weight:600;line-height:1.4}
 #agr{margin:0;position:relative}#ags{overflow-x:auto}#agr svg{display:block}#agr text{fill:#aab;font-size:12px}#alg{display:flex;flex-wrap:wrap;gap:4px 16px;color:#ccd;font-size:14px}#agr .bk:hover .hit,#agr .bk:focus .hit{fill:#ffffff14}#agr .bk:focus{outline:none}#agr .bk:focus-visible .hit{stroke:#fff}.lg .u{background:repeating-linear-gradient(45deg,#66668a 0 1px,#1c1c2c 1px 5px)}.abox{max-height:320px;overflow:auto;border:1px solid #55557a;border-radius:6px;padding:0 12px;width:fit-content;max-width:100%}summary{cursor:pointer;line-height:36px}
 @media(max-width:700px){header{padding:4px 12px;gap:0 12px}h1{font-size:17px;line-height:36px}nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav button{flex:none;padding:0 10px}#right{gap:8px;font-size:14px}#stop{min-height:36px;padding:0 8px;font-size:14px}main{gap:8px;padding:8px 12px 12px}#mt{line-height:1.3}#lvbox{max-height:190px}#vt,#tl,#gr{display:none}}
@@ -103,13 +103,14 @@ dialog{background:#1a1a28;color:#eee;border:1px solid #55557a;border-radius:12px
 <div class="bar"><button class="go" id="plan">Change the plan</button><button data-close>Close</button></div></dialog>
 
 <dialog id="dlg" aria-labelledby="dh"><h2 id="dh">Plan the daily scan</h2>
-<div class="seg" id="mode" role="group" aria-label="Kind of daily scan"><button data-m="one">One range all day</button><button data-m="aerial">Aerial scanning</button></div>
+<div class="bar"><div class="seg" id="mode" role="group" aria-label="Kind of daily scan"><button data-m="one">One range all day</button><button data-m="aerial">Aerial scanning</button></div><button type="button" class="help" data-t="Kind of daily scan" data-h="The plan repeats until you change it.">?</button></div>
 <div id="mone"><label class="f">Range<select id="pband"></select></label><div id="pcust" class="two" hidden><label class="f">From (MHz)<input id="plow" type="number" step="any"></label><label class="f">To (MHz)<input id="phigh" type="number" step="any"></label></div></div>
-<div id="maer"><p class="bar"><label for="ant">Aerial</label><select id="ant"><option value="500">Magnet whip, 500 mm</option><option value="1000">1 metre whip</option><option value="170">170 mm, made for 433 MHz</option><option value="86">86 mm, made for 868 MHz</option><option value="">Other length</option></select><input id="len" type="number" min="40" max="3000" step="1" aria-label="Aerial length in millimetres"> mm</p>
-<p class="bar" style="margin-top:8px"><label for="num">Scans per day</label><input id="num" type="number" min="1" max="48" step="1"><label for="buf">Buffer on each side</label><select id="buf"><option value="0">none</option><option value="5">5 MHz</option><option value="10">10 MHz</option><option value="20">20 MHz</option><option value="30">30 MHz</option><option value="50">50 MHz</option></select></p>
-<div id="rng"></div><p class="soft">An estimate for a straight whip that is a quarter wave long. A coil in the whip or a poor base shifts these ranges.</p><div id="tt"></div></div>
-<label class="f">Step size (smaller shows more detail)<select id="pstep"></select><span class="soft" id="psteph"></span></label><label class="f">Comment (optional)<input id="pcom" maxlength="300"></label><p class="soft">The plan repeats every day until you change it.</p><p id="perr" class="err" role="alert"></p>
-<div class="bar"><button id="pnow" class="go">Start today</button><button id="ptom">Start tomorrow</button><button data-close>Cancel</button></div></dialog>
+<div id="maer"><p class="bar"><label for="ant">Aerial</label><select id="ant"><option value="500">Magnet whip, 500 mm</option><option value="1000">1 metre whip</option><option value="170">170 mm, made for 433 MHz</option><option value="86">86 mm, made for 868 MHz</option><option value="">Other length</option></select><input id="len" type="number" min="40" max="3000" step="1" aria-label="Aerial length in millimetres"> mm<button type="button" class="help" data-t="Aerial" data-h="The ranges below are an estimate for a straight whip that is a quarter wave long. A coil in the whip or a poor base shifts these ranges.">?</button></p>
+<p class="bar" style="margin-top:8px"><label for="num">Scans per day</label><input id="num" type="number" min="1" max="48" step="1"><button type="button" class="help" id="numh" data-t="Scans per day" data-h="">?</button><label for="buf">Buffer on each side</label><select id="buf"><option value="0">none</option><option value="5">5 MHz</option><option value="10">10 MHz</option><option value="20">20 MHz</option><option value="30">30 MHz</option><option value="50">50 MHz</option></select></p>
+<div id="rng"></div><div id="tt"></div>
+<p class="bar" id="ord"><label for="run">Scan order</label><select id="run"><option value="sequential">Sequential</option><option value="random">Randomize</option><option value="rotate">Rotate</option></select><button type="button" class="help" data-t="Scan order" data-h="Sequential: every day runs the scans as listed.&#10;Randomize: every day runs them in a different order.&#10;Rotate: one range per day, for the whole day. The first one is on the day that the plan starts, and after the last one it begins again. Each day is a scan of its own in Past maps.">?</button></p></div>
+<p class="bar"><label for="pstep">Step size</label><select id="pstep"></select><button type="button" class="help" id="psteph" data-t="Step size" data-h="">?</button></p><label class="f">Comment (optional)<input id="pcom" maxlength="300"></label><p id="perr" class="err" role="alert"></p>
+<div class="bar"><button id="pnow" class="go">Start today</button><button id="ptom">Start tomorrow</button><button data-close>Cancel</button></div><div id="hp" popover></div></dialog>
 
 <dialog id="dset" aria-labelledby="dseth"><h2 id="dseth">Dongle settings</h2>
 <div class="bar" style="align-items:flex-end"><label class="f" style="flex:1 1 300px">Dongle<select id="dsel"></select></label><button id="dlook">Look for dongles</button><button id="dtest">Test this dongle</button></div>
@@ -452,7 +453,8 @@ function draw(fresh) {
   $('dbtn').textContent = 'Daily scan: ' + (on ? 'On' : S.daily ? 'Paused' : 'Off'); $('ssign').hidden = !S.caution; $('sbtn').setAttribute('aria-label', S.caution ? 'Settings. Caution: a setting is outside the recommended range' : 'Settings');
   $('dh1').textContent = on ? 'Daily scan is on' : S.daily ? 'Daily scan is stopped for today' : 'Daily scan is off'; $('daily').textContent = on ? 'Turn off' : S.daily ? 'Resume now' : 'Turn on'; $('dayoff').hidden = on || !S.daily;
   $('dtext').textContent = S.slots.length ? 'Today:' : 'Today: ' + (S.today || S.next.label) + (S.next.step && !S.next.plan ? ', ' + S.next.step + ' kHz steps' : ''); if (S.slots.length) $('dtext').textContent = 'Today, ' + [...new Set(S.slots.map(s => s.step))].join(' or ') + ' kHz steps:'; $('today').replaceChildren(...S.slots.map(s => { const l = el('li', undefined, s.state); l.append(el('span', s.from + ' to ' + s.to), el('span', span([s.lo, s.hi]) + (s.state === 'running' ? ', now' : ''))); return l; }));
-  $('dnext').textContent = S.today && S.today !== S.next.label ? 'From tomorrow: ' + S.next.label + (S.next.step && !S.next.plan ? ', ' + S.next.step + ' kHz steps' : '') : 'This repeats every day until you change it.';
+  if (S.turns.length) { $('dtext').textContent = 'One range per day, ' + [...new Set(S.turns.map(t => t.step))].join(' or ') + ' kHz steps:'; $('today').replaceChildren(...S.turns.map((t, i) => { const l = el('li', undefined, i || !(j && j.kind === 'daily') ? '' : 'running'); l.append(el('span', ['Today', 'Tomorrow'][i] || t.day), el('span', span([t.lo, t.hi]))); return l; })); }
+  $('dnext').textContent = S.today && S.today !== S.next.label ? 'From tomorrow: ' + S.next.label + (S.next.step && !S.next.plan ? ', ' + S.next.step + ' kHz steps' : '') : S.turns.length > 1 ? 'After the last range it begins again, until you change it.' : S.next.run === 'random' ? 'Every day has the same scans in a new order, until you change it.': 'This repeats every day until you change it.';
   if (last && last.kind === 'manual' && (!j || j.map !== last.map)) finished = last; last = j; if (finished && S.current === finished.map && S.maps.some(m => m.name === finished.map)) finished = null; const done = finished && S.maps.find(m => m.name === finished.map);
   $('msg').textContent = note || S.msg; if (done && !note && !S.msg && wanted() !== done.name && S.current !== done.name) { const x = el('button', 'Show it'); x.onclick = () => { finished = null; go('map=' + encodeURIComponent(done.name)); }; const y = el('button', 'Close'); y.onclick = () => { finished = null; draw(false); }; $('msg').replaceChildren(done.title + ' is ready. ', x, ' ', y); }
   if (!['tools', 'tool'].includes(page()) && (!T || S.held !== held)) peek(); held = S.held;
@@ -479,16 +481,18 @@ function intervals(r, seconds) {
 }
 function stepList(id, rs, seconds) {   // rs: the ranges it is for
   const s = $(id), wide = Math.max(...rs.map(r => r[1] - r[0]), 0); for (const o of s.options) o.disabled = o.value !== 'auto' && wide * 1000 / o.value > S.most; if (s.selectedOptions[0].disabled) s.value = 'auto';
-  s.options[0].textContent = 'Automatic' + (wide > 0 ? ': ' + [...new Set(rs.map(autoStep))].join(' or ') + ' kHz' : ''); if (!(wide > 0)) { $(id + 'h').textContent = ''; return; }
-  const each = seconds / rs.length, mb = rs.reduce((n, r) => { const k = s.value === 'auto' ? autoStep(r) : +s.value, sec = id === 'sstep' && $('sint').value !== 'auto' ? +$('sint').value : autoSec(r, each); return n + (r[1] - r[0]) * 1000 / k * each / sec * 3 / 1e6; }, 0);
-  $(id + 'h').textContent = 'The raw log takes ' + (mb < 1 ? 'less than 1' : 'about ' + Math.round(mb)) + ' MB' + (id === 'pstep' ? ' a day' : '') + '. Compare only maps with the same step size.' + ([...s.options].some(o => o.disabled) ? ' Grey steps are too small for this range.' : '');
+  s.options[0].textContent = 'Automatic' + (wide > 0 ? ': ' + [...new Set(rs.map(autoStep))].join(' or ') + ' kHz' : ''); if (!(wide > 0)) { explain(id + 'h', ''); return; }
+  const alone = id === 'pstep' && mode === 'aerial' && turning(), each = alone ? seconds : seconds / rs.length, mb = rs.reduce((n, r) => { const k = s.value === 'auto' ? autoStep(r) : +s.value, sec = id === 'sstep' && $('sint').value !== 'auto' ? +$('sint').value : autoSec(r, each); return n + (r[1] - r[0]) * 1000 / k * each / sec * 3 / 1e6; }, 0) / (alone ? rs.length : 1);
+  explain(id + 'h', (id === 'pstep' ? 'Smaller shows more detail. ' : '') + 'The raw log takes ' + (mb < 1 ? 'less than 1' : 'about ' + Math.round(mb)) + ' MB' + (id === 'pstep' ? ' a day' : '') + '. Compare only maps with the same step size.' + ([...s.options].some(o => o.disabled) ? ' Grey steps are too small for this range.' : ''));
 }
+function explain(id, t) { const e = $(id); if (e.className === 'help') e.dataset.h = t; else e.textContent = t; helpNames(); }
 function steps() { if (!S || !$('band').value) return; stepList('sstep', [range($('band').value, $('low').value, $('high').value)], +$('mins').value * 60); intervals(range($('band').value, $('low').value, $('high').value), +$('mins').value * 60); stepList('sstep', [range($('band').value, $('low').value, $('high').value)], +$('mins').value * 60); const p = mode === 'one' ? [range($('pband').value, $('plow').value, $('phigh').value)] : seq.length ? seq : [[0, 0]]; stepList('pstep', p, 86400); }
 $('dscan').oninput = $('dlg').oninput = () => setTimeout(steps); $('band').onchange = () => { $('cust').hidden = $('band').value !== 'custom'; };
 $('start').onclick = async () => { const r = await act('start', {band: $('band').value, minutes: +$('mins').value, low: $('low').value, high: $('high').value, comment: $('comment').value, step: $('sstep').value, interval: $('sint').value}, $('dscan')); if (!r.error) { $('dscan').close(); $('comment').value = ''; go(''); } };
 
 // ---- the planner
-let mode = 'aerial', picks = null, seq = [], seqKey = '', moved = -1;
+let mode = 'aerial', picks = null, seq = [], seqKey = '', moved = -1, spare = [[], ''], turned = false;   // spare: the list of the other kind, with or without Rotate
+const valid = n => Number.isInteger(n) && n >= 1 && n <= 48, turning = () => $('run').value === 'rotate', keyOf = r => JSON.stringify([r, turning() ? 'rotate' : +$('num').value]);
 // good match at a quarter wave and at each odd multiple of it, within a fifth of the base frequency
 function ranges() {
   const base = 75000 / +$('len').value, r = [];
@@ -503,30 +507,32 @@ function ranges() {
 const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(m) % 60).padStart(2, '0');
 function what(lo, hi) { const l = S.plan.filter(b => Math.min(b[2], hi) - Math.max(b[1], lo) >= Math.min(1.5, (b[2] - b[1]) / 2)).map(b => b[0]); return l.slice(0, 4).join(', ') + (l.length > 4 ? ' and more' : ''); }
 function table() {
-  const r = ranges().filter((x, i) => picks[i]), n = +$('num').value;
+  const r = ranges().filter((x, i) => picks[i]), turn = turning(), mix = $('run').value === 'random', n = turn ? r.length : +$('num').value;
+  $('num').disabled = turn;
   $('tt').replaceChildren(); $('perr').textContent = '';
   if (!ranges().length) { $('perr').textContent = 'No range fits an aerial of this length. Fill in the length in millimetres, for example 500.'; return; }
-  if (!r.length || !(Number.isInteger(n) && n >= 1 && n <= 48)) { $('perr').textContent = 'Choose at least one range, and a whole number from 1 to 48 for the scans per day.'; return; }
-  const h = 24 / n, p = document.createElement('p'), key = JSON.stringify([r, n]);
+  if (!r.length || !valid(n)) { $('perr').textContent = 'Choose at least one range, and a whole number from 1 to 48 for the scans per day.'; return; }
+  const h = 24 / n, key = keyOf(r);
   if (key !== seqKey) { seqKey = key; seq = Array.from({length: n}, (x, i) => r[i % r.length]); }
-  p.textContent = 'Each scan runs ' + (h >= 1 ? +h.toFixed(1) + (h === 1 ? ' hour' : ' hours') : Math.round(h * 60) + ' minutes') + '. Use the arrows to change the order.' + (n < r.length ? ' That is fewer scans than ranges, so ' + (r.length - n) + ' will not be scanned.' : '');
-  const u = document.createElement('ol');
+  explain('numh', turn ? 'Not used with Rotate: each day has one scan of 24 hours.' : 'Each scan runs ' + (h >= 1 ? +h.toFixed(1) + (h === 1 ? ' hour' : ' hours') : Math.round(h * 60) + ' minutes') + '.' + (mix ? '' : ' Use the arrows in the list to change the order.'));
+  if (n < r.length) $('tt').append(el('p', 'Fewer scans than ranges: ' + (r.length - n) + ' will not be scanned.', 'err'));
+  const u = el('ol', undefined, turn ? 'days' : '');
   const button = (t, name, to, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.disabled = to < 0 || to >= n; b.setAttribute('aria-label', name + ' ' + seq[i][0] + ' to ' + seq[i][1] + ' MHz'); b.onclick = () => { const top = u.scrollTop; [seq[i], seq[to]] = [seq[to], seq[i]]; moved = to; table(); const v = $('tt').querySelector('ol'); v.scrollTop = top; const q = v.children[to].querySelectorAll('button')[to > i ? 1 : 0]; (q.disabled ? v.children[to].querySelector('button:enabled') : q).focus(); }; return b; };
-  seq.forEach((x, i) => { const e = document.createElement('li'), t = document.createElement('span'), w = document.createElement('span'); t.textContent = hm(i * 1440 / n) + ' to ' + hm((i + 1) * 1440 / n); w.textContent = x[0] + ' to ' + x[1] + ' MHz'; e.append(t, w, button('\u25B2', 'Move up', i - 1, i), button('\u25BC', 'Move down', i + 1, i)); if (i === moved) e.className = 'moved'; u.append(e); });
+  seq.forEach((x, i) => { const e = document.createElement('li'), t = document.createElement('span'), w = document.createElement('span'); t.textContent = turn ? 'Day ' + (i + 1) : mix ? 'Random time' : hm(i * 1440 / n) + ' to ' + hm((i + 1) * 1440 / n); w.textContent = x[0] + ' to ' + x[1] + ' MHz'; e.append(t, w, ...(mix ? [] : [button('\u25B2', 'Move up', i - 1, i), button('\u25BC', 'Move down', i + 1, i)])); if (i === moved) e.className = 'moved'; u.append(e); });
   moved = -1;
-  $('tt').append(p, u);
+  $('tt').append(u);
 }
 function list(reset) {
   const r = ranges(); if (reset || !picks) picks = r.map((x, i) => i < 3);
-  $('rng').replaceChildren(...r.map((x, i) => { const l = document.createElement('label'), c = document.createElement('input'), b = document.createElement('span'), w = document.createElement('small'); c.type = 'checkbox'; c.checked = picks[i]; c.onchange = () => { picks[i] = c.checked; table(); }; b.textContent = x[0] + ' to ' + x[1] + ' MHz' + (i === 0 ? ', best match' : i < 3 ? ', good match' : ', fair match'); w.textContent = what(x[0], x[1]); l.append(c, b, w); return l; }));
+  $('rng').replaceChildren(...r.map((x, i) => { const d = el('div'), l = document.createElement('label'), c = document.createElement('input'), b = document.createElement('span'), w = what(x[0], x[1]); c.type = 'checkbox'; c.checked = picks[i]; c.onchange = () => { picks[i] = c.checked; table(); }; b.textContent = x[0] + ' to ' + x[1] + ' MHz' + (i === 0 ? ', best match' : i < 3 ? ', good match' : ', fair match'); l.append(c, b); d.append(l); if (w) { const q = el('button', '?', 'help'); q.type = 'button'; q.dataset.t = b.textContent; q.dataset.h = 'In this range: ' + w + '.'; d.append(q); } return d; }));
   table();
 }
 function setMode(m) { mode = m; $('mone').hidden = m !== 'one'; $('maer').hidden = m === 'one'; $('perr').textContent = ''; for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.m === m); if (m === 'aerial') list(false); }
 $('plan').onclick = () => {
-  const f = S.form || {length: 500, scans: 6}; $('ddaily').close(); $('len').value = f.length; $('num').value = f.scans; $('buf').value = String(f.buffer || 0); if (!$('buf').value) $('buf').value = '0'; picks = null; seqKey = ''; $('pstep').value = String(S.next.choice || 'auto');
+  const f = S.form || {length: 500, scans: 6}; $('ddaily').close(); $('len').value = f.length; $('num').value = f.scans; $('buf').value = String(f.buffer || 0); if (!$('buf').value) $('buf').value = '0'; picks = null; seqKey = ''; spare = [[], '']; $('run').value = f.run || 'sequential'; turned = turning(); $('pstep').value = String(S.next.choice || 'auto');
   if (f.order) {   // the plan as it was saved
     const has = x => f.order.some(o => o[0] === x[0] && o[1] === x[1]), r = ranges(), k = r.map(has), u = r.filter(has);
-    if (u.length && f.order.length === f.scans) { picks = k; seq = f.order.map(o => o.slice()); seqKey = JSON.stringify([u, f.scans]); }
+    if (u.length && f.order.length === (turned ? u.length : f.scans)) { picks = k; seq = f.order.map(o => o.slice()); seqKey = keyOf(u); }
   }
   antenna(); setMode(S.form && !S.next.plan ? 'one' : 'aerial'); $('dlg').showModal(); steps();
 };
@@ -534,19 +540,30 @@ function antenna() { const v = String(+$('len').value); $('ant').value = [...$('
 $('mode').onclick = e => { if (e.target.dataset.m) { setMode(e.target.dataset.m); steps(); } };
 $('ant').onchange = () => { if ($('ant').value) { $('len').value = $('ant').value; list(true); } else $('len').focus(); };
 $('len').oninput = () => { antenna(); list(true); }; $('num').oninput = table;
+$('run').onchange = () => { if (turning() !== turned) {    // keep the order of the list, and bring the old list back when it still fits
+    const r = ranges().filter((x, i) => picks[i]), k = keyOf(r), old = spare, all = [...new Set([...seq, ...r].map(String))].filter(t => r.some(x => String(x) === t)).map(t => t.split(',').map(Number));
+    turned = !turned; spare = [seq, seqKey]; seqKey = k; seq = !turned && old[1] === k ? old[0] : all.length ? Array.from({length: turned ? r.length : valid(+$('num').value) ? +$('num').value : 0}, (x, i) => all[i % all.length]) : []; } table(); steps(); };
 let before = [];
 $('buf').onfocus = $('buf').onpointerdown = () => { before = ranges(); };
 $('buf').onchange = () => {   // same ranges, wider: keep the ticks and the order
   const r = ranges(), old = seq.map(x => before.findIndex(b => b[0] === x[0] && b[1] === x[1]));
-  if (r.length === before.length && old.every(i => i >= 0)) { seq = old.map(i => r[i]); seqKey = JSON.stringify([r.filter((x, i) => picks[i]), +$('num').value]); list(false); } else list(true);
+  if (r.length === before.length && old.every(i => i >= 0)) { seq = old.map(i => r[i]); seqKey = keyOf(r.filter((x, i) => picks[i])); list(false); } else list(true);
   before = r;
 };
 $('pband').onchange = () => { $('pcust').hidden = $('pband').value !== 'custom'; };
 async function savePlan(now) {
   if (mode === 'aerial') { table(); if ($('perr').textContent) return; }
-  const q = mode === 'one' ? {mode, band: $('pband').value, low: $('plow').value, high: $('phigh').value} : {mode, length: +$('len').value, scans: +$('num').value, buffer: +$('buf').value, ranges: seq};
+  const q = mode === 'one' ? {mode, band: $('pband').value, low: $('plow').value, high: $('phigh').value} : {mode, length: +$('len').value, scans: turning() && !valid(+$('num').value) ? 6 : +$('num').value, buffer: +$('buf').value, ranges: seq, run: $('run').value};
   const r = await act('plan', Object.assign(q, {comment: $('pcom').value, now, step: $('pstep').value}), $('dlg')); if (!r.error) $('dlg').close();
 }
+// the texts behind the question marks: on a click or a tap, and while the mouse is on one
+function helpNames() { for (const b of document.querySelectorAll('.help')) b.setAttribute('aria-label', 'Help, ' + b.dataset.t + ': ' + b.dataset.h); }
+let helped; function help(b) { helped = b; const h = $('hp'), r = b.getBoundingClientRect(); h.textContent = b.dataset.h; if (!h.matches(':popover-open')) h.showPopover(); h.style.left = Math.max(8, Math.min(r.left, innerWidth - h.offsetWidth - 8)) + 'px'; h.style.top = (r.bottom + 6 + h.offsetHeight > innerHeight ? Math.max(8, r.top - 6 - h.offsetHeight) : r.bottom + 6) + 'px'; }
+const noHelp = () => { if ($('hp').matches(':popover-open')) $('hp').hidePopover(); };
+$('dlg').addEventListener('click', e => { const b = e.target.closest('.help'); if (b) help(b); });
+$('dlg').addEventListener('mouseover', e => { const b = e.target.closest('.help'); if (b) help(b); });
+$('dlg').addEventListener('mouseout', e => { if (e.target.closest('.help')) noHelp(); });
+$('dlg').addEventListener('focusout', noHelp); $('dlg').addEventListener('scroll', () => { if ($('hp').matches(':popover-open')) help(helped); }); $('dlg').addEventListener('close', noHelp);
 $('pnow').onclick = () => savePlan(true); $('ptom').onclick = () => savePlan(false);
 
 // ---- dongle settings. The server knows what is a risk; the page asks it at every change.

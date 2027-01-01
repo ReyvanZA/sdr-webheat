@@ -4,6 +4,7 @@ import gzip
 import json
 import math
 import os
+import random
 import re
 import select
 import shutil
@@ -11,7 +12,7 @@ import subprocess
 import sys
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import IO, Any
@@ -93,6 +94,7 @@ def clip(raw: Any) -> Any:   # full-range maps show only the full range, also wh
 SLOT = re.compile(r'daily-.+_(\d{4}-\d\d-\d\d)_\d{4}\.csv\.gz')
 NAMED = re.compile(r'^daily-([\d.]+)-to-([\d.]+)-MHz_')   # the range of a scan from before it was kept with the map
 def slug(t: Any) -> Any: return re.sub(r'[^A-Za-z0-9.]+', '-', t).strip('-')
+RUNS = ('sequential', 'random', 'rotate')   # the ranges of an aerial plan: as listed, in another order each day, or one range per day
 MINUTES = (2, 10, 60, 180, 720, 1440)
 now = datetime.now
 
@@ -100,10 +102,14 @@ def midnight() -> Any:
     return (now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
 
 def due(day: Any, t: Any) -> Any:
-    """The daily job for time t: (job, end, file name). An aerial plan divides the day into equal scans."""
+    """The daily job for time t: (job, end, file name). An aerial plan divides the day into equal scans, or gives each day one range.
+    The name of a scan that has the whole day has no time in it, so that it stays a map of its own."""
     start = t.replace(hour=0, minute=0, second=0, microsecond=0)
     if 'plan' not in day:
         job, long, tag = dict(day), 86400, ''
+    elif day.get('run') == 'rotate':
+        k = max(0, (t.date() - date.fromisoformat(day['first'])).days)   # a long scan past midnight can make it start a day early
+        job, long, tag = dict(day['plan'][k % len(day['plan'])], comment=day['comment']), 86400, ''
     else:
         long = 86400 / day['scans']
         k = int((t - start).total_seconds() // long)
@@ -112,6 +118,22 @@ def due(day: Any, t: Any) -> Any:
     job.update(kind='daily', sec=max(job['sec'], int(long // 1200)), slot=start.strftime('%H:%M') if tag else '')
     name = 'daily-%s_%s%s.csv.gz' % (slug(job['label']), start.strftime('%Y-%m-%d'), tag)
     return job, start + timedelta(seconds=long), name
+
+def mixed(day: dict[str, Any], last: Any, same_day: bool = False) -> dict[str, Any]:
+    """The plan for a new day. With a random order: another one than the day before. On the same day, the same scans keep their order."""
+    if day.get('run') != 'random':
+        return day
+    def places(plan: Any) -> list[Any]:
+        return [(b['lo'], b['hi']) for b in plan]
+    plan = [day['plan'][i % len(day['plan'])] for i in range(day['scans'])]
+    before = places((last or {}).get('plan', []))
+    if same_day and last and last.get('run') == 'random' and sorted(places(plan)) == sorted(before):
+        new = dict(zip(places(plan), plan))
+        return dict(day, plan=[new[p] for p in before])
+    random.shuffle(plan)
+    while places(plan) == before and len(set(before)) > 1:
+        random.shuffle(plan)
+    return dict(day, plan=plan)
 
 def pack(src: IO[bytes], out: IO[bytes]) -> None:
     """Compress what rtl_power measures. All of it goes to the log when it pauses, and at least every second: the gzip program can hold it back for an hour."""
@@ -173,7 +195,7 @@ class Scanner(threading.Thread):
                 'paused': self.conf['paused'] == str(now().date()),
                 'next': self.conf['next'], 'form': self.conf.get('form'),
                 'today': self.conf['today']['label'] if self.conf['date'] == str(now().date()) else None,
-                'slots': slots, 'current': self.current(maps), 'caution': self.dongles.risky(),
+                'slots': slots, 'turns': self.turns(), 'current': self.current(maps), 'caution': self.dongles.risky(),
                 'plan': [list(b) for b in PLAN[1:]], 'steps': STEPS, 'most': MOST,
                 'intervals': INTERVALS, 'lines': LINES, 'cells': CELLS, 'hop': HOP, 'crop': int(self.dongles.crop),
                 'bands': [[k, '%s (%g to %g MHz)' % (v['label'], v['lo'], v['hi']), v['lo'], v['hi'], v['step']] for k, v in BANDS.items()],
@@ -200,7 +222,7 @@ class Scanner(threading.Thread):
         j, names = self.job, {m['name'] for m in maps}
         today = str(now().date())
         plan = 'daily-Plan_%s.png' % today
-        if plan in names:
+        if plan in names and self.slots_today():   # not when the plan was changed to one range for the whole day
             return plan
         daily = [m['name'] for m in maps if m['kind'] == 'daily' and m['day'] == today]
         return daily[0] if daily else j['map'] if j else maps[0]['name'] if maps else None
@@ -208,7 +230,7 @@ class Scanner(threading.Thread):
     def slots_today(self) -> Any:
         """The ranges of today's plan, with their times and how far they are."""
         day, t = self.conf['today'], now()
-        if self.conf['date'] != str(t.date()) or not day or 'plan' not in day:
+        if self.conf['date'] != str(t.date()) or not day or 'plan' not in day or day.get('run') == 'rotate':
             return []
         out, start = [], t.replace(hour=0, minute=0, second=0, microsecond=0)
         for k in range(day['scans']):
@@ -220,6 +242,16 @@ class Scanner(threading.Thread):
             state = 'running' if running else 'later' if begin > t else 'waiting' if end > t else 'done' if made else 'missed'
             out.append({'lo': job['lo'], 'hi': job['hi'], 'step': job['step'], 'map': picture if (MAPS / picture).exists() else '', 'from': begin.strftime('%H:%M'), 'to': end.strftime('%H:%M'), 'state': state})
         return out
+
+    def turns(self) -> list[dict[str, Any]]:
+        """One range per day: the range of today, and those of the days after it until the plan starts again."""
+        day, then, t = self.conf['today'], self.conf['next'], now()
+        if self.conf['date'] != str(t.date()) or not day or day.get('run') != 'rotate':
+            return []
+        days = [(day, t)]
+        if then.get('run') == 'rotate':
+            days += [(then, t + timedelta(days=i)) for i in range(1, len(then['plan']) + (then != day))]
+        return [{'day': str(u.date()), **{k: job[k] for k in ('lo', 'hi', 'step')}} for job, u in ((due(d, u)[0], u) for d, u in days)]
 
     def meta(self, p: Any) -> Any:
         side = p.with_suffix('.json')
@@ -315,9 +347,11 @@ class Scanner(threading.Thread):
 
     def set_plan(self, day: Any, form: Any, start_now: Any) -> None:
         with self.cv:
+            if day.get('run') == 'rotate':
+                day['first'] = str(now().date() + timedelta(days=0 if start_now else 1))
             self.conf.update(next=day, form=form or self.conf.get('form'))
             if start_now:
-                self.conf.update(daily=True, paused='', date=str(now().date()), today=day)
+                self.conf.update(daily=True, paused='', date=str(now().date()), today=mixed(day, self.conf['today'], self.conf['date'] == str(now().date())))
                 self.msg, self.retry = '', 0
                 if self.job and self.job['kind'] == 'daily':
                     self.cancel = True
@@ -368,7 +402,7 @@ class Scanner(threading.Thread):
             end: Any = None
             self.cancel = False
             if self.conf['date'] != today:
-                self.conf.update(date=today, today=self.conf['next'])
+                self.conf.update(date=today, today=mixed(self.conf['next'], self.conf['today']))
                 self.save()
             plan, until, current = due(self.conf['today'], now())
             if job is None:
@@ -780,15 +814,18 @@ class Web(BaseHTTPRequestHandler):
 
     def day_plan(self, q: Any) -> Any:
         """The day that the page asks for, and the choices to show again in its form."""
-        comment, form = str(q.get('comment', ''))[:300].strip(), None
+        comment, form, run = str(q.get('comment', ''))[:300].strip(), None, q.get('run', 'sequential')
         if q['mode'] == 'aerial':
             ranges, scans, form = q['ranges'], int(q['scans']), {'length': float(q['length'])}
             if not (1 <= len(ranges) <= 48 and 1 <= scans <= 48):
                 raise ValueError('Choose at least one range and 1 to 48 scans per day.')
-            form.update(scans=scans, order=ranges, buffer=float(q.get('buffer') or 0))
+            if run not in RUNS:
+                raise ValueError('Choose a scan order from the list.')
+            form.update(scans=scans, order=ranges, run=run, buffer=float(q.get('buffer') or 0))
             plan = [with_step(self.band({'band': 'custom', 'low': a, 'high': b}), q.get('step')) for a, b in ranges]
-            day = dict(plan=plan, scans=scans, comment=comment, label='aerial scanning, %d scan%s (%s)' % (
-                scans, 's' * (scans > 1), ', '.join(dict.fromkeys(b['label'] for b in plan))))
+            kind = 'one range per day' if run == 'rotate' else '%d scan%s%s' % (scans, 's' * (scans > 1), ' in random order' * (run == 'random'))
+            day = dict(plan=plan, scans=scans, run=run, comment=comment, label='aerial scanning, %s (%s)' % (
+                kind, ', '.join(dict.fromkeys(b['label'] for b in plan))))
         else:
             day = dict(with_step(self.band(q), q.get('step')), comment=comment)
         day['choice'] = q.get('step') or 'auto'

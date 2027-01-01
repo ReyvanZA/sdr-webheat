@@ -46,6 +46,16 @@ The list shows what a frequency is mostly used for in Europe, and not what your 
 | Step size | How fine the frequencies are. Smaller shows more detail, and makes bigger logs |
 | Interval | How much time each line of the map covers. Shorter shows better when a signal started and stopped. Longer shows weak, steady signals better. For the daily scan this is automatic |
 
+**Aerial scanning** in the daily plan has a **Scan order**:
+
+| Scan order | What each day does |
+| --- | --- |
+| Sequential | Runs the scans as listed |
+| Randomize | Runs the same scans, in a different order than the day before |
+| Rotate | Runs one range for the whole day, and the next one the day after. After the last range it begins again. **Scans per day** is not used |
+
+With **Rotate**, each day is a scan of its own in **Past maps**. With the other two, the scans of a day are one day plan. The days count on when the dongle is off or used for something else, so a range can miss its turn. **Start today** and **Start tomorrow** begin with the first range in the list. Click a question mark for an explanation.
+
 **Stop and free the dongle** stops the daily scan for today only. To stop it for good, open **Daily scan** and choose **Turn off**. Your plan is kept.
 
 Compare only maps with the same step size, interval and gain. The page warns you when they differ.

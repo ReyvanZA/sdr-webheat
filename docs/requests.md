@@ -46,6 +46,7 @@ New requests go here first. They are planned at the start of the next round.
 | How to listen, on the page of each tool: mode (USB, LSB, NFM and others), bandwidth and what to set for each signal. Mode and bandwidth are in the signal index too | Built, waits for the owner |
 | More for that page: a repeating pattern, the shape, a comparison with other days | Idea |
 | Less memory for finding signals in scans with very small steps. Now up to 700 MB for 160 MHz in 5 kHz steps | Idea |
+| A scan order for aerial scanning: sequential, randomize, or rotate with one range per day, where each day is a scan of its own in Past maps. The explanations in the planner are behind question marks | Built, waits for the owner |
 | A better page on GitHub: pictures, less in the top folder, easier to find. The name is SDR WebHeat | Built |
 | An installer that a beginner can use, with a short and a detailed guide | Built |
 | Past maps: when each scan started and stopped, and under a day plan a line for each of its scans | Built, waits for the owner |
