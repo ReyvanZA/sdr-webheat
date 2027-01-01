@@ -210,8 +210,10 @@ class Voice:
         self.at += n
         if self.mode.am:
             a = np.abs(z)
-            self.carrier = .8 * self.carrier + .2 * float(a.mean()) if self.carrier else float(a.mean())
-            wave = a / (self.carrier + 1e-9) - 1
+            level, was = float(a.mean()), self.carrier
+            begins = 0 < 2 * was < level                       # a call after silence. Against the old level, it would be a loud bang
+            self.carrier = .8 * was + .2 * level if was and not begins else level
+            wave = np.zeros(n) if begins else a / (self.carrier + 1e-9) - 1
         else:
             before = np.concatenate([[self.last], z[:-1]])
             self.last = z[-1]
@@ -305,6 +307,7 @@ class Stay:
         self.met = False                                       # was there a signal at all
         self.talked = self.quiet = self.without = 0.          # seconds: with a signal, without one, and with one that is no voice
         self.heard = self.on = self.open = False              # open: you hear it
+        self.pause = 0.                                        # seconds of silence, also when a new call counts from the start
         self.clean = Clean()
         self.kept: list[Any] = []                              # the sound of before that
 
@@ -312,8 +315,12 @@ class Stay:
         """The sound of a piece, or None when nobody sends."""
         self.on, sound = on, self.voice(x)                     # also in silence, so that the filters go on
         if not on:
-            self.quiet += PIECE
+            self.quiet, self.pause = self.quiet + PIECE, self.pause + PIECE
             return None
+        if self.met and self.pause > .25:                      # the first moment of a call has a click, or noise from before it
+            sound = np.zeros(len(sound))
+            self.clean.rest, self.clean.tail = np.zeros(Clean.HOP), np.zeros(Clean.HOP)     # the end of the call before it
+        self.pause = 0.
         self.met, self.quiet, self.talked = True, 0., self.talked + PIECE
         if self.ear(sound):
             self.heard, self.without = True, 0.

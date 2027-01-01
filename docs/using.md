@@ -88,7 +88,7 @@ An RTL-SDR Blog V3 can also receive shortwave, from 0.5 to 24 MHz. Open **Settin
 
 One tool can run at a time. If a scan is using the dongle, the page asks before it stops the scan. The daily scan waits until you choose **Resume scan**. **Stop** ends only the tool, so you can try settings and start it again. After Stop, the daily scan stays off for today, unless you choose **Resume scan**. Tomorrow it starts by itself.
 
-**The page of a tool.** Choose **Open** at a tool. At the top you set it up, and below that you see its output. **Start**, **Stop** and **Resume scan** are there too. A tool that ran gets a tab in the menu, with its name. Click the tab for a list of the tools that ran while this window was open. Each keeps the output of its last run. **Close** takes a tool off the list. If it is running, it stops first.
+**The page of a tool.** Choose **Open** at a tool. At the top you set it up, and below that you see its output. **Start**, **Stop** and **Resume scan** are there too. A tool that ran gets a tab in the menu, with its name. Click the tab for a list of the tools that ran while this window was open. Each keeps the output of its last run. **Close** takes a tool off the list. If it is running, it stops first, and the daily scan stays off for today, as after **Stop**.
 
 **Apply.** Change the configuration of a tool while it runs, and **Save** becomes **Apply**. It saves the change and starts the tool again. The output and results then start empty.
 

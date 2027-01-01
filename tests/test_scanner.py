@@ -244,6 +244,16 @@ class Hiss(unittest.TestCase):
         self.assertGreater(part(out[2], ~pause) / part(voice, ~pause, 0), .5)
 
 
+class Start(unittest.TestCase):
+    def test_a_call_on_a_locked_frequency_starts_without_a_bang(self):
+        for span, mode, hz, kind in ((AIR, 'am', 124.3e6, 'am'), (SEA, 'wfm', 156.8e6, 'fm')):
+            for begin in (6, 6.02, 6.05):
+                out = run([(hz, kind, 1, 3), (hz, kind, begin, 12)], span, mode, 9, press=[(2, 'hold %s' % (hz / 1e6))])
+                got = [np.abs(np.frombuffer(base64.b64decode(x['sound']), '<i2')).max() for t, x in out if 'sound' in x and t > 5]
+                self.assertGreater(len(got), 30, 'it plays')
+                self.assertLess(max(got[:6]), 1.3 * max(got[6:]), (mode, begin))
+
+
 class Squelch(unittest.TestCase):
     def test_it_works_while_it_scans(self):
         # the fake voice is about 35 dB above the noise
@@ -446,7 +456,7 @@ class InTheApp(unittest.TestCase):
         s, sent = {'squelch': 12, 'clean': 1, 'skipped': '120.00000,124.30000'}, []
         t = tools.Tools({'squelch': 20, 'clean': 1, 'skipped': [120.0]}, lambda: None, mock.Mock(), mock.Mock(), '', a.data)
         with mock.patch.object(t, 'pass_on', sent.append):
-            t.catch_up(s)
+            t.catch_up(tools.TOOLS['scanner'], s)
         self.assertEqual(sent, ['squelch 20', 'back 124.30000'])
 
     def test_noise_reduction_is_kept(self):

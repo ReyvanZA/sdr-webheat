@@ -1605,9 +1605,9 @@ class Tools:
             command = t.command
             if t.finish:
                 self.goes_on, self.passes = s['passes'] == 'next', 0
-                self.receive(lambda out: self.follow(t, command(d, self.still(t, d, s), freq, out), out, s['listens']))
+                self.receive(lambda out: self.follow(t, command(d, self.still(t, d, s), freq, out), out, s))
             else:
-                self.follow(t, command(d, s, freq, tmp), tmp, s['listens'], s if t.live else None)
+                self.follow(t, command(d, s, freq, tmp), tmp, s)
         except Exception as e:           # whatever happens, the scans get the dongle back
             self.say('Something went wrong: %s' % e)
         finally:
@@ -1650,8 +1650,8 @@ class Tools:
             if self.ending.is_set() or not self.passed:
                 return
 
-    def follow(self, t: Tool, commands: list[list[str]], tmp: Path, where: str, live: Settings | None = None) -> None:
-        feed, self.mark = None, uuid.uuid4().hex
+    def follow(self, t: Tool, commands: list[list[str]], tmp: Path, s: Settings) -> None:
+        feed, self.mark, where = None, uuid.uuid4().hex, s['listens']
         env = {**os.environ, 'SDR_TOOL': self.mark}
         first = {True: subprocess.PIPE, False: subprocess.DEVNULL}[t.live]      # a live tool takes words from the page
         for i, c in enumerate(commands):
@@ -1665,7 +1665,7 @@ class Tools:
         threading.Thread(target=self.sweep_after, args=(self.procs[-1], self.mark), daemon=True).start()
         if self.ending.is_set():          # stopped while it was starting
             return
-        self.catch_up(live)
+        self.catch_up(t, s)
         if t.watch:
             threading.Thread(target=self.look_at, args=(t.watch, tmp), daemon=True).start()
         self.say('Listening' + (' on ' + where if where else ''))
@@ -1802,9 +1802,9 @@ class Tools:
             if self.id and TOOLS[self.id].live and self.procs:
                 self.pass_on('%s %d' % (what, value))
 
-    def catch_up(self, s: Settings | None) -> None:
+    def catch_up(self, t: Tool, s: Settings) -> None:
         """What someone changed while the live tool waited for the dongle."""
-        if not s:                         # not a live tool
+        if not t.live:
             return
         with self.lock:
             late = ['%s %d' % (k, self.conf[k]) for k in LIVE if self.conf[k] != s[k]]

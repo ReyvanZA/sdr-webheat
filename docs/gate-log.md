@@ -68,3 +68,5 @@
 | 2027-01-01 | The owner, on the real server | The voice scanner played the noise of every signal that it stopped for. The simulated radio had one steady signal, and a real dongle has many |
 | 2027-01-01 | The owner, on the real server | The voice scanner took some noise for a voice. The log had no line for the frequency that was on hold, and the buttons changed size with the frequency |
 | 2027-01-01 | Reviewer | Voice scanner: after Next, the page could show the previous frequency again for a moment, so Skip could hit the wrong channel. And a squelch that was changed while the tool waited for the dongle was lost |
+| 2027-01-01 | Reviewer | Voice scanner: after Stop, the last second of a call stayed in the browser and played at the next Start |
+| 2027-01-01 | Acceptance tester | Voice scanner: on a locked frequency, a call after a silence started with a loud bang |
