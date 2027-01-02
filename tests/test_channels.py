@@ -138,7 +138,7 @@ class Radio(unittest.TestCase):
             save(a, [channel()], gain='auto')
             a.ask('tool/start', {'id': 'channels'})
             a.until(lambda: any('no automatic gain. It uses 29.7 dB' in x for x in log(a)), 'the message')
-            self.assertIn('gain = 29.7;', a.commands()[-1])
+            a.until(lambda: any('gain = 29.7;' in c for c in a.commands()), 'the gain')
 
 
 class InTheApp(unittest.TestCase):

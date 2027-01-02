@@ -2043,15 +2043,20 @@ class Tools:
         old = self.config(t)
         mine = {'dongle': dongle, 'freq': n, 'mhz': checked_mhz(t, q['mhz']) if q.get('mhz') else [], 'options': checked_options(t, q.get('options'), old['chosen']),
                 'gain': checked_gain(q.get('gain'), old['gain'], q.get('sure'))}
-        if t.id == 'meters':
-            mine['meters'] = self.meters() if q.get('meters') is None else self.checked_meters(q['meters'], q.get('seen'))
-        if t.id == 'channels':
-            mine['channels'] = self.channels() if q.get('channels') is None else checked_channels(q['channels'], q.get('seen'), self.channels())
+        mine.update(self.checked_rows(t, q))
         self.conf['tools'][t.id] = mine
         self.write()
         if t.discreet and self.config(t)['chosen']['place'] != 'show':      # also what it said before
             with self.lock:
                 self.logs[t.id] = deque((x for x in self.logs.get(t.id, ()) if not x[2].startswith(PLACED)), maxlen=500)
+
+    def checked_rows(self, t: Tool, q: dict[str, Any]) -> dict[str, Any]:
+        """The list that someone fills in on the page of some tools. Without one, the old list stays."""
+        if t.id == 'meters':
+            return {'meters': self.meters() if q.get('meters') is None else self.checked_meters(q['meters'], q.get('seen'))}
+        if t.id == 'channels':
+            return {'channels': self.channels() if q.get('channels') is None else checked_channels(q['channels'], q.get('seen'), self.channels())}
+        return {}
 
     @staticmethod
     def find(tool: str) -> Tool:

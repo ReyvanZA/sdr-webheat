@@ -154,8 +154,8 @@ try:
                        'First position fix at 2027-Jan-01 12:00:00.000000 UTC is Lat = 10.1234 [deg], Long = -30.1234 [deg], Height= 64.3 [m]\n'
                        '\x1b[1m\x1b[32mPosition at 2027-Jan-01 12:00:04.000000 UTC using 5 observations is Lat = 10.123456 [deg], Long = -30.123456 [deg], Height = 73.52 [m]\x1b[0m',
            'rtl_sdr': '{"_":"telegram","media":"water","name":"Water","id":"12345678","total_m3":123.4,"flow_temperature_c":12,"rssi_dbm":-50}'}.get(name)
-    while name == 'rtl_fm' and 'raw' in a:      # the signal itself. Silence
-        sys.stdout.buffer.write(bytes(48000)); sys.stdout.flush(); time.sleep(.2)
+    while name == 'rtl_fm' and 'raw' in a:      # the signal itself. Silence, with the end of a line for the fakes that read lines
+        sys.stdout.buffer.write(bytes(47998) + b'\n\0'); sys.stdout.flush(); time.sleep(.2)
     while True:
         if out: print(out, flush=True)
         time.sleep(.3)
