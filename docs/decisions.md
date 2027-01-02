@@ -53,7 +53,8 @@
 - **GNSS-SDR reads GPS first, and Galileo as a choice.** With the recording that its makers publish, brought back to the speed and the 8 bits of a dongle, GPS took about half of one processor core and GPS with Galileo one and a half. GLONASS and BeiDou are on other frequencies, and a dongle hears too narrow a part for them.
 - **GNSS-SDR may put power on the aerial cable.** Nearly every aerial for GPS needs it. It turns the power on or off when it starts, and does not turn it off when it stops, just like rtl_fm.
 - **The app does not predict passes.** The owner wants to do the setup without help from the app. The app only notices that a satellite is gone: three minutes without picture data. One of the two satellites fades for a minute or two during a pass.
-- **The pictures of the 30 latest passes stay.** When a pass ends and less than 3 GB is free, the older pictures go, so that the raw logs of the scans can stay.
+- **One setting says how long the output files of all tools stay, and it starts at 1 day.** The owner chose this. It replaces the limit of 30 satellite passes. Maps and raw logs are not output files. An update from a version without this setting deletes older satellite pictures.
+- **With a full disk, old satellite pictures go sooner.** When a pass ends and less than 3 GB is free, the older pictures go, so that the raw logs of the scans can stay.
 - **Stop does not wait for the pictures.** Making them can take minutes. The scans wait, and the page shows what happens. After 5 minutes, the app ends the program.
 - **After a tool ends, the app ends everything that the tool started.** The tracker leaves its receiver running, and that would keep the dongle.
 - **The top folder holds only what a visitor needs.** Settings of the checks are in `tests/`, and files for the installer in `setup/`. `install.sh` stays at the top, because its address is in the install command.
