@@ -101,6 +101,7 @@ curl -fsSL https://raw.githubusercontent.com/ReyvanZA/sdr-webheat/main/install.s
 | `--with-voracious` | Navigation beacons | Is built on your computer. Needs 1 GB of free disk space while it builds. Not for 32-bit computers |
 | `--with-dump978` | dump978, for small aircraft | Is built on your computer. For North America, where small aircraft use 978 MHz |
 | `--with-dump1030` | dump1030, for the radar that asks aircraft who they are | Is built on your computer |
+| `--with-stdcdec` | Ship safety messages | Is built on your computer, in about a minute. Needs an aerial for 1.5 GHz with an amplifier |
 | `--with-masts` | Mobile masts | Needs about 1 GB of disk space, far more than the other tools, and at least 4 GB free before you start. A part is built on your computer |
 
 What is only needed for building is removed again.

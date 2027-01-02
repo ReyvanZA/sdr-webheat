@@ -3,7 +3,7 @@
 set -eu
 apt=apt-get; [ "$(id -u)" = 0 ] || apt='sudo apt-get'
 $apt autoremove -y >/dev/null
-for p in wmbusmeters rtl_wmbus rtl_lora dec406_scan dsd-fme CellSearch voracious wave-in dump978-fa dump1030; do
+for p in wmbusmeters rtl_wmbus rtl_lora dec406_scan dsd-fme CellSearch voracious wave-in dump978-fa dump1030 stdc_decoder stdc_parser; do
     if ldd "$(command -v $p)" | grep 'not found'; then echo "$p misses a library"; exit 1; fi
 done
 
@@ -33,6 +33,8 @@ wants '^Mode S .* t=' dump1030 --input /tmp/radar.cu8 --sample-rate 2400000 --ch
 # meters on 169 MHz: this version must know the option. Silence holds no meter, and that is no error
 wants 'listened' sh -c 'head -c 3200000 /dev/zero | rtl_wmbus -f -N 169500000 && echo listened'
 wants 'No LTE cells were found\|no RTL-SDR USB devices found' timeout 20 CellSearch -i 0 -s 796000000 -n 2 -g 30
+# a simulated satellite. The messages must come out, and those for single ships must not
+/usr/bin/python3 tests/inmarsat_signal.py
 # the parts of gr-gsm that the page uses. Silence holds no mast, and that is no error
 head -c 4000000 /dev/zero | tr '\0' '\200' >/tmp/silence
 wants '^done$' sh -c '/usr/bin/python3 sdr-scan/masts.py read /tmp/silence 937.0 && echo done'

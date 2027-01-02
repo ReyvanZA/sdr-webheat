@@ -84,3 +84,4 @@
 | 2027-01-02 | Review | dump1030: without a dongle the page showed a German error, and a failure while learning was blamed on a weak radar |
 | 2027-01-02 | GitHub's install check | New tools that are built here: the check expected the installer to make up a version for a tool that was never written down. It now expects that only for the tools from before 2027 |
 | 2027-01-02 | Own check | dump978 and dump1030: a repaired merge conflict had dropped the checks of the built SatDump, meters and masts, and everything still passed. They are back. After a conflict, read every line that is gone compared with main |
+| 2027-01-02 | Reviewer | Ship safety messages: a long warning could lose its last letters, because the heading made the line too long. And repeats of a damaged message showed again and again, without filling in what was missing |

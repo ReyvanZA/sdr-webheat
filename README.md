@@ -59,7 +59,8 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | [dump1090-fa](https://github.com/flightaware/dump1090) | Aircraft | Aircraft near you, with height and speed (ADS-B) |
 | [acarsdec](https://github.com/f00b4r0/acarsdec) | Aircraft messages | Short texts between aircraft and airlines (ACARS) |
 | [AIS-catcher](https://github.com/jvde-github/AIS-catcher) | Ships | Ships and barges on a map (AIS) |
-| [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) | Weather balloons | Balloons on a map (radiosondes) |
+| [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) | Ship safety messages | Weather, warnings and distress alerts that satellites send to all ships (Inmarsat-C). Needs an aerial for 1.5 GHz | [stdcdec](https://github.com/cropinghigh/stdcdec) |
+| Weather balloons | Balloons on a map (radiosondes) |
 | [SatDump](https://github.com/SatDump/SatDump) | Weather satellites | Pictures of the earth from the Meteor-M satellites, to download (LRPT) |
 | [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) | gr-satellites | What small satellites of radio amateurs and universities send: readable values or numbers | [gr-satellites](https://github.com/daniestevez/gr-satellites) |
 | Water and heat meters | Meters nearby that send by radio (wireless M-Bus), on 868 or 169 MHz |

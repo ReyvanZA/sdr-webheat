@@ -24,6 +24,16 @@ if name == 'dump1030-learn':
     if os.environ.get('FAKE_NO_RADAR'):
         print(os.environ['FAKE_NO_RADAR']); sys.exit(1)
     open(a[a.index('--chan-out') + 1], 'w').write('DPSKCHAN2'); sys.exit()
+if name in ('stdc_decoder', 'stdc_parser'):        # they talk over ports. The parser says what it would after a good signal
+    import socket
+    def packet(half, kind, number, text, more='0', urgent='1'):
+        return {'packetDescriptor': half, 'payload': {'presentation': 0, 'data': text}, 'packetVars': {'messageType': str(kind), 'messageId': str(number), 'packetNo': '1', 'continuation': more, 'priority': urgent}}
+    out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    while True:
+        for x in (packet(0xB1, 0x31, 7, 'SECURITE\n\nTEST REGION '), packet(0xB2, 0x31, 7, 'GALE WARNING\n\nWIND 8'), packet(0xB1, 2, 8, 'FLEETNET '), packet(0xB2, 2, 8, 'PAID NEWS'),
+                  {'packetDescriptor': 0xAA, 'payload': {'presentation': 0, 'data': 'PRIVATE MAIL'}, 'packetVars': {'logicalChannelNo': '1', 'packetNo': '1'}}) if name == 'stdc_parser' else ():
+            out.sendto(json.dumps(x).encode(), (a[-2], int(a[-1])))
+        time.sleep(.5)
 if name in ('multimon-ng', 'rtl_wmbus', 'wmbusmeters'):
     if name == 'wmbusmeters':
         d = a[0].split('=')[1] + '/wmbusmeters.d/'
@@ -125,6 +135,8 @@ try:
            'dsd-fme': '\x1b[32m20:11:12 Sync: +DMR  [SLOT1]  slot2  | Color Code=01 | VC6 \x1b[0m',
            'voracious': '{"timestamp":1798762428.2,"radial_deg":115.06,"frequency_mhz":116.0,"signal_quality":{"clipping_ratio":"<1.85e-7","snr_30hz_db":65.15,"snr_9960hz_db":29.36,"lock_quality":"9.99e-1","radial_variance":"3.07e-8","level_dbfs":-16.23,"noise_floor_dbfs":-46.66},"ident":"ARL"}',
            'rtl_sdr': '{"_":"telegram","media":"water","name":"Water","id":"12345678","total_m3":123.4,"flow_temperature_c":12,"rssi_dbm":-50}'}.get(name)
+    while name == 'rtl_fm' and 'raw' in a:      # the signal itself. Silence
+        sys.stdout.buffer.write(bytes(48000)); sys.stdout.flush(); time.sleep(.2)
     while True:
         if out: print(out, flush=True)
         time.sleep(.3)
