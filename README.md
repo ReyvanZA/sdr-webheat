@@ -52,27 +52,27 @@ Never done this before, or does something not work? The [step-by-step guide](doc
 
 One dongle, many uses. Start a tool in the page, and the scan makes room for it. Choose Resume scan, and the scan goes on.
 
-| Tool | What you see | Program |
+| Tool | What it is for | What you see |
 | --- | --- | --- |
-| Live receiver | Listen, and see the signals move | [OpenWebRX+](https://luarvique.github.io/ppa/) |
-| Sensors and remotes | Weather sensors, doorbells and other small devices | [rtl_433](https://github.com/merbanan/rtl_433) |
-| Aircraft | Aircraft near you, with height and speed (ADS-B) | [dump1090-fa](https://github.com/flightaware/dump1090) |
-| Aircraft messages | Short texts between aircraft and airlines (ACARS) | [acarsdec](https://github.com/f00b4r0/acarsdec) |
-| Ships | Ships and barges on a map (AIS) | [AIS-catcher](https://github.com/jvde-github/AIS-catcher) |
-| Weather balloons | Balloons on a map (radiosondes) | [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) |
-| Weather satellites | Pictures of the earth from the Meteor-M satellites, to download (LRPT) | [SatDump](https://github.com/SatDump/SatDump) |
-| Water and heat meters | Meters nearby that send by radio (wireless M-Bus), on 868 or 169 MHz | [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) |
-| Pagers | Pager messages (POCSAG and FLEX) | [multimon-ng](https://github.com/EliasOenal/multimon-ng) |
-| Mobile masts | The masts of 4G, 2G and the railways near you | [LTE-Cell-Scanner](https://github.com/JiaoXianjun/LTE-Cell-Scanner) and [gr-gsm](https://github.com/ptrkrysik/gr-gsm) |
-| Radio station text | The name and text of FM stations (RDS) | [redsea](https://github.com/windytan/redsea) |
-| Aircraft data link | The newer aircraft messages (VDL2) | [dumpvdl2](https://github.com/szpajder/dumpvdl2) |
-| Long-range aircraft | Messages and positions of aircraft far away, on shortwave (HFDL). Needs an RTL-SDR Blog V3 | [dumphfdl](https://github.com/szpajder/dumphfdl) |
-| Navigation beacons | The name of a beacon (VOR), and in which direction from it you are | [voracious](https://github.com/xoolive/desperado) |
-| Amateur radio positions | Positions and short messages (APRS) | [Dire Wolf](https://github.com/wb2osz/direwolf) |
-| LoRa packets | Packets of Meshtastic, LoRaWAN and others | [rxx_lora](https://github.com/xdab/rxx_lora) |
-| Emergency beacons | Beacons on 406 MHz (COSPAS-SARSAT) | [dec406](https://github.com/moricef/dec406) |
-| Voice scanner | Goes across a range such as aircraft voice, and plays who talks in your browser | Part of this app |
-| Digital voice | Which signals are on the air (DMR and others), without sound | [DSD-FME](https://github.com/lwvmobile/dsd-fme) |
+| [OpenWebRX+](https://luarvique.github.io/ppa/) | Live receiver | Listen, and see the signals move |
+| [rtl_433](https://github.com/merbanan/rtl_433) | Sensors and remotes | Weather sensors, doorbells and other small devices |
+| [dump1090-fa](https://github.com/flightaware/dump1090) | Aircraft | Aircraft near you, with height and speed (ADS-B) |
+| [acarsdec](https://github.com/f00b4r0/acarsdec) | Aircraft messages | Short texts between aircraft and airlines (ACARS) |
+| [AIS-catcher](https://github.com/jvde-github/AIS-catcher) | Ships | Ships and barges on a map (AIS) |
+| [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) | Weather balloons | Balloons on a map (radiosondes) |
+| [SatDump](https://github.com/SatDump/SatDump) | Weather satellites | Pictures of the earth from the Meteor-M satellites, to download (LRPT) |
+| [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) | Water and heat meters | Meters nearby that send by radio (wireless M-Bus), on 868 or 169 MHz |
+| [multimon-ng](https://github.com/EliasOenal/multimon-ng) | Pagers | Pager messages (POCSAG and FLEX) |
+| [LTE-Cell-Scanner](https://github.com/JiaoXianjun/LTE-Cell-Scanner) and [gr-gsm](https://github.com/ptrkrysik/gr-gsm) | Mobile masts | The masts of 4G, 2G and the railways near you |
+| [redsea](https://github.com/windytan/redsea) | Radio station text | The name and text of FM stations (RDS) |
+| [dumpvdl2](https://github.com/szpajder/dumpvdl2) | Aircraft data link | The newer aircraft messages (VDL2) |
+| [dumphfdl](https://github.com/szpajder/dumphfdl) | Long-range aircraft | Messages and positions of aircraft far away, on shortwave (HFDL). Needs an RTL-SDR Blog V3 |
+| [voracious](https://github.com/xoolive/desperado) | Navigation beacons | The name of a beacon (VOR), and in which direction from it you are |
+| [Dire Wolf](https://github.com/wb2osz/direwolf) | Amateur radio positions | Positions and short messages (APRS) |
+| [rxx_lora](https://github.com/xdab/rxx_lora) | LoRa packets | Packets of Meshtastic, LoRaWAN and others |
+| [dec406](https://github.com/moricef/dec406) | Emergency beacons | Beacons on 406 MHz (COSPAS-SARSAT) |
+| Voice scanner | Listening to voices | Goes across a range such as aircraft voice, and plays who talks in your browser |
+| [DSD-FME](https://github.com/lwvmobile/dsd-fme) | Digital voice | Which signals are on the air (DMR and others), without sound |
 
 <img src="docs/images/tools.png" alt="The Tools page of SDR WebHeat, with rtl_433, dump1090, AIS-catcher and more" width="900">
 

@@ -57,3 +57,4 @@ New requests go here first. They are planned at the start of the next round.
 | With two dongles and a daily scan below 24 MHz: Resume scan does not always end the tool that is in the way, because the page looks at the other dongle | Found in review, not built |
 | Meters on 169 MHz too, with rtl-wmbus, as a second choice in Water and heat meters | Built, waits for the owner |
 | The panel of the voice scanner: squelch, noise reduction, Lock and Continue, Next, Skip with a list, and nothing that moves while someone talks | Built, waits for the owner |
+| Each tool has the name of its program, with what it is for underneath. Choosing a band, or a signal in the signal index, also fills in the settings for it | Built |

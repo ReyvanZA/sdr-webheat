@@ -469,7 +469,7 @@ class Scanner(threading.Thread):
             if self.job:
                 self.job['phase'] = 'making the picture'
         if not ok:
-            self.msg = 'The dongle is in use or not found. ' + ('Close the live receiver, then try again.' if LIVE else 'Check that it is plugged in, then try again.')
+            self.msg = 'The dongle is in use or not found. ' + ('Close OpenWebRX+, then try again.' if LIVE else 'Check that it is plugged in, then try again.')
             self.retry = time.time() + 60
         if job['kind'] == 'manual':
             self.render(raw, True)

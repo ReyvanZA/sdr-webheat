@@ -88,8 +88,8 @@ class Own:
 @dataclass(frozen=True)
 class Tool:
     id: str
-    title: str
-    program: str
+    title: str                                      # what it is for, in a few words: beside the name
+    program: str                                    # its name on the page
     what: str
     flag: str                                       # for the install script
     freqs: tuple[tuple[str, tuple[str, ...]], ...]  # what the page shows, and the arguments
@@ -109,6 +109,7 @@ class Tool:
     result: Callable[[str, str], Result | None] | None = None      # a line in plain words, from the line and where the tool listens
     change: Callable[[Result, Result | None], Result | None] | None = None   # for a tool that tells how things are now: what is new since the last result
     advice: tuple[tuple[str, str, str], ...] = ()   # what its makers or users advise: 'gain' or the key of an option, the value, and why
+    bands: tuple[tuple[float, float, str, str], ...] = ()   # MHz, from and to, the key of an option, and its value there. Elsewhere it is the first choice
 
     live: bool = False                              # it sends sound to the page, and listens to the words in BUTTONS
 
@@ -1072,7 +1073,8 @@ TOOLS = {t.id: t for t in (
     Tool('webrx', 'Live receiver', 'OpenWebRX+', 'Listen live and see the signals move.', 'openwebrx', (), ()),
     Tool('rtl433', 'Sensors and remotes', 'rtl_433', 'Reads weather sensors, doorbells and other small devices.', 'rtl433', (
         ('433.92 MHz', ('-f', '433.92M')), ('868.3 MHz', ('-f', '868.3M', '-s', '1024k')),
-        ('433.92 and 868.3 MHz, in turn', ('-f', '433.92M', '-f', '868.3M', '-H', '60', '-s', '1024k'))), ('rtl_433',), _rtl433, read_sensor,
+        ('433.92 and 868.3 MHz, in turn', ('-f', '433.92M', '-f', '868.3M', '-H', '60', '-s', '1024k')),
+        ('315 MHz, North America and Japan', ('-f', '315M')), ('345 MHz, North America', ('-f', '345M')), ('915 MHz, North America', ('-f', '915M', '-s', '1024k'))), ('rtl_433',), _rtl433, read_sensor,
          group='Sensors and meters', spots=((314.8, 315.2), (344.8, 345.2), (433.05, 434.79), (867.8, 868.8), (902, 928)), own=Own(_sensor_hz, 100), options=(DETECT,), result=sensor_result,
          advice=(('gain', 'auto', AUTO + ' A user of long standing found a fixed gain worse.'), ('detect', 'adapt', 'Users advise this when messages are missed.'))),
     Tool('aircraft', 'Aircraft', 'dump1090', 'Lists the aircraft near you, with height and speed.', 'dump1090', (
@@ -1128,7 +1130,7 @@ TOOLS = {t.id: t for t in (
          'dsd-fme', (('433.45 MHz, amateur radio', ('433.45M',)),
                      *(('%.5f MHz, walkie-talkies' % (446.00625 + i * .0125), ('%d' % (446006250 + i * 12500),)) for i in range(16))),
          ('dsd-fme',), _voice, read_voice, group='Pagers, voice and amateur radio', spots=((144, 161.9), (162.1, 169.4), (169.8, 174), (406.1, 433.05), (433.44, 433.46), (434.79, 465.9), (466.3, 470)),
-         own=Own(_hz, 12.5, ranges=((136, 174), (380, 470), (764, 776), (851, 869), (935, 941))), options=(VOICE,), sdrpp='sound on TCP port 7355, tuning on port 4532', power=False, once=True),
+         own=Own(_hz, 12.5, ranges=((136, 174), (380, 470), (764, 776), (851, 869), (935, 941))), options=(VOICE,), bands=((446, 446.2, 'kind', 'dmr'),), sdrpp='sound on TCP port 7355, tuning on port 4532', power=False, once=True),
     Tool('scanner', 'Voice scanner', 'Voice scanner', 'Goes across a range, stops where someone talks and plays it in your browser. When the voice stops, it goes on.', '', (
         ('118 to 137 MHz, aircraft', ('118000000:137000000:8333.333333', 'am')), ('156 to 162 MHz, ships and ports', ('156000000:162000000:25000', 'wfm')),
         ('446 to 446.2 MHz, walkie-talkies', ('446006250:446193750:12500', 'fm')), ('26.965 to 27.405 MHz, CB radio', ('26965000:27405000:10000', 'fm')),
@@ -1136,7 +1138,7 @@ TOOLS = {t.id: t for t in (
         ('146 to 156 MHz, two-way radio', ('146000000:156000000:6250', 'fm')), ('440 to 470 MHz, two-way radio', ('440000000:470000000:6250', 'fm')),
         ('225 to 380 MHz, military aircraft', ('225000000:380000000:25000', 'am'))), ('rtl_test',), _scanner, read_scanner,
          group='Pagers, voice and amateur radio', spots=((26.965, 27.405), (118, 137), (144, 162), (225, 380), (430, 470)),
-         own=Own(_span, 6.25, 2, 200, 'A wider range takes longer to go across.', ((24, 1766),), span=True), options=(MODE, PLAY, WAIT), live=True),
+         own=Own(_span, 6.25, 2, 200, 'A wider range takes longer to go across.', ((24, 1766),), span=True), options=(MODE, PLAY, WAIT), bands=((24, 1766, 'mode', 'auto'),), live=True),
     Tool('aprs', 'Amateur radio positions', 'Dire Wolf', 'Reads positions and short messages of radio amateurs (APRS).', 'direwolf', (
         ('144.8 MHz, Europe', ('-f', '144.8M')), ('144.39 MHz, North America', ('-f', '144.39M'))), ('direwolf', 'rtl_fm'), _aprs, read_aprs,
          group='Pagers, voice and amateur radio', spots=((144.38, 144.4), (144.79, 144.81)), sdrpp='sound over UDP, for example port 7355'),
@@ -1428,7 +1430,9 @@ class Tools:
         return bool(self.live) if t.id == 'webrx' else all(shutil.which(p) for p in t.needs)
 
     def config(self, t: Tool) -> dict[str, Any]:
-        mine = self.conf['tools'].get(t.id, {})
+        mine = self.conf['tools'].get(t.id)
+        if mine is None:              # never set up: what its makers advise. The gain stays that of Settings until someone chooses a band on the page
+            mine = {'options': {k: v for k, v, _ in t.advice if k != 'gain'}}
         freq = mine.get('freq', 0)
         out: dict[str, Any] = {'dongle': str(mine.get('dongle', '')), 'freq': freq if isinstance(freq, int) and 0 <= freq < max(1, len(t.freqs)) else 0,
                'mhz': list(mine.get('mhz', [])), 'gain': str(mine.get('gain', '')),
@@ -1493,7 +1497,7 @@ class Tools:
 
     def describe(self, t: Tool) -> dict[str, Any]:
         return {'id': t.id, 'title': t.title, 'program': t.program, 'what': t.what, 'flag': t.flag, 'freqs': [f[0] for f in t.freqs],
-                'port': t.port, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'results': bool(t.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': self.pictures.runs(self.now) if t.finish else None, 'waits': self.id == t.id and self.used != self.wanted(t),
+                'port': t.port, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'bands': t.bands, 'results': bool(t.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': self.pictures.runs(self.now) if t.finish else None, 'waits': self.id == t.id and self.used != self.wanted(t),
                 'own': t.own and {'raster': t.own.raster, 'most': t.own.most, 'width': t.own.width, 'hint': t.own.hint, 'span': t.own.span, 'ranges': t.ranges()},
                 'options': [{'key': o.key, 'label': o.label, 'hint': o.hint, 'choices': [c[:2] for c in o.choices]} for o in t.options], **self.config(t)}
 
@@ -1525,9 +1529,9 @@ class Tools:
         with self.lock:
             t = self.find(tool)
             if self.finishing():
-                raise ValueError('%s is still making its pictures. Try again when it is done.' % self.find(self.id).title)
+                raise ValueError('%s is still making its pictures. Try again when it is done.' % self.find(self.id).program)
             if self.id:
-                raise ValueError('Another tool is running: %s. Stop it first.' % self.find(self.id).title)
+                raise ValueError('Another tool is running: %s. Stop it first.' % self.find(self.id).program)
             if not self.installed(t):
                 raise ValueError('%s is not installed.' % t.program)
             c = self.config(t)
@@ -1570,7 +1574,7 @@ class Tools:
                 return
             t = self.find(tool)
             if self.id not in ('', t.id):  # '': it stopped by itself in the meantime
-                raise ValueError('Another tool is running: %s. Stop it first.' % self.find(self.id).title)
+                raise ValueError('Another tool is running: %s. Stop it first.' % self.find(self.id).program)
             d, _ = self.dongles.pick('tools', self.config(t)['dongle'], LOW.get(t.id, ()))
             self.check(t, d)              # what cannot work leaves the tool as it is
             if not self.holds and not stop_scan and self.scans.uses(d) and self.scans.busy():
@@ -1597,7 +1601,7 @@ class Tools:
                     return
             self.say('Starting ' + t.program)
             if t.command is None:
-                self.say('Ready. Open the live receiver to listen.')
+                self.say('Ready. Open OpenWebRX+ to listen.')
                 self.ending.wait()
                 self.scans.free_dongle()
                 return
