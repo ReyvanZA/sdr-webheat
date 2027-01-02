@@ -61,7 +61,8 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | [AIS-catcher](https://github.com/jvde-github/AIS-catcher) | Ships | Ships and barges on a map (AIS) |
 | [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) | Weather balloons | Balloons on a map (radiosondes) |
 | [SatDump](https://github.com/SatDump/SatDump) | Weather satellites | Pictures of the earth from the Meteor-M satellites, to download (LRPT) |
-| [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) | Water and heat meters | Meters nearby that send by radio (wireless M-Bus), on 868 or 169 MHz |
+| [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) | gr-satellites | What small satellites of radio amateurs and universities send: readable values or numbers | [gr-satellites](https://github.com/daniestevez/gr-satellites) |
+| Water and heat meters | Meters nearby that send by radio (wireless M-Bus), on 868 or 169 MHz |
 | [multimon-ng](https://github.com/EliasOenal/multimon-ng) | Pagers | Pager messages (POCSAG and FLEX) |
 | [LTE-Cell-Scanner](https://github.com/JiaoXianjun/LTE-Cell-Scanner) and [gr-gsm](https://github.com/ptrkrysik/gr-gsm) | Mobile masts | The masts of 4G, 2G and the railways near you |
 | [redsea](https://github.com/windytan/redsea) | Radio station text | The name and text of FM stations (RDS) |

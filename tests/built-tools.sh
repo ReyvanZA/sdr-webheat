@@ -11,7 +11,7 @@ done
 wants() {
     text=$1; shift
     "$@" >/tmp/out 2>&1 </dev/null || true
-    if grep -q -- "$text" /tmp/out; then echo "ok: $*"; else echo "No \"$text\" from: $*"; head -40 /tmp/out; exit 1; fi
+    if grep -q -- "$text" /tmp/out; then echo "ok: $*"; else echo "No \"$text\" from: $*"; tail -40 /tmp/out; exit 1; fi
 }
 wants 'enable bias-T' rtl_lora -h
 wants '--alert-delivery' dec406_scan
@@ -31,11 +31,14 @@ head -c 4000000 /dev/zero | tr '\0' '\200' >/tmp/silence
 wants '^done$' sh -c '/usr/bin/python3 sdr-scan/masts.py read /tmp/silence 937.0 && echo done'
 
 if command -v satdump >/dev/null; then       # Ubuntu 24.04 does not have it
+    # SatDump first gets the orbits from celestrak.org and waits for ever when that site does not answer. That is not what this checks, so the way there is closed
     wants 'Could not find a handler for source type : rtlsdr' env http_proxy=http://127.0.0.1:9 HOME="$(mktemp -d)" timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --source_id 00000001 \
         --samplerate 1024000 --frequency 137900000 --gain 29.7 --ppm_correction -5 --bias false --fill_missing true --finish_processing true
     for p in meteor_m2-x_lrpt meteor_m2-x_lrpt_80k; do grep -rq "\"$p\"" /usr/share/satdump/pipelines || { echo "SatDump does not know $p"; exit 1; }; done
     for p in rtlsdr_sdr_support meteor_support; do find /usr/lib -name "lib$p.so" | grep -q . || { echo "SatDump misses $p"; exit 1; }; done
 fi
+
+if command -v gr_satellites >/dev/null; then /usr/bin/python3 tests/satellite-signal.py; fi
 
 # a meter that nobody gave a name must show. The telegram comes from the tests of the makers
 python3 - <<'PYTHON'

@@ -75,3 +75,7 @@
 | 2027-01-02 | Reviewer | Amateur pagers: a line break in the news glued two words together, German letters came out as brackets, and a part for the other spelling of the decoder never ran and was wrong |
 | 2027-01-02 | Reviewer | Signal index: the region filter hid signals in countries that the text itself named, the names made one region the normal one, and some signals that the live receiver can play said that there was no tool |
 | 2027-01-02 | Reviewer | Select map: from one scan of today to the whole day, the selected band and the place in the picture stayed. And a long comment came between Bands and Signals and what belongs right below them |
+| 2027-01-02 | Real gr-satellites | It sends packets to databases unless its settings say no, and its package in Ubuntu misses the Python part of GNU Radio. 18 satellites of the first list stopped it at once |
+| 2027-01-02 | Tests | Amateur satellites: a way to read bytes looked like running typed code, which is never allowed. It is done in another way |
+| 2027-01-02 | Reviewer | Amateur satellites: a long packet was cut without a word, and the log kept only the last minute of a pass |
+| 2027-01-02 | GitHub's Debian check | SatDump waits for ever at its start when celestrak.org does not answer. The check now closes the way there. The tool itself can still have to wait |

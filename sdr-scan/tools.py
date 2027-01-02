@@ -111,6 +111,7 @@ class Tool:
     advice: tuple[tuple[str, str, str], ...] = ()   # what its makers or users advise: 'gain' or the key of an option, the value, and why
     bands: tuple[tuple[float, float, str, str], ...] = ()   # MHz, from and to, the key of an option, and its value there. Elsewhere it is the first choice
 
+    keep: int = 500                                 # lines of the log
     live: bool = False                              # it sends sound to the page, and listens to the words in BUTTONS
 
     def ranges(self) -> tuple[tuple[float, float], ...]:
@@ -359,6 +360,76 @@ def _scanner(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list
 
 def _masts(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
     return [[sys.executable, str(Path(__file__).with_name('masts.py')), f[0], str(d.index), s['gain'], s['ppm'], str(tmp), *f[1:]]]
+
+# Amateur satellites: name, catalogue number, MHz, and kHz to receive when 48 is not enough. All were marked as active by SatNOGS in September 2026.
+# Satellites that send the same way on the same frequency are one choice. A saved choice is a place in the sorted list
+# in gr-satellites 5.5, the version of Debian 13 and Ubuntu 24.04
+READY = '''AO-73 (FUNcube-1) 39444 145.935; CAS-6 44881 145.89; DELFI-n3xt 39428 145.87; FloripaSat-1 44885 145.9; ITASAT 1 43786 145.86; JY1-Sat (FUNcube-6) 43803 145.84;
+NanosatC-BR1 40024 145.865; UKube-1 (FUNcube-2) 40074 145.84; AISAT 40054 437.25; AO-27 22825 436.795; BUGSAT-1 40014 437.445; CubeBel-2 57175 436.99; CUBEBUG-2 (LO-74)
+39440 437.445; CUBESX-HSE-3 (RS42S) 57178 436.57; Eaglet-I 43790 435.2; Eaglet-I 43790 435.8; ESEO (FUNcube-4) 43792 437; FloripaSat-1 44885 436.1; GOMX-1 39430 437.25; KUZGTU-1 (RS47S) 57217 437.1; LilacSat-2 40908 437.2; LilacSat-2 40908 437.225; Luojia-1 43485 437.25; MIMAN 52900 436.5; MinXSS
+2 43758 437.25 96; MONITOR-3 (RS58S) 57180 435.29; MONITOR-4 (RS57S) 57182 436.08; NETSAT (1 to 4) 46506 435.6; NORBI 46494 436.7; O/OREOS 37224 437.305; POLYITAN-1 40042
+437.675; RANDEV 52898 436.029; S-NET (A to D) 43188 435.95; SALSAT 46495 435.95; Sharjahsat-1 55104 437.325; SNIPE-1 56749 435.45; SNIPE-2 56745 436; SNIPE-4 56744 437.8;
+SNUGLITE 43784 437.275; STEP-CUBELAB-II 52897 437.485; Suomi 100 43804 437.775; SVYATOBOR-1 (RS60S) 57187 437.875; Taurus-1 44530 435.84; TIGRISAT 40043 435; UmKA-1 57172
+437.625; UNISAT-6 40012 437.421; UNISAT-7 47945 437.425; UWE-3 39446 437.384; UWE-4 43880 435.6; VIZARD-METEO (RS38S) 57189 437.825; XW-3 50466 435.725; ZACUBE-1 39417
+437.356'''
+# launched later. That version can read these signals, but does not know the satellites: what they send, and how to read the content.
+# Left out, because it cannot: GEOSCAN with frames of 74 bytes, and Mobitex, which needs a part that Debian and Ubuntu do not have
+NEWER = (
+    ('AFSK 1200 AX.25, af_carrier: 1700, deviation: 300', 'ax25', 'LAPAN-A2 (IO-86) 40931 145.825'),
+    ('FSK 9600 AX.25 G3RUH; FSK 19200 AX.25 G3RUH', 'ax25', 'AEPEX 68506 437.325 96'),
+    ('AFSK 1145 AX.25, af_carrier: 1700, deviation: 600', 'ax25', 'AHMAT-1 (RS41S) 57206 437.05'),
+    ('BPSK 9600 CCSDS Concatenated, precoding: differential, RS basis: conventional, frame size: 223', 'unknown', 'ASRTU-1 (AO-123) 61781 435.4'),
+    ('AFSK 1200 AX.25, af_carrier: 1700, deviation: 600', 'ax25', 'AVION (RS24S) 57195 435.615; MONITOR-2 (RS39S) 57184 435.815'),
+    ('FSK 9600 AX.25 G3RUH', 'ax25', 'BISONSAT 40974 437.375; CroCube 62394 436.775; GRBBeta 60237 436.785; SONATE-2 59112 437.025; INHA-RoSAT 66653 437.665; '
+     'GO-32 25397 435.225; GO-32 25397 435.325'),
+    ('FSK 2400 AX100 ASM+Golay; FSK 9600 AX100 ASM+Golay; FSK 38400 AX100 ASM+Golay', 'unknown', 'CATSAT 60246 437.185 192'),
+    ('FSK 9600 FORESAIL-1', 'unknown', 'FORESAIL-1P 66778 437.125'),
+    ('FSK 9600 AX100 ASM+Golay', 'unknown', 'FRONTIERSAT 69015 436.15'),
+    ('AFSK 1143 AX.25, af_carrier: 1714, deviation: 571', 'ax25', 'GALAPAGOS-UTE-SWSU 67279 437.05'),
+    ('FSK 1250 MRC-100 RA, frame size: 126; FSK 2500 MRC-100 RA, frame size: 126; FSK 5000 MRC-100 RA, frame size: 126; FSK 12500 MRC-100 RA, frame size: 126', 'unknown', 'HUNITY 66670 437.39 96'),
+    ('FSK 2400 USP; FSK 4800 USP; FSK 9600 USP', 'ax25', 'HYPERVIEW-1G (RS66S) 61772 436.54; SAKHACUBE-CHOLBON (RS18S) 67290 437.35'),
+    ('FSK 9600 AX100 ASM+Golay', 'csp', 'INNOCUBE 62616 435.95'),
+    ('BPSK 9600 AX.25 G3RUH', 'ax25', 'JINJUSAT-1B 63210 435.185; TEVEL2 (1 to 9) 63217 436.4'),
+    ('FSK 1200 AX100 ASM+Golay; FSK 2400 AX100 ASM+Golay; FSK 4800 AX100 ASM+Golay', 'csp', 'NUSHSAT-1 63211 436.2'),
+    ('AFSK 1200 SALSAT, af_carrier: 1500, deviation: -300, fm_deviation: 10000', 'snet', 'OOV-Cube 60240 435.95'),
+    ('FSK 2400 USP; FSK 9600 USP', 'ax25', 'QMR-KWT-2 (RS95S) 67291 436.95'),
+    ('FSK 9600 AX.25', 'ax25', 'ROBUSTA-3A 60243 436.75'),
+    ('FSK 4800 AX100 ASM+Golay; FSK 9600 AX100 ASM+Golay', 'csp', 'UND ROADS (1 and 2) 64535 435.4'),
+)
+
+
+def _cubesats() -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """The list for the page, and for each: number, Hz, samples per second, and for a newer one its signals and content."""
+    out: list[tuple[str, tuple[str, ...]]] = []
+    for signals, content, names in (('', '', READY), *NEWER):
+        for one in ' '.join(names.split()).split('; '):
+            m = re.fullmatch(r'(.+) (\d+) (4\d\d(?:\.\d+)?|14\d\.\d+)(?: (\d+))?', one)
+            assert m, one
+            out.append(('%s, %s MHz' % (m[1], m[3]), (m[2], '%d' % round(float(m[3]) * 1e6), (m[4] or '48') + '000', signals, content)))
+    first = 'AO-73'                                 # the one to start with. Then the 145 MHz band, and then 435 MHz
+    return tuple(sorted(out, key=lambda x: (not x[0].startswith(first), x[1][1] > '2', x[0].casefold())))
+
+
+CUBESATS = _cubesats()
+ROOM = Option('room', 'Shift of the frequency', (('wide', 'Follow most of a pass', ('--deviation', '10000', '--fm-deviation', '10000')), ('narrow', 'Only the middle of a pass, for weaker signals', ())),
+              'The frequency of a satellite shifts while it passes. Narrow hears weaker signals, but loses them when they shift more than about 4 kHz.')
+
+
+def _cubesat(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    """gr_satellites can send what it hears to databases, together with a place. Its own default for that is yes, so it gets a home where it is no."""
+    who, hz, rate, signals, content = f
+    (tmp / '.gr_satellites').mkdir()
+    (tmp / '.gr_satellites' / 'config.ini').write_text('[Groundstation]\ncallsign =\nlatitude = 0\nlongitude = 0\nsubmit_tlm = no\n')
+    if signals:
+        about = ['name: Satellite', 'norad: ' + who, 'data:', '  &it Content:' + (' unknown' if content == 'unknown' else '\n    telemetry: ' + content), 'transmitters:']
+        for one in signals.split('; '):
+            (kind, speed, frame), *more = one.split(', ')[0].split(' ', 2), *one.split(', ')[1:]
+            about += ['  %s %s:' % (speed, kind), '    frequency: ' + hz, '    modulation: ' + kind, '    baudrate: ' + speed, '    framing: ' + frame, *('    ' + x for x in more), '    data:', '    - *it']
+        who = str(tmp / 'satellite.yml')
+        Path(who).write_text('\n'.join(about) + '\n')
+    return [_fm(d, s, ('-f', hz), rate, '-M', 'raw'),      # the last -M counts
+            ['env', 'HOME=%s' % tmp, 'GR_SATELLITES_SUBMIT_TLM=0', 'PYTHONUNBUFFERED=1', 'gr_satellites', who, '--rawint16', '/dev/stdin', '--iq', '--samp_rate', rate,
+             '--use_agc', '--ignore_unknown_args', *ROOM.args(s)]]
 
 
 def _satellites(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
@@ -1017,6 +1088,41 @@ def read_satellite(line: str) -> str:
     return 'Making the pictures' if text.startswith('Writing images') else ''
 
 
+CUBESAT_BYTES = re.compile(r"""(.*?)(b(?:'.*'|".*"))(?: \(total \d+\))?""")
+
+
+def _bytes(text: str) -> str:
+    """b'..' as text when it is text, else as numbers, with the text that is in them."""
+    try:
+        plain = text[2:-1].encode('ascii').decode('unicode_escape')      # one character for each byte
+    except ValueError:
+        return text
+    if re.fullmatch(r'[ -~]*[\r\n\0]*', plain):
+        return plain.rstrip('\r\n\0')
+    words = '   as text: ' + re.sub('[^ -~]', '.', plain) if re.search('[ -~]{6}', plain) else ''
+    return ' '.join('%02x' % ord(x) for x in plain) + words
+
+
+def read_cubesat(line: str) -> str:
+    """One line of what gr_satellites prints. It gives a packet as a list of names and values, or as numbers when it does not know the content."""
+    line = line.rstrip()
+    m = re.fullmatch(r'-> Packet from (.*)|\(\(transmitter \. (.*)\)\)', line)
+    if m:
+        return 'Packet received: ' + (m[1] or m[2])
+    if re.search(r' :(?:warning|info|debug): |^Warning: unknown arguments|^\*+(?: VERBOSE PDU.*)?$|^pdu vector contents|^ *(?:List)?Container: *$|^ *(?:ch|extension|reserved) = ', line):
+        return ''
+    m = re.fullmatch(r'pdu length = +(\d+) bytes', line)
+    if m:
+        return '%s bytes, as numbers and as text:' % m[1]
+    m = re.fullmatch(r'([0-9a-f]{4}): ((?:[0-9a-f]{2} ?)+)', line)
+    if m:
+        return '%s  %-47s  %s' % (m[1], m[2].strip(), ''.join(chr(x) if 32 <= x < 127 else '.' for x in bytes.fromhex(m[2])))
+    line = re.sub(r" = (?:List)?Container: *$", ':', line)
+    line = re.sub(r"u'(.*)' \(total \d+\)$", r'\1', line)
+    m = CUBESAT_BYTES.fullmatch(line)
+    return m[1] + _bytes(m[2]) if m else line
+
+
 def watch_sondes(tmp: Path) -> list[tuple[str, str]]:
     """The last position of each balloon, from the file that the tracker keeps for it."""
     out = []
@@ -1112,6 +1218,9 @@ TOOLS = {t.id: t for t in (
          'After that, the pictures show below.', 'satdump', (('137.9 MHz', ('--frequency', '137900000')), ('137.1 MHz', ('--frequency', '137100000'))),
          ('satdump',), _satellites, read_satellite, group='Weather balloons and satellites', spots=((137.04, 137.16), (137.84, 137.96)), finish=300,
          options=(PASSES, SIGNAL, GAPS)),
+    Tool('cubesats', 'Amateur satellites', 'gr-satellites', 'Reads the data of one small satellite of radio amateurs or a university: choose it under Configuration. It shows packets while that satellite '
+         'passes over, which takes about 10 minutes. Many satellites give readable values, others only numbers.', 'gr-satellites', CUBESATS, ('gr_satellites', 'rtl_fm'), _cubesat, read_cubesat,
+         group='Weather balloons and satellites', spots=((145.8, 146), (435, 438)), options=(ROOM,), keep=20000),     # one packet can take 200 lines, and a pass has many
     Tool('meters', 'Water and heat meters', 'wmbusmeters', 'Reads the meters that it hears. You can give a meter a name, or the '
          'key that it needs.', 'wmbusmeters', (
              ('868.95 MHz', ('868625000', '-s')),
@@ -1412,6 +1521,9 @@ def fresh(t: Tool, line: str, where: str, heard: dict[str, float], shown: Result
     return None if found and repeats(found, heard, now) else found
 
 
+LONGEST = 7000                                      # characters in a line of the log. A large packet of a satellite fits
+
+
 class Tools:
     def __init__(self, conf: dict[str, Any], write: Callable[[], None], dongles: Dongles, scans: Scans, live: str, data: Path):
         self.conf, self.write, self.dongles, self.scans, self.live, self.data = conf, write, dongles, scans, live, data
@@ -1518,7 +1630,7 @@ class Tools:
 
     def describe(self, t: Tool) -> dict[str, Any]:
         return {'id': t.id, 'title': t.title, 'program': t.program, 'what': t.what, 'flag': t.flag, 'freqs': [f[0] for f in t.freqs],
-                'port': t.port, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'bands': t.bands, 'results': bool(t.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': self.pictures.runs(self.now) if t.finish else None, 'waits': self.id == t.id and self.used != self.wanted(t),
+                'port': t.port, 'keep': t.keep, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'bands': t.bands, 'results': bool(t.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': self.pictures.runs(self.now) if t.finish else None, 'waits': self.id == t.id and self.used != self.wanted(t),
                 'own': t.own and {'raster': t.own.raster, 'most': t.own.most, 'width': t.own.width, 'hint': t.own.hint, 'span': t.own.span, 'ranges': t.ranges()},
                 'options': [{'key': o.key, 'label': o.label, 'hint': o.hint, 'choices': [c[:2] for c in o.choices]} for o in t.options], **self.config(t)}
 
@@ -1527,7 +1639,7 @@ class Tools:
             with self.lock:
                 self.count += 1
                 now = time.strftime('%H:%M:%S')
-                self.logs[self.last].append((self.count, now, text[:500]))
+                self.logs[self.last].append((self.count, now, text if len(text) <= LONGEST else text[:LONGEST] + ' ... (cut off)'))
                 if found:
                     self.found[self.last].append((self.count, now, found))
 
@@ -1566,7 +1678,7 @@ class Tools:
                 raise Busy('A scan is using the dongle.')
             self.id, self.last, self.resume, self.serial = t.id, t.id, True, d.serial
             self.used, self.kind = self.wanted(t), self.heard_as(t)
-            self.logs[t.id], self.found[t.id] = deque(maxlen=500), deque(maxlen=500)
+            self.logs[t.id], self.found[t.id] = deque(maxlen=t.keep), deque(maxlen=500)
             self.ending.clear()
             if self.holds:
                 self.scans.hold()
