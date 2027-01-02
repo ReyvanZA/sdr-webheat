@@ -72,3 +72,4 @@
 | 2027-01-01 | Acceptance tester | Voice scanner: on a locked frequency, a call after a silence started with a loud bang |
 | 2027-01-01 | Reviewer | Meters on 169 MHz: with very large scan steps, a pager on 169.65 MHz could have been suggested as a meter. That change to the suggestions was taken out |
 | 2027-01-02 | Reviewer | A button of the signal index could make the page forget a meter key or dongle that was filled in but not saved yet |
+| 2027-01-02 | Reviewer | Amateur pagers: a line break in the news glued two words together, German letters came out as brackets, and a part for the other spelling of the decoder never ran and was wrong |

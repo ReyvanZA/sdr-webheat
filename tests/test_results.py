@@ -62,6 +62,27 @@ class Pagers(unittest.TestCase):
         many = tools.pager_result(HEAD + ' '.join('00010000%d' % i for i in range(5)) + '|ALN|Hello', '466.075 MHz')
         self.assertEqual((many.cells[0].text, many.details[0][0]), ('5 pagers', 'Pagers'))
 
+    def test_pagers_of_radio_amateurs(self):
+        where = tools.TOOLS['pagers'].freqs[1][0]
+        self.assertEqual(pager('POCSAG1200: Address:  123456  Function: 3  Alpha:   N0CALL: P 1 Hello', where),
+                         {'Pager': '0123456', 'Message': 'N0CALL: P 1 Hello', 'Kind': 'Text'}, 'not read as a call-out')
+        # the network sends its news with each letter one further in the alphabet, after two characters for the pager itself. Names of groups have three
+        for line, number, message, kind in (('Address:    4520  Function: 3  Alpha:   #!Fybnqmf!ofxt;!21;41<NUL>', '0004520', 'Example news: 10:30', 'News'),
+                                            ('Address:    4520  Function: 3  Alpha:    !Fybnqmf', '0004520', 'Example', 'News'),
+                                            ('Address:    4520  Function: 3  Alpha:   #!Mjof!pof<VT>g~s!Tusb<DEL>f', '0004520', 'Line one für Straße', 'News'),
+                                            ('Address:  123456  Function: 3  Alpha:   N0CALL: Gr}~e', '0123456', 'N0CALL: Grüße', 'Text'),
+                                            ('Address:    4512  Function: 3  Alpha:   1#*Xfbuifs', '0004512', 'Weather', 'Name of a news group'),
+                                            ('Address:    4520  Function: 3  Alpha:   #!', '0004520', 'No text', 'News'),
+                                            ('Address:    4520  Function: 3 ', '0004520', 'No text, only a beep', 'Beep')):
+            for place in (where, '439.9875 MHz'):
+                r = tools.pager_result('POCSAG1200: ' + line, place)
+                self.assertEqual({c.head: c.text for c in r.cells}, {'Pager': number, 'Message': message, 'Kind': kind}, line)
+        self.assertEqual(r.details, ())
+        news = 'POCSAG1200: Address:    4520  Function: 3  Alpha:   #!Fybnqmf'
+        self.assertEqual(tools.pager_result(news, where).details, (('As received', news),))
+        self.assertEqual(pager(HEAD + '000100001|ALN|[x]', '466.075 MHz')['Message'], '[x]', 'no German letters elsewhere')
+        self.assertEqual(pager(news, '466.075 MHz')['Message'], '#!Fybnqmf', 'only in this network')
+
     def test_a_message_to_very_many_pagers_is_whole(self):
         line = HEAD + ' '.join('%09d' % n for n in range(250)) + '|ALN|P 1 BXX-01 Example Lane'
         self.assertEqual(dict(tools.pager_result(line, CALL_OUTS).details)['As received'], line)

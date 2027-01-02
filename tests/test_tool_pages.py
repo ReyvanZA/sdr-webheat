@@ -170,6 +170,8 @@ class Settings(unittest.TestCase):
             a.ask('tool/stop', {})
             a.ask('tool/config', {'id': 'pagers', 'freq': 0})          # back to the list
             self.assertIn('-f 169.65M', started(a, 'pagers', 'rtl_fm'))
+            self.assertEqual(a.ask('tool/config', {'id': 'pagers', 'freq': 1})[0], 200)
+            self.assertIn('-f 439.9875M', started(a, 'pagers', 'rtl_fm'), 'the pagers of radio amateurs')
 
     def test_a_frequency_that_cannot_work_is_refused_and_changes_nothing(self):
         with App() as a:
