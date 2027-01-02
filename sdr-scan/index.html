@@ -659,9 +659,9 @@ function menu() {   // a tab with the name of a tool. Its list has the tools tha
 }
 $('tdrop').addEventListener('beforetoggle', e => { if (e.newState !== 'open') return; const b = $('tmenu').getBoundingClientRect(), d = $('tdrop'); d.style.minWidth = b.width + 'px'; d.style.top = b.bottom + 4 + 'px'; d.style.left = Math.max(8, Math.min(b.left, innerWidth - Math.max(b.width, 290) - 8)) + 'px'; });
 let wish = {};   // the frequencies that the next tool page is opened for
-async function openTool(id, pick, at) {   // the fields hold one tool, so ask before another one takes them. pick: what to choose there, see How in guide.py
+async function openTool(id, pick, range) {   // the fields hold one tool, so ask before another one takes them. pick: what to choose there, see How in guide.py
   if (dirty && !light && form !== id) { if (await ask('Leave without saving?', ['You changed the configuration of ' + toolOf(form).program + '.'], 'Leave without saving', 'Go back') !== 'yes') { go('tool=' + form); return; } dirty = false; }
-  wish = {id, at}; picking = pick ? {id, pick} : null; go('tool=' + id); if (at() === id && !$('vtool').hidden) drawTool();
+  wish = {id, at: range}; picking = pick ? {id, pick} : null; go('tool=' + id); if (at() === id && !$('vtool').hidden) drawTool();
 }
 function card({t, f}) {
   const c = el('section', undefined, 'card' + (t.id === T.running ? ' on' : '') + (f && f.rank ? ' fit' : '')), b = el('div', undefined, 'bar'), o = el('button', 'Open'); o.setAttribute('aria-label', 'Open ' + t.program); o.onclick = () => openTool(t.id, '', focusOn && [focusOn.range]); b.append(o);
