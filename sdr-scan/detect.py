@@ -54,17 +54,16 @@ def around(z: Any, n: Any, p: Any) -> Any:
     return np.stack([np.interp(np.arange(W), at, r) for r in b]).astype(np.float32)
 
 def floor(f: Any, z: Any) -> Any:
-    """Noise floor at each frequency. Of each MHz the quietest tenth counts, and of all MHz up to REACH away on one side the lowest fifth.
+    """Noise floor at each frequency. Of each MHz the quietest tenth counts, and of all MHz up to REACH away on one side the lowest twentieth.
     The noise of a receiver can rise and stay high, so the highest of the two sides is the floor: only what drops again on both sides is a signal.
-    It is never higher than the lowest fifth close by, or a signal just before such a rise would not count.
+    It is never higher than the MHz itself, or a signal just before such a rise would not count.
     Near an end of the scan, the side with too little takes the first or last MHz up to LEAST, so that a signal there still has something to stand out from."""
     at, start = np.unique(np.floor(f / 1e6), return_index=True)
     low = np.array([np.percentile(p, 10) for p in np.split(z, start[1:])])
     n = len(low)
-    def fifth(i: int, j: int) -> float:
-        return float(np.percentile(low[max(0, i):j], 20))
-    b = [min(max(fifth(i - REACH, max(i + 1, LEAST)), fifth(min(i, n - LEAST), i + REACH + 1)), fifth(min(i - LEAST // 2, n - LEAST), max(i + LEAST // 2 + 1, LEAST)))
-         for i in range(n)]
+    def side(i: int, j: int) -> float:
+        return float(np.percentile(low[max(0, i):j], 5))
+    b = [min(low[i], max(side(i - REACH, max(i + 1, LEAST)), side(min(i, n - LEAST), i + REACH + 1))) for i in range(n)]
     return np.interp(f, (at + .5) * 1e6, b).astype(np.float32)
 
 def quiet(z: Any, n: Any) -> Any:

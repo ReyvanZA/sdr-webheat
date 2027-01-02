@@ -171,6 +171,7 @@ class Scanner(threading.Thread):
         self.air = -1             # the dongle of the scan that runs now
         self.taken: Any = lambda: -1   # the dongle that a tool uses now
         self.known: dict[str, Any] = {}   # map: (times, what the page shows)
+        self.failed: dict[str, list[int]] = {}   # list of signals: the limits that it could not be made with
         self.msg = ''
         self.retry = 0.0
         self.conf: dict[str, Any] = {'daily': False, 'paused': '', 'next': dict(BANDS['0'], comment=''), 'today': None, 'date': ''}
@@ -588,12 +589,15 @@ class Scanner(threading.Thread):
                 out.with_suffix('.json').unlink(missing_ok=True)
             self.tidy()
 
-    def detect(self, raw: Any) -> None:
+    def detect(self, raw: Any, made: float | None = None) -> None:
+        """Lists the signals of a log. made: the time that the list keeps, so that an old scan does not become the newest."""
         r = subprocess.run([sys.executable, str(HERE / 'detect.py'), str(raw), '--limits=%d:%d' % tuple(self.dongles.limits)] + clip(raw), stdout=subprocess.PIPE)
         if r.returncode == 0 and r.stdout.strip() not in (b'', b'null'):
             SIGS.mkdir(exist_ok=True)
             tmp = SIGS / (raw.name[:-7] + '.tmp')
             tmp.write_bytes(r.stdout)
+            if made is not None:
+                os.utime(tmp, (made, made))
             tmp.replace(tmp.with_suffix('.json'))
 
     def renew(self, f: Path) -> None:
@@ -601,10 +605,11 @@ class Scanner(threading.Thread):
         if f.exists() and json.loads(f.read_text()).get('limits') != self.dongles.limits:
             with self.drawing:        # one at a time, for the memory; and a log does not move while it is read
                 src = self.logs(f.stem + '.png')
-                if src and json.loads(f.read_text()).get('limits') != self.dongles.limits:
-                    was = f.stat().st_mtime
-                    self.detect(src[0])
-                    os.utime(f, (was, was))     # the newest scan stays the newest
+                if src and json.loads(f.read_text()).get('limits') != self.dongles.limits != self.failed.get(f.name):
+                    self.failed[f.name] = self.dongles.limits       # until it works. A log that cannot be read is not tried at every look
+                    self.detect(src[0], f.stat().st_mtime)
+                    if json.loads(f.read_text()).get('limits') == self.failed[f.name]:
+                        del self.failed[f.name]
 
     def renew_all(self) -> None:
         """Also the lists that nobody opens: signals() compares with them."""

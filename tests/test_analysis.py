@@ -84,6 +84,27 @@ class Analysis(unittest.TestCase):
             self.assertAlmostEqual(self.ask(a, 'Test_1', 122, 124)['floor'], -19.8, delta=.5)       # just before the rise it is still low
             self.assertAlmostEqual(dab['floor'], -10.8, delta=.5)
 
+    def test_noise_that_rises_at_once_is_no_signal_and_masts_near_the_edge_are(self):
+        with App() as a:
+            self.put(a, 'Test_1', DAY, 30, lambda i: False, lo=70, hi=230, extra=lambda mhz: 9 * (mhz > 134))
+            for lo in (132, 133, 134, 135, 136, 137):
+                r = self.ask(a, 'Test_1', lo, lo + 1)
+                self.assertEqual((r['steady'], r['share']), (False, 0), lo)
+            self.put(a, 'Test_2', DAY, 30, lambda i: False, lo=790, hi=822, extra=lambda mhz: 20 * any(c + .5 < mhz < c + 9.5 for c in (791, 801, 811)))
+            self.assertEqual([self.ask(a, 'Test_2', lo + 1, lo + 9)['share'] for lo in (791, 801, 811)], [1, 1, 1])
+
+    def test_a_log_that_cannot_be_read_is_not_tried_again_and_again(self):
+        with App() as a:
+            (a.data / 'signals').mkdir(exist_ok=True)
+            self.put(a, 'Test_1', DAY, 30, lambda i: False)
+            (a.data / 'kept' / 'Test_1.csv.gz').write_bytes(b'broken')
+            old = json.dumps({'sweeps': 30, 'start': str(DAY), 'end': str(DAY), 'lo': 430, 'hi': 470, 'step': .1, 'signals': []})
+            (a.data / 'signals' / 'Test_1.json').write_text(old)
+            for _ in range(3):
+                self.assertEqual(a.ask('signals/Test_1.png')[1]['sweeps'], 30)      # the old list stays
+            self.assertEqual((a.data / 'signals' / 'Test_1.json').read_text(), old)
+            self.assertLessEqual((a.data / 'app.log').read_text().count('Traceback'), 1)
+
     def test_a_signal_at_the_end_of_a_scan_stands_out(self):
         with App() as a:
             self.put(a, 'Test_1', DAY, 30, lambda i: False, lo=430, hi=470, extra=lambda mhz: 20 * (mhz < 434) + 20 * (mhz > 467))
