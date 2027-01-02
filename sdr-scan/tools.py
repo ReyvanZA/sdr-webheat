@@ -409,7 +409,7 @@ def _orbcomm(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list
 
 
 def _inmarsat(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
-    return [[sys.executable, str(Path(__file__).with_name('inmarsat.py')), str(tmp), f[1], f[0], str(d.index), *_satdump(d, s)]]
+    return [[sys.executable, str(Path(__file__).with_name('satmessages.py')), str(tmp), f[1], f[0], str(d.index), *_satdump(d, s)]]
 
 
 def _aero(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:

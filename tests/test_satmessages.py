@@ -11,7 +11,7 @@ import numpy as np
 from helper import ROOT, App
 
 sys.path.insert(0, str(ROOT / 'sdr-scan'))
-import inmarsat  # noqa: E402
+import satmessages  # noqa: E402
 import known  # noqa: E402
 import tools  # noqa: E402
 
@@ -32,9 +32,9 @@ def log(a):
 
 
 def signal(off, speed, db, seconds=1):
-    n, r = inmarsat.RATE * seconds, np.random.default_rng(2)
-    x = np.repeat(r.choice([-1, 1], n * speed // inmarsat.RATE + 1), inmarsat.RATE // speed + 1)[:n] * np.exp(2j * np.pi * (inmarsat.OFF + off) / inmarsat.RATE * np.arange(n))
-    level = (10 ** (db / 10) * 2 * 100 * speed / inmarsat.RATE) ** .5
+    n, r = satmessages.RATE * seconds, np.random.default_rng(2)
+    x = np.repeat(r.choice([-1, 1], n * speed // satmessages.RATE + 1), satmessages.RATE // speed + 1)[:n] * np.exp(2j * np.pi * (satmessages.OFF + off) / satmessages.RATE * np.arange(n))
+    level = (10 ** (db / 10) * 2 * 100 * speed / satmessages.RATE) ** .5
     return (np.stack([x.real, x.imag], 1) * level + r.normal(127.4, 10, (n, 2))).clip(0, 255).astype(np.uint8).tobytes()
 
 
@@ -146,13 +146,13 @@ class Again(unittest.TestCase):
         a, b = self.A, self.B
         for before, now, want in (([a], [a], False), ([a], [b, a], True), ([a], [], True), ([a, b], [a], False), ([b, a], [a], True), ([a], [a, a], True), ([], [], False), ([], [a], True)):
             before, now = ([(str(i), *x) for i, x in enumerate(dongles)] for dongles in (before, now))
-            self.assertEqual(inmarsat.moved(before, now, '0'), want, (before, now))
+            self.assertEqual(satmessages.moved(before, now, '0'), want, (before, now))
 
     def test_it_never_looks_with_a_dongle_that_took_the_number(self):
         lists = iter([[('0', *self.A)], [('0', *self.A)], [('0', *self.B), ('1', *self.A)]])
-        with mock.patch.object(inmarsat, 'listed', lambda: next(lists)), mock.patch.object(inmarsat, 'look', return_value=None) as look, mock.patch.object(inmarsat.signal, 'signal'), mock.patch('builtins.print'):
+        with mock.patch.object(inmarsat, 'listed', lambda: next(lists)), mock.patch.object(inmarsat, 'look', return_value=None) as look, mock.patch.object(satmessages.signal, 'signal'), mock.patch('builtins.print'):
             with self.assertRaisesRegex(SystemExit, 'unplugged or moved'):
-                inmarsat.main('/x', 'inmarsat_std_c', 1537700000, '0', ['--bias', 'true'])
+                satmessages.main('/x', 'inmarsat_std_c', 1537700000, '0', ['--bias', 'true'])
         self.assertEqual(look.call_count, 1)
 
     def test_it_looks_again_when_the_signal_is_gone(self):
@@ -179,18 +179,18 @@ class Speed(unittest.TestCase):
 class Find(unittest.TestCase):
     def test_it_finds_a_signal_beside_its_channel(self):
         for off, speed, db in ((0, 1200, 8), (-1700, 1200, 6), (2200, 600, 8), (1500, 5250, 8)):
-            found = inmarsat.find(signal(off, speed, db), speed)
+            found = satmessages.find(signal(off, speed, db), speed)
             self.assertIsNotNone(found, (off, speed))
             self.assertLess(abs(found[0] - off), 120, (off, speed))
 
     def test_noise_a_thin_line_and_nothing_are_no_signal(self):
-        noise = np.random.default_rng(3).normal(127.4, 10, inmarsat.RATE * 2)
-        tone = np.exp(2j * np.pi * inmarsat.OFF / inmarsat.RATE * np.arange(inmarsat.RATE))
+        noise = np.random.default_rng(3).normal(127.4, 10, satmessages.RATE * 2)
+        tone = np.exp(2j * np.pi * satmessages.OFF / satmessages.RATE * np.arange(satmessages.RATE))
         line = noise + np.stack([tone.real, tone.imag], 1).ravel() * 5
-        for speed in inmarsat.WIDTH.values():
+        for speed in satmessages.WIDTH.values():
             for name, data in (('noise', noise), ('line', line)):
-                self.assertIsNone(inmarsat.find(data.clip(0, 255).astype(np.uint8).tobytes(), speed), (name, speed))
-        self.assertIsNone(inmarsat.find(b'', 1200))
+                self.assertIsNone(satmessages.find(data.clip(0, 255).astype(np.uint8).tobytes(), speed), (name, speed))
+        self.assertIsNone(satmessages.find(b'', 1200))
 
 
 class Files(unittest.TestCase):
@@ -202,7 +202,7 @@ class Files(unittest.TestCase):
             (folder / '2.json').write_text('{"plane_reg": ')
             (folder / '3.json').write_text('[]')
             (folder / '4.json').write_text('{"message": "NO SENDER"}')
-            m = inmarsat.Messages(Path(d))
+            m = satmessages.Messages(Path(d))
             self.assertEqual(m.take(), [{'aircraft': 'N0CALL', 'label': 'H1', 'text': 'TEST'}])
             self.assertEqual(sorted(f.name for f in folder.iterdir()), ['2.json', '3.json', '4.json'], 'they may not be ready')
             for f in folder.iterdir():
