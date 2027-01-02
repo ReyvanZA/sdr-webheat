@@ -20,12 +20,12 @@ Click a band or a signal in the table on the map page, and then **Analyse**. You
 
 | Part | What it shows |
 | --- | --- |
-| Time on air | How much of the scanned time a signal was heard, for each 15 or 30 minutes, 1, 3 or 6 hours of the day |
+| Time on air | How much of the scanned time a signal was heard, for each 15 or 30 minutes, 1, 3 or 6 hours of the day. In a band, a strip at the top shows when constant signals such as DAB were on, and the bars are the other signals |
 | Strength | The average and peak level for the same parts of the day, with a line for the noise floor: the quiet level of this band, without signals |
 | On and off | Each time that it was heard, how long it lasted and how long it was silent before |
 | Likely match | What this part of the spectrum is mostly used for, and the tools that may fit |
 
-Striped parts of the day were not scanned, or only for a small part. Busiest and quietest leave out blocks that were hardly scanned. In a band, signals that are there most of the time are left out of the time on air, and the page says how much of the band they take. One line of the map is the smallest piece of time, so a shorter transmission can be missed, or look longer than it was.
+Striped parts of the day were not scanned, or only for a small part. Busiest and quietest leave out blocks that were hardly scanned. In a band, signals that are there most of the time are shown apart, as **Constant signals**: always on, or for which part of the time, and how much of the band they take. Busiest, quietest, the bars, and On and off are then about the other signals. One line of the map is the smallest piece of time, so a shorter transmission can be missed, or look longer than it was.
 
 ## Signal index
 

@@ -55,10 +55,19 @@ class Analysis(unittest.TestCase):
             both = self.ask(a, 'Test_1', 445, 446.2)        # the carrier is in it, and is left out
             self.assertEqual((sum(b[1] for b in both['blocks'] if b), both['steady']), (600, False))
             self.assertGreater(both['share'], 0)
+            self.assertEqual([b[4] for b in both['blocks'] if b], [900] * 4)            # but the page can say that it is always on
             alone = self.ask(a, 'Test_1', 445, 445.1)
             self.assertEqual((sum(b[1] for b in alone['blocks'] if b), alone['steady'], alone['count'], alone['times'][0][5]), (3600, True, 1, True))
+            self.assertEqual(sum(b[4] for b in alone['blocks'] if b), 0)                # nothing was left out
             empty = self.ask(a, 'Test_1', 440, 442)
+            self.assertEqual(sum(b[4] for b in empty['blocks'] if b), 0)
             self.assertEqual((empty['count'], empty['times']), (0, []))
+
+    def test_a_constant_signal_that_stops_is_not_always_on(self):
+        with App() as a:    # a station that is off in the last quarter of an hour
+            self.put(a, 'Test_1', DAY, 120, lambda i: i < 105)
+            r = self.ask(a, 'Test_1', 445.9, 448)
+            self.assertEqual(([b[4] for b in r['blocks'] if b], r['steady'], r['count']), ([900] * 7 + [0], False, 0))
 
     def test_each_band_has_its_own_noise_floor(self):
         with App() as a:    # the noise is 9 dB higher from 430 MHz on, and a block of masts is 15 dB above that
