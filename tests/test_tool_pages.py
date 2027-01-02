@@ -203,6 +203,8 @@ class Settings(unittest.TestCase):
                 ('ships', 'width', '192', 'AIS-catcher', '-a 192K'), ('pagers', 'kind', 'flex', 'multimon-ng', '-a FLEX - END'), ('voice', 'kind', 'dmr', 'dsd-fme', '-fs'), ('rds', 'names', 'america', 'redsea', '-u'))
         with App() as a:
             for name, key, value, program, part in want:
+                first = next(o.choices[0][0] for o in tools.TOOLS[name].options if o.key == key)
+                self.assertEqual(a.ask('tool/config', {'id': name, 'options': {key: first}})[0], 200)
                 self.assertNotIn(part, started(a, name, program) + ' END', 'not unless you choose it')
                 self.assertEqual(a.ask('tool/config', {'id': name, 'options': {key: value}})[0], 200)
                 self.assertIn(part, started(a, name, program) + ' END')
@@ -221,6 +223,21 @@ class Settings(unittest.TestCase):
             t = tool(a, 'rtl433')
             self.assertEqual((t['freq'], t['mhz'], t['gain'], t['listens']), (1, [], '', '868.3 MHz'))
             self.assertIn('-f 868.3M -s 1024k -g 29.7', started(a, 'rtl433', 'rtl_433'))
+
+    def test_settings_of_a_band_are_choices_of_that_tool(self):
+        for t in tools.TOOLS.values():
+            for low, high, key, value in t.bands:
+                self.assertLess(low, high)
+                self.assertIn(value, [v for o in t.options if o.key == key for v, _, _ in o.choices], t.id)
+
+    def test_a_tool_that_was_never_set_up_starts_with_what_its_makers_advise(self):
+        with App() as a:
+            def ships():
+                t = next(t for t in a.ask('tool')[1]['tools'] if t['id'] == 'ships')
+                return t['gain'], t['chosen']
+            self.assertEqual(ships(), ('', {'agc': 'on', 'width': '192'}))
+            a.ask('tool/config', {'id': 'ships', 'freq': 0, 'gain': '', 'options': {'agc': 'off', 'width': 'auto'}})
+            self.assertEqual(ships(), ('', {'agc': 'off', 'width': 'auto'}), 'what someone chose stays')
 
     def test_every_advice_is_a_choice_of_that_tool_and_never_a_risk(self):
         for t in tools.TOOLS.values():

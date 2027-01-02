@@ -52,6 +52,22 @@ class Guide(unittest.TestCase):
                 if own:
                     self.assertTrue(t.hears(float(own[1])), (name, t.id))
 
+    def test_a_button_of_the_index_chooses_the_frequency_of_that_signal(self):
+        for name, h in guide.GUIDE.items():
+            many = {x for x in SIGNALS[name].tools if len(tools.TOOLS[x].freqs) > 1 or tools.TOOLS[x].own or tools.TOOLS[x].advice and x != 'webrx'}
+            self.assertEqual(set(h.pick), many, name)
+            for x, want in h.pick.items():
+                t = tools.TOOLS[x]
+                if want == guide.OWN_MHZ:
+                    self.assertIsNotNone(t.own, (name, x))
+                elif want != guide.KEEP:
+                    label = next((label for label, _ in t.freqs if label.startswith(want)), '')
+                    self.assertTrue(label, (name, x))
+                    mhz = [float(n) for n in re.findall(r'\d+(?:\.\d+)?', label) if float(n) > 24]      # the rest is SF7 and 4G
+                    near = 1 if x == 'masts' else .05
+                    hit = any(lo - near <= n <= hi + near for n in mhz for lo, hi in SIGNALS[name].at) or len(mhz) == 2 and any(mhz[0] <= lo <= mhz[1] for lo, _ in SIGNALS[name].at)
+                    self.assertTrue(hit, (name, x, label))
+
     def test_the_voice_scanner_has_the_ranges_that_it_names(self):
         labels = ' '.join(label for label, _ in tools.TOOLS['scanner'].freqs)
         for name, h in guide.GUIDE.items():

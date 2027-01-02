@@ -1,6 +1,6 @@
 """How to listen to each signal of the index: mode, bandwidth and what else to set. The names are those in known.py.
 
-The live receiver gets its numbers from OpenWebRX+ itself: owrx/modes.py for the modes, and its bookmarks for how far below a data signal to tune.
+The numbers for OpenWebRX+ come from its own code: owrx/modes.py for the modes, and its bookmarks for how far below a data signal to tune.
 """
 from typing import NamedTuple
 
@@ -8,12 +8,15 @@ from typing import NamedTuple
 class How(NamedTuple):
     mode: str
     width: str                                      # bandwidth: how wide to set the filter
-    live: str = ''                                  # what else to set in the live receiver
+    live: str = ''                                  # what else to set in OpenWebRX+
     tool: str = ''                                  # what to set in the decoder of this app
     scan: str = ''                                  # what to set in the voice scanner
     other: str = ''                                 # how to receive it with a program outside this app, when the app has no tool for it
+    pick: dict[str, str] = {}                       # for each decoder, what its button in the index fills in: the start of a frequency in its list, OWN_MHZ, or KEEP
+                                                    # a tool with outputs gets KEEP: the page finds the output and the frequency itself
 
 
+OWN_MHZ, KEEP = 'own', ''                           # a frequency that someone fills in, and what was saved before. KEEP is for a choice that depends on the place
 SSB, FM, AIR = '2.7 kHz', '12.5 kHz', '8 kHz'
 BELOW = 'Tune 1 kHz below the frequency in the list, so that the tone is at 1 kHz, where the decoder listens.'
 ROUND = 'You can leave the filter wider. If you make it narrow, keep 1 kHz in the middle of it.'
@@ -44,7 +47,7 @@ GUIDE = {
     'Time signals': How('AM', AIR, 'For RWM, on 4.996, 9.996 and 14.996 MHz, choose CW.'),
     'Aircraft over the ocean, voice': How('USB', SSB, 'Tune to exactly the frequency of the channel.'),
     'Aircraft over the ocean, data (HFDL)': How('USB', '3 kHz', 'Choose HFDL. Tune to exactly the frequency of the channel.',
-                                                'Turn on direct sampling for the dongle in Settings. Choose 8 or 10 MHz to start, 11 MHz and higher by day, and 6 MHz and lower at night. Gain does nothing with direct sampling.'),
+                                                'Turn on direct sampling for the dongle in Settings. Choose 8 or 10 MHz to start, 11 MHz and higher by day, and 6 MHz and lower at night. Gain does nothing with direct sampling.', pick={'hfdl': KEEP}),
     'Military aircraft, shortwave': How('USB', SSB),
     'Search and rescue, shortwave': How('USB', SSB),
     'Amateur 80 m': How('LSB', SSB, LOWER),
@@ -65,7 +68,7 @@ GUIDE = {
     'Amateur 15 m': How('USB', SSB, MORSE),
     'Amateur 12 m': How('USB', SSB, MORSE),
     'CB radio': How('NFM', AIR, 'The channels are 10 kHz apart. Some people use AM or USB (2.7 kHz).',
-        scan='Choose 26.965 to 27.405 MHz. It plays FM. For AM, choose it at Kind of sound.'),
+        scan='Choose 26.965 to 27.405 MHz. It plays FM. For AM, choose it at Kind of sound.', pick={'scanner': '26.965 to 27.405 MHz'}),
     'CB radio, British channels': How('NFM', AIR, 'The channels are 10 kHz apart.'),
     'Amateur 10 m': How('USB', SSB, 'Above 29.5 MHz choose NFM, 12.5 kHz wide.'),
     # ---- 30 to 137 MHz
@@ -76,73 +79,73 @@ GUIDE = {
     'Amateur 4 m': How('NFM', FM, 'For far contacts around 70.2 MHz, choose USB, 2.7 kHz wide.'),
     'Land mobile, 4 m band': How('NFM', FM),
     'Runway marker beacons': How('AM', AIR, 'Tune to 75 MHz.'),
-    'FM radio': How('WFM', '150 to 200 kHz', 'Stations are on steps of 0.1 MHz.', 'Choose the station as the frequency. It must come in well, because the text (RDS) needs a stronger signal than the sound.'),
-    'Navigation beacons (VOR)': How('AM', '22 kHz', '', 'Choose the channel of a beacon as the frequency. To hear only its Morse code in another program, 8 kHz is enough.'),
+    'FM radio': How('WFM', '150 to 200 kHz', 'Stations are on steps of 0.1 MHz.', 'Choose the station as the frequency. It must come in well, because the text (RDS) needs a stronger signal than the sound.', pick={'rds': KEEP}),
+    'Navigation beacons (VOR)': How('AM', '22 kHz', '', 'Choose the channel of a beacon as the frequency. To hear only its Morse code in another program, 8 kHz is enough.', pick={'navigation': KEEP}),
     'Air traffic control, voice': How('AM', AIR, 'Channels in Europe are 8.33 kHz apart, so tune in small steps. Set the squelch just above the noise.',
-        scan='Choose 118 to 137 MHz.'),
+        scan='Choose 118 to 137 MHz.', pick={'scanner': '118 to 137 MHz'}),
     'Aircraft emergency channel': How('AM', AIR, 'Set the squelch just above the noise: it is silent most of the time.',
-        scan='Choose 118 to 137 MHz for 121.5 MHz. For 243 MHz, choose 225 to 380 MHz. To hear only this channel, press Lock when it stops there.'),
-    'Aircraft messages (ACARS)': How('AM', '12 kHz', 'Choose ACARS. ' + DATA, 'Choose the channels of Europe or America. Own frequencies: at most 8, within 2 MHz.'),
-    'Aircraft data link (VDL2)': How('Data (D8PSK)', '25 kHz', 'Choose VDL2. ' + DATA, 'Start with 136.975 MHz. The gain that its maker advises is about 40 dB.'),
+        scan='Choose 118 to 137 MHz for 121.5 MHz. For 243 MHz, choose 225 to 380 MHz. To hear only this channel, press Lock when it stops there.', pick={'scanner': '118 to 137 MHz'}),
+    'Aircraft messages (ACARS)': How('AM', '12 kHz', 'Choose ACARS. ' + DATA, 'Choose the channels of Europe or America. Own frequencies: at most 8, within 2 MHz.', pick={'acars': KEEP}),
+    'Aircraft data link (VDL2)': How('Data (D8PSK)', '25 kHz', 'Choose VDL2. ' + DATA, 'Start with 136.975 MHz. The gain that its maker advises is about 40 dB.', pick={'vdl2': '136.975 MHz'}),
     # ---- 137 to 174 MHz
-    'Weather satellites, pictures (Meteor)': How('Data (QPSK)', '150 kHz', '', 'Choose the output "Weather pictures", 137.9 or 137.1 MHz, and the standard kind of signal (72k). You need an aerial with a free view of the sky, such as a V-shaped dipole.'),
+    'Weather satellites, pictures (Meteor)': How('Data (QPSK)', '150 kHz', '', 'Choose the output "Weather pictures", 137.9 or 137.1 MHz, and the standard kind of signal (72k). You need an aerial with a free view of the sky, such as a V-shaped dipole.', pick={'satellites': KEEP}),
     'Military and land mobile, 138 to 144 MHz': How('AM', AIR, 'Two-way radio on the ground uses NFM, 12.5 kHz wide.'),
     'Space radar GRAVES': How('USB', SSB, 'Tune 1 kHz below it, to 143.049 MHz. You then hear each meteor as a tone.'),
     'Amateur 2 m': How('NFM', FM, 'For far contacts around 144.3 MHz, choose USB, 2.7 kHz wide. ' + DIGITAL, OWN,
-        scan='Choose 144 to 146 MHz.'),
-    'Amateur radio positions (APRS)': How('NFM', FM, 'Choose Packet. ' + DATA, 'Choose 144.8 MHz in Europe, or 144.39 MHz in North America.'),
+        scan='Choose 144 to 146 MHz.', pick={'scanner': '144 to 146 MHz', 'voice': OWN_MHZ}),
+    'Amateur radio positions (APRS)': How('NFM', FM, 'Choose Packet. ' + DATA, 'Choose 144.8 MHz in Europe, or 144.39 MHz in North America.', pick={'aprs': KEEP}),
     'Space station, amateur radio': How('NFM', '16 kHz', 'Choose Packet on 145.825 MHz, and SSTV with FM for pictures. The frequency shifts up to 3.5 kHz during a pass.'),
     'Amateur satellites': How('NFM, USB or CW', '16 kHz in NFM, 2.7 kHz in USB', 'It differs for each satellite. The frequency shifts during a pass: up to 3.5 kHz on 145 MHz and 10 kHz on 435 MHz. Keep retuning in USB and CW.'),
     'Land mobile, 2 m band': How('NFM', FM, 'Set the squelch just above the noise. For digital voice, choose DMR or NXDN instead.', OWN,
-        scan='Choose 146 to 156 MHz. For 162 to 174 MHz, choose Own range.'),
-    'Pagers, other channels': How('NFM', FM, '', 'Choose Own frequency and fill in the channel. Leave Kind of messages on FLEX and POCSAG.'),
+        scan='Choose 146 to 156 MHz. For 162 to 174 MHz, choose Own range.', pick={'scanner': '146 to 156 MHz', 'voice': OWN_MHZ}),
+    'Pagers, other channels': How('NFM', FM, '', 'Choose Own frequency and fill in the channel. Leave Kind of messages on FLEX and POCSAG.', pick={'pagers': OWN_MHZ}),
     'Ships and ports, voice': How('NFM', '16 kHz', 'Channels are 25 kHz apart. Set the squelch just above the noise.',
-        scan='Choose 156 to 162 MHz.'),
-    'Distress calls nearby, data (DSC)': How('NFM', '16 kHz', 'You hear the calls as short rasps. The DSC decoder of the live receiver is only for the slower calls on shortwave.'),
-    'Ship positions (AIS)': How('NFM', '12.5 to 25 kHz', 'Choose AIS. ' + DATA, 'It hears both channels at the same time. Start with gain on Automatic, RTL AGC on, and a tuner bandwidth of 192 kHz.'),
+        scan='Choose 156 to 162 MHz.', pick={'scanner': '156 to 162 MHz'}),
+    'Distress calls nearby, data (DSC)': How('NFM', '16 kHz', 'You hear the calls as short rasps. The DSC decoder of OpenWebRX+ is only for the slower calls on shortwave.'),
+    'Ship positions (AIS)': How('NFM', '12.5 to 25 kHz', 'Choose AIS. ' + DATA, 'It hears both channels at the same time. Start with gain on Automatic, RTL AGC on, and a tuner bandwidth of 192 kHz.', pick={'ships': '161.975'}),
     'Weather radio, North America': How('NFM', '16 kHz', 'Channels are 25 kHz apart.'),
-    'Emergency service pagers': How('NFM', FM, 'Choose Page. ' + DATA, 'Choose 169.65 MHz, and leave Kind of messages on FLEX and POCSAG.'),
+    'Emergency service pagers': How('NFM', FM, 'Choose Page. ' + DATA, 'Choose 169.65 MHz, and leave Kind of messages on FLEX and POCSAG.', pick={'pagers': '169.65 MHz'}),
     'Wireless microphones and hearing aids': How('WFM', '100 to 200 kHz', 'Use NFM for hearing aids with a narrow signal.'),
     # ---- 174 to 470 MHz
     'Digital radio (DAB+)': How('DAB', '1.5 MHz', 'Tune to the middle of a block, such as 174.928 MHz for block 5A. The profile needs a sample rate of at least 2.048 MHz.'),
     'Military aircraft': How('AM', AIR, 'Channels are 25 kHz apart. Set the squelch just above the noise.',
-        scan='Choose 225 to 380 MHz. For 380 to 400 MHz, choose Own range, and AM at Kind of sound.'),
+        scan='Choose 225 to 380 MHz. For 380 to 400 MHz, choose Own range, and AM at Kind of sound.', pick={'scanner': '225 to 380 MHz'}),
     'Military satellites': How('NFM', '16 to 25 kHz', 'You need an aerial with a free view of the sky.'),
-    'Remotes and tyre sensors, 315 MHz': How('Data (OOK or FSK)', '250 kHz', '', 'Choose Own frequency and fill in 315.'),
-    'Alarm sensors, 345 MHz': How('Data (OOK)', '250 kHz', '', 'Choose Own frequency and fill in 345.'),
-    'Weather balloons': How('NFM', '12.5 kHz, or 25 kHz for the types M10 and M20', '', 'It searches the whole band and finds the type by itself. Fill in a frequency of your own only when you know where a balloon is.'),
+    'Remotes and tyre sensors, 315 MHz': How('Data (OOK or FSK)', '250 kHz', '', 'Choose 315 MHz.', pick={'rtl433': '315 MHz'}),
+    'Alarm sensors, 345 MHz': How('Data (OOK)', '250 kHz', '', 'Choose 345 MHz.', pick={'rtl433': '345 MHz'}),
+    'Weather balloons': How('NFM', '12.5 kHz, or 25 kHz for the types M10 and M20', '', 'It searches the whole band and finds the type by itself. Fill in a frequency of your own only when you know where a balloon is.', pick={'sondes': '400.05 to 406 MHz'}),
     'Emergency beacons (406 MHz)': How('Data (phase modulation)', '3 kHz for each channel', '', 'It scans the whole band, so there is nothing to choose. It works only with one dongle.'),
     'Land mobile, 70 cm band': How('NFM', FM, 'Set the squelch just above the noise. For digital voice, choose DMR or NXDN instead.', OWN,
-        scan='Choose 440 to 470 MHz. For 406 to 430 MHz, choose Own range.'),
+        scan='Choose 440 to 470 MHz. For 406 to 430 MHz, choose Own range.', pick={'scanner': '440 to 470 MHz', 'voice': OWN_MHZ}),
     'Amateur 70 cm': How('NFM', FM, 'For far contacts around 432.2 MHz, choose USB, 2.7 kHz wide. ' + DIGITAL, OWN,
-        scan='Choose 430 to 440 MHz.'),
-    'Sensors and remotes, 433 MHz': How('Data (OOK or FSK)', '250 kHz', 'Choose ISM on 433.92 MHz. ' + DATA, 'Choose 433.92 MHz. Start with gain on Automatic. If you miss a sensor, try another choice at Finding signals.'),
-    'LoRa positions, 433 MHz': How('LoRa, SF12', '125 kHz', '', 'Choose APRS positions, 433.775 MHz. ' + LORA),
-    'Amateur pagers (DAPNET)': How('NFM', FM, 'Choose Page. ' + DATA, 'Choose 439.9875 MHz, and leave Kind of messages on FLEX and POCSAG.'),
+        scan='Choose 430 to 440 MHz.', pick={'scanner': '430 to 440 MHz', 'voice': '433.45 MHz'}),
+    'Sensors and remotes, 433 MHz': How('Data (OOK or FSK)', '250 kHz', 'Choose ISM on 433.92 MHz. ' + DATA, 'Choose 433.92 MHz. Start with gain on Automatic. If you miss a sensor, try another choice at Finding signals.', pick={'rtl433': '433.92 MHz'}),
+    'LoRa positions, 433 MHz': How('LoRa, SF12', '125 kHz', '', 'Choose APRS positions, 433.775 MHz. ' + LORA, pick={'lora': 'APRS positions'}),
+    'Amateur pagers (DAPNET)': How('NFM', FM, 'Choose Page. ' + DATA, 'Choose 439.9875 MHz, and leave Kind of messages on FLEX and POCSAG.', pick={'pagers': '439.9875 MHz'}),
     'Walkie-talkies (PMR446)': How('NFM', FM, 'The channels are 12.5 kHz apart, from 446.00625 MHz. For digital ones, choose DMR.',
                                    'Choose one of the 16 channels. Digital walkie-talkies use DMR without a base station or dPMR: choose that as the kind of signal.',
-        scan='Choose 446 to 446.2 MHz.'),
+        scan='Choose 446 to 446.2 MHz.', pick={'scanner': '446 to 446.2 MHz', 'voice': '446.00625 MHz'}),
     'Radios on board ships': How('NFM', FM,
-        scan='Choose 440 to 470 MHz.'),
+        scan='Choose 440 to 470 MHz.', pick={'scanner': '440 to 470 MHz'}),
     'Walkie-talkies, North America (FRS and GMRS)': How('NFM', '12.5 to 20 kHz',
-        scan='Choose 440 to 470 MHz.'),
+        scan='Choose 440 to 470 MHz.', pick={'scanner': '440 to 470 MHz'}),
     # ---- 470 MHz to 1.8 GHz
     'Wireless microphones, TV band': How('WFM', '100 to 200 kHz', 'Digital microphones only give noise.'),
-    '700 MHz mobile, masts': How('Data (4G)', '5 to 20 MHz for each network', '', MASTS),
-    '800 MHz mobile, masts': How('Data (4G)', '5 to 20 MHz for each network', '', MASTS),
+    '700 MHz mobile, masts': How('Data (4G)', '5 to 20 MHz for each network', '', MASTS, pick={'masts': '4G around 700 MHz'}),
+    '800 MHz mobile, masts': How('Data (4G)', '5 to 20 MHz for each network', '', MASTS, pick={'masts': '4G around 800 MHz'}),
     'Cordless headphones': How('WFM', '150 kHz'),
     'Small devices, 863 to 870 MHz': How('Data (FSK, OOK or LoRa)', '25 to 250 kHz', 'Choose ISM on 868.3 MHz for sensors. ' + DATA),
     'Sensors, 868 MHz': How('Data (FSK)', '250 kHz to 1 MHz', 'Choose ISM on 868.3 MHz. ' + DATA,
-                            'Choose 868.3 MHz. The tool then listens 1 MHz wide. If you miss a sensor, choose "Adapts, and other detector for 868 MHz sensors" at Finding signals.'),
-    'LoRaWAN': How('LoRa, SF7 to SF12', '125 kHz', '', 'Choose 868.1 MHz, SF7 for sensors nearby or SF12 for those far away. ' + LORA),
-    'Water and heat meters': How('Data (FSK)', '250 kHz', '', 'Choose 868.95 MHz. Start with gain on Automatic.'),
-    'Meshtastic': How('LoRa, SF11 for LongFast, SF9 for MediumFast', '250 kHz', '', 'Choose LongFast first, because that is what Meshtastic starts with. ' + LORA),
-    'Sensors and meters, North America': How('Data (OOK or FSK)', '250 kHz to 1 MHz', '', 'Choose Own frequency and fill in 915. The tool then listens 1 MHz wide.'),
-    'Railway (GSM-R), masts': How('Data (GSM)', '200 kHz for each channel', '', 'Choose Railway (GSM-R). The tool goes through all channels by itself.'),
-    '900 MHz mobile, masts': How('Data (GSM)', '200 kHz for each channel', '', 'Choose 2G. The tool goes through all channels by itself.'),
-    'Aircraft positions (ADS-B)': How('Data (pulses)', '2 MHz', 'Choose ADSB on 1090 MHz. The profile needs a sample rate of 2.4 MHz.', 'Only 1090 MHz, so there is no frequency to choose. Turn on Gain that adapts.'),
+                            'Choose 868.3 MHz. The tool then listens 1 MHz wide. If you miss a sensor, choose "Adapts, and other detector for 868 MHz sensors" at Finding signals.', pick={'rtl433': '868.3 MHz'}),
+    'LoRaWAN': How('LoRa, SF7 to SF12', '125 kHz', '', 'Choose 868.1 MHz, SF7 for sensors nearby or SF12 for those far away. ' + LORA, pick={'lora': 'LoRaWAN, 868.1 MHz, short range'}),
+    'Water and heat meters': How('Data (FSK)', '250 kHz', '', 'Choose 868.95 MHz. Start with gain on Automatic.', pick={'meters': '868.95 MHz'}),
+    'Meshtastic': How('LoRa, SF11 for LongFast, SF9 for MediumFast', '250 kHz', '', 'Choose LongFast first, because that is what Meshtastic starts with. ' + LORA, pick={'lora': 'Meshtastic LongFast'}),
+    'Sensors and meters, North America': How('Data (OOK or FSK)', '250 kHz to 1 MHz', '', 'Choose 915 MHz. The tool then listens 1 MHz wide.', pick={'rtl433': '915 MHz'}),
+    'Railway (GSM-R), masts': How('Data (GSM)', '200 kHz for each channel', '', 'Choose Railway (GSM-R). The tool goes through all channels by itself.', pick={'masts': 'Railway'}),
+    '900 MHz mobile, masts': How('Data (GSM)', '200 kHz for each channel', '', 'Choose 2G. The tool goes through all channels by itself.', pick={'masts': '2G'}),
+    'Aircraft positions (ADS-B)': How('Data (pulses)', '2 MHz', 'Choose ADSB on 1090 MHz. The profile needs a sample rate of 2.4 MHz.', 'Only 1090 MHz, so there is no frequency to choose. Turn on Gain that adapts.', pick={'aircraft': '1090 MHz'}),
     'Amateur 23 cm': How('NFM', FM, 'For far contacts around 1296.2 MHz, choose USB, 2.7 kHz wide.'),
-    '1400 MHz mobile, masts': How('Data (4G)', '5 to 20 MHz for each network', '', MASTS),
+    '1400 MHz mobile, masts': How('Data (4G)', '5 to 20 MHz for each network', '', MASTS, pick={'masts': '4G around 1400 MHz'}),
     # ---- without a tool in this app
     'Radar over the horizon': How('AM', '10 to 40 kHz', other=RADAR),
     'Radar for sea currents': How('USB', SSB, other='The whole signal is 25 to 150 kHz wide. In USB you hear a part of it, as a tone that sweeps past again and again.'),
@@ -153,8 +156,8 @@ GUIDE = {
     'Model aircraft': How('Data (FM pulses)', '10 kHz', other='Channels are 10 kHz apart. In NFM you hear a steady buzz.'),
     'Wind radar': How('Data (radar pulses)', '0.5 to 3 MHz', other=RADAR),
     'Runway guidance (ILS)': How('AM', AIR, other='Channels are 50 kHz apart below 112 MHz, and 150 kHz apart above 328 MHz. You hear a low hum of 90 and 150 Hz and, below 112 MHz, the name of the runway in Morse code. Tune exactly, because a decoder compares the two tones.'),
-    'Orbcomm satellites': How('Data (PSK)', '10 kHz for each channel', '', 'Choose the output "Which Orbcomm satellites pass". It listens to all channels at the same time. A V-shaped dipole outside, with a clear view of the sky, is enough.'),
-    'Gas and water meters, 169 MHz': How('Data (FSK)', FM, '', 'Choose 169.41 MHz and the others in that line. The tool listens to all six channels at once. Meters send only now and then, so leave it on for hours.'),
+    'Orbcomm satellites': How('Data (PSK)', '10 kHz for each channel', '', 'Choose the output "Which Orbcomm satellites pass". It listens to all channels at the same time. A V-shaped dipole outside, with a clear view of the sky, is enough.', pick={'satellites': KEEP}),
+    'Gas and water meters, 169 MHz': How('Data (FSK)', FM, '', 'Choose 169.41 MHz and the others in that line. The tool listens to all six channels at once. Meters send only now and then, so leave it on for hours.', pick={'meters': '169.41'}),
     'Alarm buttons and hearing aids, 169 MHz': How('Data (FSK)', FM, other='Alarm buttons are on 169.48 and 169.59 MHz, and send only when someone presses them or as a test. Hearing aids are between those two, and can be up to 50 kHz wide.'),
     'Emergency services (TETRA)': How('Data (TETRA)', '25 kHz', other='Channels are 25 kHz apart. Tune to the middle of a channel that is always on the air: that is a mast. A decoder shows the network and the mast, and no voice.'),
     'TETRA of companies': How('Data (TETRA)', '25 kHz', other='Channels are 25 kHz apart. Tune to the middle of a channel that is always on the air: that is a mast.'),
@@ -184,13 +187,13 @@ GUIDE = {
     'Radio astronomy, 1400 MHz': How('Noise', '1 to 2 MHz', other=QUIET),
     'Fixed links, 1.4 GHz': How('Data (PSK or QAM)', '25 kHz to 3.5 MHz', other='There is nothing to listen to. A steady block on a scan, always equally strong, can be one.'),
     'Satellite phones and internet, down': How('Data (PSK or QAM)', '31 to 200 kHz for each channel', other=SKY + 'These satellites stay in one place, so point the aerial once. Calls are encrypted.'),
-    'Safety messages for ships (Inmarsat-C)': How('USB', '4 kHz', '', 'Choose the output "Safety messages for ships", and the satellite that you can see from where you are. ' + SKY + 'The satellite stays in one place, so aim the aerial once. A new warning can take a few hours to come.'),
-    'Aircraft messages by satellite (Inmarsat Aero)': How('USB', '1 to 2 kHz for slow channels, 10.5 kHz for fast ones', '', 'Choose the output "Messages for aircraft", and a channel of the satellite that you can see from where you are. ' + SKY + 'Start with 10500 bit/s: those channels are the busiest. Try another channel when nothing comes.'),
+    'Safety messages for ships (Inmarsat-C)': How('USB', '4 kHz', '', 'Choose the output "Safety messages for ships", and the satellite that you can see from where you are. ' + SKY + 'The satellite stays in one place, so aim the aerial once. A new warning can take a few hours to come.', pick={'satellites': KEEP}),
+    'Aircraft messages by satellite (Inmarsat Aero)': How('USB', '1 to 2 kHz for slow channels, 10.5 kHz for fast ones', '', 'Choose the output "Messages for aircraft", and a channel of the satellite that you can see from where you are. ' + SKY + 'Start with 10500 bit/s: those channels are the busiest. Try another channel when nothing comes.', pick={'satellites': KEEP}),
     'GPS, Galileo, GLONASS and BeiDou': How('Data (PSK)', '2 MHz for GPS', other=SKY + 'Tune to 1575.42 MHz with a sample rate of at least 2 MHz. An active GPS aerial needs power over the cable.'),
     'Iridium satellites': How('Data (PSK)', '31.5 kHz for each channel', other=SKY + 'Record as wide as you can around 1626 MHz, where the alerts to phones and pagers are. The sample rate must be a multiple of 100 kHz.'),
     'Satellite phones, up': How('Data (PSK)', '31 to 200 kHz for each channel', other=PHONE),
     'Radio astronomy, 1660 MHz': How('Noise', '1 to 2 MHz', other=QUIET),
-    'Weather satellites, 1.7 GHz': How('Data (PSK)', '2 to 4.5 MHz', '', 'Choose the output "Weather pictures", and 1700 MHz for Meteor or 1701.3 MHz for MetOp. Put an amplifier and filter for this band at the dish. MetOp is wider than an RTL-SDR can take in, so it needs a stronger signal.'),
+    'Weather satellites, 1.7 GHz': How('Data (PSK)', '2 to 4.5 MHz', '', 'Choose the output "Weather pictures", and 1700 MHz for Meteor or 1701.3 MHz for MetOp. Put an amplifier and filter for this band at the dish. MetOp is wider than an RTL-SDR can take in, so it needs a stronger signal.', pick={'satellites': KEEP}),
     '1800 MHz mobile, phones': How('Data (GSM, 4G or 5G)', '200 kHz for GSM, 5 to 20 MHz for the others', other=PHONE),
     'Wireless microphones, 1.8 GHz': How('WFM', '100 to 200 kHz', other='Digital microphones only give noise.'),
 }

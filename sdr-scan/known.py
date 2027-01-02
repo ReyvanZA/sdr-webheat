@@ -4,7 +4,7 @@ from typing import NamedTuple
 RADIO, AIR, SEA, SPACE, HAM = 'Radio and TV', 'Aircraft', 'Ships', 'Satellites', 'Amateur radio'
 SMALL, PHONE, LAND, ALERT = 'Sensors and small devices', 'Phones and networks', 'Two-way radio', 'Pagers and emergency'
 ARMY, SCIENCE = 'Military and radar', 'Time and science'
-LISTEN = ('webrx',)                                 # the live receiver
+LISTEN = ('webrx',)                                 # OpenWebRX+
 VOICES = ('scanner', 'webrx')                       # people who talk, in AM or FM
 
 # Tools for what the app does not read itself: where each one runs, and its official page. The page only links to them
@@ -62,14 +62,14 @@ def on(*mhz: float) -> tuple[tuple[float, float], ...]:
 
 INDEX = (
     # ---- 500 kHz to 30 MHz
-    Known('Ship navigation warnings (NAVTEX)', SEA, on(.518, 4.2095), 'Weather and safety messages for ships, as text. Choose NAVTEX or SITOR-B in the live receiver.', LISTEN),
+    Known('Ship navigation warnings (NAVTEX)', SEA, on(.518, 4.2095), 'Weather and safety messages for ships, as text. Choose NAVTEX or SITOR-B in OpenWebRX+.', LISTEN),
     Known('Navigation beacons for aircraft (NDB)', AIR, ((.5, .5265),), 'Simple beacons that repeat two or three letters in Morse code. Most are below 500 kHz.', LISTEN),
     Known('AM radio (medium wave)', RADIO, ((.5265, 1.6065),), 'Radio stations in AM. After dark you can hear stations from other countries.', LISTEN),
     Known('Coast radio and fishing buoys', SEA, ((1.6065, 1.81), (2, 2.3), (2.498, 2.85)), 'Voice between ships and the coast, and radio buoys on fishing nets.', LISTEN),
     Known('Pirate radio', RADIO, ((1.6065, 1.71), (6.2, 6.4)), 'Hobby stations with music. Mostly in the evening and at weekends.', LISTEN),
     Known('Amateur 160 m', HAM, ((1.81, 2),), 'Voice, Morse code and data of radio amateurs. Best at night.', LISTEN),
     Known('Distress calls of ships, voice', SEA, on(2.182, 4.125, 6.215, 8.291, 12.29, 16.42), 'Voice channels for distress and safety at sea.', LISTEN),
-    Known('Distress calls of ships, data (DSC)', SEA, on(2.1875, 4.2075, 6.312, 8.4145, 12.577, 16.8045), 'Short digital calls that set off an alarm on other ships. Choose DSC in the live receiver.', LISTEN),
+    Known('Distress calls of ships, data (DSC)', SEA, on(2.1875, 4.2075, 6.312, 8.4145, 12.577, 16.8045), 'Short digital calls that set off an alarm on other ships. Choose DSC in OpenWebRX+.', LISTEN),
     Known('Shortwave radio', RADIO, ((2.3, 2.495), (3.2, 3.4), (3.9, 4), (4.75, 4.995), (5.005, 5.06), (5.9, 6.2), (7.2, 7.45), (9.4, 9.9), (11.6, 12.1), (13.57, 13.87), (15.1, 15.83), (17.48, 17.9),
           (18.9, 19.02), (21.45, 21.85), (25.67, 26.1)), 'International radio stations in AM, and a few in digital radio (DRM).', LISTEN),
     Known('Time signals', SCIENCE, ((2.5, 2.5), (4.995, 5.005), *on(9.996, 10, 14.996, 15, 20, 25)), 'Stations such as WWV (America) and RWM (Russia) that send the exact time as ticks.', LISTEN),
@@ -81,10 +81,10 @@ INDEX = (
           'Voice and coded data of air forces. The American network calls on 8.992 and 11.175 MHz.', LISTEN),
     Known('Search and rescue, shortwave', ALERT, on(3.023, 5.68), 'Shared channels for aircraft and ships in a search.', LISTEN),
     Known('Amateur 80 m', HAM, ((3.5, 3.8),), 'Voice, Morse code and data of radio amateurs. By day about a hundred kilometres, at night all of Europe.', LISTEN),
-    Known('FT8, short digital contacts', HAM, on(1.84, 3.573, 5.357, 7.074, 10.136, 14.074, 18.1, 21.074, 24.915, 28.074, 50.313, 144.174), 'Radio amateurs exchange call signs in turns of 15 seconds. Choose FT8 in the live receiver.', LISTEN, links=('PSK Reporter', 'rtlsdr-ft8d', 'WSJT-X')),
-    Known('WSPR beacons', HAM, on(1.8366, 3.5686, 7.0386, 10.1387, 14.0956, 18.1046, 21.0946, 24.9246, 28.1246, 50.293, 144.489), 'Very weak beacons of radio amateurs, which show how far you can receive. Choose WSPR in the live receiver.', LISTEN, links=('rtlsdr-wsprd', 'PSK Reporter', 'WSJT-X')),
-    Known('Weather maps for ships (fax)', SEA, on(2.6185, 3.855, 4.61, 7.88, 8.04, 11.0865, 13.8825), 'Weather maps as pictures, from Hamburg and from Northwood in England. Choose FAX in the live receiver.', LISTEN, links=('fldigi',)),
-    Known('Weather reports as text (RTTY)', SEA, on(4.583, 7.646, 10.1008, 11.039, 14.4673), 'The German weather service sends reports for ships. Choose RTTY in the live receiver: 50 baud, 450 Hz.', LISTEN, links=('fldigi',)),
+    Known('FT8, short digital contacts', HAM, on(1.84, 3.573, 5.357, 7.074, 10.136, 14.074, 18.1, 21.074, 24.915, 28.074, 50.313, 144.174), 'Radio amateurs exchange call signs in turns of 15 seconds. Choose FT8 in OpenWebRX+.', LISTEN, links=('PSK Reporter', 'rtlsdr-ft8d', 'WSJT-X')),
+    Known('WSPR beacons', HAM, on(1.8366, 3.5686, 7.0386, 10.1387, 14.0956, 18.1046, 21.0946, 24.9246, 28.1246, 50.293, 144.489), 'Very weak beacons of radio amateurs, which show how far you can receive. Choose WSPR in OpenWebRX+.', LISTEN, links=('rtlsdr-wsprd', 'PSK Reporter', 'WSJT-X')),
+    Known('Weather maps for ships (fax)', SEA, on(2.6185, 3.855, 4.61, 7.88, 8.04, 11.0865, 13.8825), 'Weather maps as pictures, from Hamburg and from Northwood in England. Choose FAX in OpenWebRX+.', LISTEN, links=('fldigi',)),
+    Known('Weather reports as text (RTTY)', SEA, on(4.583, 7.646, 10.1008, 11.039, 14.4673), 'The German weather service sends reports for ships. Choose RTTY in OpenWebRX+: 50 baud, 450 Hz.', LISTEN, links=('fldigi',)),
     Known('Ships, shortwave', SEA, ((4, 4.438), (6.2, 6.525), (8.1, 8.815), (12.23, 13.2), (16.36, 17.41), (18.78, 18.9), (19.68, 19.8), (22, 22.855), (25.07, 25.21), (26.1, 26.175)), 'Voice and data between ships and coast stations far away.', LISTEN),
     Known('The Buzzer', ARMY, on(4.625), 'A Russian station that buzzes day and night, with a spoken message now and then.', LISTEN, links=('Priyom',)),
     Known('Fixed links, military and embassies', ARMY, ((2.495, 2.498), (3.155, 3.2), (3.8, 3.9), (4, 4.063), (4.438, 4.65), (5.06, 5.45), (5.73, 5.9), (6.765, 7), (7.45, 8.1), (9.04, 9.4), (9.9, 9.995), (10.15, 11.175), (11.4, 11.6), (12.1, 12.23),
@@ -97,7 +97,7 @@ INDEX = (
     Known('Amateur 30 m', HAM, ((10.1, 10.15),), 'Only Morse code and data.', LISTEN),
     Known('Contactless cards and labels (RFID)', SMALL, ((13.553, 13.567),), 'Readers for bank cards, door passes and phones (NFC). You only see a steady line: it reaches a few metres.', links=('NFC Laboratory', 'OnAir')),
     Known('Amateur 20 m', HAM, ((14, 14.35),), 'Radio amateurs from all over the world, mostly by day.', LISTEN),
-    Known('Amateur pictures (SSTV)', HAM, on(3.73, 7.165, 14.23, 21.34, 28.68, 144.5), 'Radio amateurs send a photo in one or two minutes. Choose SSTV in the live receiver.', LISTEN, links=('QSSTV',)),
+    Known('Amateur pictures (SSTV)', HAM, on(3.73, 7.165, 14.23, 21.34, 28.68, 144.5), 'Radio amateurs send a photo in one or two minutes. Choose SSTV in OpenWebRX+.', LISTEN, links=('QSSTV',)),
     Known('Beacons of the amateur beacon network', HAM, on(14.1, 18.11, 21.15, 24.93, 28.2), 'Eighteen stations around the world take turns with Morse code. They show which parts of the world come in now.', LISTEN),
     Known('Amateur 17 m', HAM, ((18.068, 18.168),), 'Radio amateurs far away, by day.', LISTEN),
     Known('Amateur 15 m', HAM, ((21, 21.45),), 'Radio amateurs far away, by day when the sun is active.', LISTEN),
@@ -145,7 +145,7 @@ INDEX = (
     Known('Alarm buttons and hearing aids, 169 MHz', SMALL, ((169.475, 169.8125),), 'Alarm buttons for elderly people, and microphones that send to hearing aids.', links=('Universal Radio Hacker',)),
     Known('Wireless microphones and hearing aids', SMALL, ((173.965, 216),), 'Microphones on stages and in churches. They share the band with DAB+.', LISTEN),
     # ---- 174 to 470 MHz
-    Known('Digital radio (DAB+)', RADIO, ((174, 240),), 'Many stations together in blocks of 1.5 MHz. Choose DAB in the live receiver.', LISTEN, links=('welle.io',)),
+    Known('Digital radio (DAB+)', RADIO, ((174, 240),), 'Many stations together in blocks of 1.5 MHz. Choose DAB in OpenWebRX+.', LISTEN, links=('welle.io',)),
     Known('Military aircraft', ARMY, ((225, 400),), 'Voice of air forces in AM, and data that hops between frequencies.', VOICES),
     Known('Military satellites', SPACE, ((240, 270),), 'Old satellites that repeat whatever they hear. You can find voice and music of pirates on them.', LISTEN),
     Known('Remotes and tyre sensors, 315 MHz', SMALL, ((314.8, 315.2),), 'Car keys, garage doors and tyre sensors in North America and Japan.', ('rtl433',)),

@@ -77,3 +77,4 @@
 | 2027-01-02 | Reviewer | Amateur pagers: a line break in the news glued two words together, German letters came out as brackets, and a part for the other spelling of the decoder never ran and was wrong |
 | 2027-01-02 | The owner, on the real server | SatDump could not write to the home folder of the user that runs the app, because that user was older than the app. The tests and the installations in the checks always had a home folder that worked |
 | 2027-01-02 | Reviewer | Orbits of satellites: a list that was cut off halfway replaced the good one for a day, and Stop could take 20 seconds |
+| 2027-01-02 | Reviewer | A button of the signal index could make the page forget a meter key or dongle that was filled in but not saved yet |
