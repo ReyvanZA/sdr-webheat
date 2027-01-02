@@ -32,7 +32,6 @@ SITES = {
     'QSSTV': (DESKTOP, 'https://www.qsl.net/on4qz/qsstv'),
     'Radio JOVE': (DESKTOP, 'https://radiojove.gsfc.nasa.gov'),
     'renard-phy': (CONSOLE, 'https://github.com/Jeija/renard-phy'),
-    'rtl-wmbus': (CONSOLE, 'https://github.com/xaelsouth/rtl-wmbus'),
     'RTLSDR-Airband': (CONSOLE, 'https://github.com/rtl-airband/RTLSDR-Airband'),
     'rtlsdr-ft8d': (CONSOLE, 'https://github.com/Guenael/rtlsdr-ft8d'),
     'rtlsdr-wsprd': (CONSOLE, 'https://github.com/Guenael/rtlsdr-wsprd'),
@@ -144,7 +143,8 @@ INDEX = (
     Known('Ship positions (AIS)', SEA, on(161.975, 162.025), 'Each ship sends its name, place, speed and destination.', ('ships', 'webrx')),
     Known('Weather radio, North America', RADIO, ((162.4, 162.55),), 'Spoken weather reports, day and night.', LISTEN),
     Known('Emergency service pagers', ALERT, on(169.65), 'Call-outs of fire services, ambulances and police, as text. Not every country uses this channel.', ('pagers', 'webrx')),
-    Known('Meters and alarms, 169 MHz', SMALL, ((169.4, 169.8125),), 'Gas and water meters that reach far, alarm buttons for elderly people, and hearing aids.', links=('rtl-wmbus', 'OnAir')),
+    Known('Gas and water meters, 169 MHz', SMALL, ((169.4, 169.475),), 'Meters that reach far (wireless M-Bus), on six channels. Some countries use them a lot, and others hardly.', ('meters',)),
+    Known('Alarm buttons and hearing aids, 169 MHz', SMALL, ((169.475, 169.8125),), 'Alarm buttons for elderly people, and microphones that send to hearing aids.', links=('Universal Radio Hacker',)),
     Known('Wireless microphones and hearing aids', SMALL, ((173.965, 216),), 'Microphones on stages and in churches. They share the band with DAB+.', LISTEN),
     # ---- 174 to 470 MHz
     Known('Digital radio (DAB+)', RADIO, ((174, 240),), 'Many stations together in blocks of 1.5 MHz. Choose DAB in the live receiver.', LISTEN, links=('welle.io',)),
