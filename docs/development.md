@@ -22,6 +22,7 @@ The tests use a simulated dongle. The rules for changes are in [CLAUDE.md](../.c
 | `sdr-scan/guide.py` | How to listen to each signal of the index: mode, bandwidth and settings |
 | `sdr-scan/dongles.py` | Finds the dongles, and keeps their settings safe |
 | `sdr-scan/tools.py` | Starts and stops the tools |
+| `sdr-scan/outputs.py` | Deletes old files that the tools saved. A new tool that saves files adds its folder to `FOLDERS` there |
 | `sdr-scan/listen.py` | The voice scanner: finds who talks, and makes the sound |
 | `sdr-scan/channels.py` | The fixed channels: runs RTLSDR-Airband, and passes on its sound and who talks |
 | `sdr-scan/recordings.py` | The recordings of the fixed channels: the list, and deleting what is too old |

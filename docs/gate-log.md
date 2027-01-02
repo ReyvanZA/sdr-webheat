@@ -70,3 +70,6 @@
 | 2027-01-01 | Reviewer | Voice scanner: after Next, the page could show the previous frequency again for a moment, so Skip could hit the wrong channel. And a squelch that was changed while the tool waited for the dongle was lost |
 | 2027-01-01 | Reviewer | Voice scanner: after Stop, the last second of a call stayed in the browser and played at the next Start |
 | 2027-01-01 | Acceptance tester | Voice scanner: on a locked frequency, a call after a silence started with a loud bang |
+| 2027-01-01 | Reviewer | Meters on 169 MHz: with very large scan steps, a pager on 169.65 MHz could have been suggested as a meter. That change to the suggestions was taken out |
+| 2027-01-02 | Reviewer | Fixed channels: recordings went at once on a disk that the raw logs keep between 2 and 3 GB |
+| 2027-01-02 | Acceptance tester | Fixed channels: the list of recordings moved under the mouse when a call ended, and a frequency that came from the voice scanner was lost after a reload |

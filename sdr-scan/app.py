@@ -21,6 +21,7 @@ from dongles import Dongles, NotSure, judge
 from guide import guide
 from known import index
 from recordings import Recordings
+from outputs import Outputs
 from tools import Busy, Tools
 from updates import Updates
 HERE = Path(__file__).resolve().parent
@@ -848,6 +849,7 @@ class Web(BaseHTTPRequestHandler):
                 return self.reply(200, judge(str(q['key']), q['value']))
             elif self.path == '/settings':
                 SCAN.dongles.save(q)
+                OUTPUTS.soon.set()
                 return self.reply(200, self.settings())
             elif self.path == '/updates':
                 UPDATES.turn(q['on'])
@@ -933,10 +935,13 @@ if __name__ == '__main__':
         (VIEWS / v).mkdir(parents=True, exist_ok=True)
     SCAN = Scanner()
     TOOLS = Tools(SCAN.conf, SCAN.save, SCAN.dongles, SCAN, LIVE, DATA)
-    RECORDINGS = Recordings(DATA / 'recordings', TOOLS.hours)
+    RECORDINGS = Recordings(DATA / 'recordings')
     SCAN.taken = lambda: TOOLS.using
     UPDATES = Updates(SCAN.conf, SCAN.save)
+    OUTPUTS = Outputs(DATA, lambda: SCAN.dongles.outputs, lambda: TOOLS.now)
+    SCAN.dongles.older = OUTPUTS.older
     SCAN.start()
     UPDATES.start()
     RECORDINGS.start()
+    OUTPUTS.start()
     ThreadingHTTPServer(('', PORT), Web).serve_forever()

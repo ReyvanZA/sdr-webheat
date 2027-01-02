@@ -1,4 +1,4 @@
-"""The calls that the fixed channels tool recorded, one MP3 file for each. It deletes those that are older than you chose.
+"""The calls that the fixed channels tool recorded, one MP3 file for each. outputs.py deletes the old ones.
 
 Everything about a call is in the name of its file, so there is no list to keep: the frequency in Hz, the name of the channel, and
 when it began, in UTC. The name of the channel is written in letters that fit in any file name.
@@ -11,7 +11,7 @@ import threading
 import time
 from calendar import timegm
 from pathlib import Path
-from typing import Any, Callable, NamedTuple
+from typing import Any, NamedTuple
 
 FILE = re.compile(r'(\d{1,10})_([A-Za-z0-9_-]{1,170})_(\d{8}_\d{6})(?:-\d{1,3})?\.mp3')
 LEFT = 600                          # seconds without a change after which an unfinished file is a leftover
@@ -56,11 +56,10 @@ def length(f: Path) -> float:
 class Recordings:
     # bytes. The logs of the scans can fill a disk until 2 GB is free. So with less than FREE, there is ROOM for recordings, and with less than LAST for none
     FREE, ROOM, LAST = 3e9, 1e9, 1.5e9
-    EVERY = 60                      # seconds between two looks at what is too old
+    EVERY = 60                      # seconds between two looks
 
-    def __init__(self, folder: Path, hours: Callable[[], int]):
-        """hours: how long a recording stays."""
-        self.folder, self.hours = folder, hours
+    def __init__(self, folder: Path):
+        self.folder = folder
         self.lengths: dict[str, float] = {}
 
     def start(self) -> None:
@@ -92,8 +91,8 @@ class Recordings:
         calls = self.calls()
         sizes = {c.file: (self.folder / c.file).stat() for c in calls}
         used = sum(x.st_size for x in sizes.values())
-        for c in reversed(calls):                   # the oldest first. What counts is when a recording ended
-            if now - sizes[c.file].st_mtime > self.hours() * 3600 or self.crowded(used):
+        for c in reversed(calls):                   # the oldest first
+            if self.crowded(used):
                 (self.folder / c.file).unlink(missing_ok=True)
                 used -= sizes[c.file].st_size
 
@@ -132,6 +131,6 @@ class Recordings:
         mine = [c for c in every if not name or c.name == name]
         there = {c.file for c in every}
         self.lengths = {k: v for k, v in list(self.lengths.items()) if k in there}
-        return {'total': len(mine), 'names': sorted({c.name for c in every}, key=str.lower), 'hours': self.hours(), 'crowded': self.crowded(self.used(every)), 'calls': [
+        return {'total': len(mine), 'names': sorted({c.name for c in every}, key=str.lower), 'crowded': self.crowded(self.used(every)), 'calls': [
             {'file': c.file, 'name': c.name, 'mhz': c.hz / 1e6, 'at': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(c.at)), 'seconds': round(self.seconds(c), 1), 'download': c.download()}
             for c in mine[:most]]}

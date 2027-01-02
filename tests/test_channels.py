@@ -82,7 +82,7 @@ class Settings(unittest.TestCase):
     def test_the_largest_list_fits_in_one_request(self):
         with App() as a:
             rows = [channel('%02d' % i + 'é' * 28, 118.00833 + i * .1) for i in range(16)]
-            body = json.dumps({'id': 'channels', 'dongle': '00000001', 'freq': 0, 'mhz': [], 'gain': '29.7', 'options': {'keep': '720'}, 'channels': rows, 'seen': [c['mhz'] for c in rows]}, ensure_ascii=False).encode()
+            body = json.dumps({'id': 'channels', 'dongle': '00000001', 'freq': 0, 'mhz': [], 'gain': '29.7', 'options': {}, 'channels': rows, 'seen': [c['mhz'] for c in rows]}, ensure_ascii=False).encode()
             self.assertLess(len(body), 4000)
             self.assertEqual(save(a, rows[:8])[0], 200)
             self.assertEqual(a.ask('tool/config', body.replace(json.dumps([c['mhz'] for c in rows]).encode(), json.dumps([c['mhz'] for c in rows[:8]]).encode()).replace(b'00000001', b''))[0], 200)
@@ -229,39 +229,22 @@ class InTheApp(unittest.TestCase):
             a.until(lambda: any('stopped by itself' in x for x in log(a)), 'the message')
             self.assertIn('Failed to open rtlsdr device #0.', log(a))
 
-    def test_how_long_recordings_stay_works_without_a_restart(self):
+    def test_other_channels_need_a_restart(self):
         with App() as a:
-            self.assertEqual(mine(a)['chosen'], {'keep': '24'}, '24 hours, unless you choose something else')
             save(a, THREE)
             a.ask('tool/start', {'id': 'channels'})
-            self.assertEqual(a.ask('tool/config', {'id': 'channels', 'options': {'keep': '72'}})[0], 200)
-            self.assertEqual((mine(a)['waits'], listing(a)['hours'], mine(a)['channels']), (False, 72, THREE))
-            self.assertEqual(a.ask('tool/config', {'id': 'channels', 'options': {'keep': '0'}})[0], 400)
+            self.assertFalse(mine(a)['waits'])
             save(a, THREE[:2], [c['mhz'] for c in THREE])
-            self.assertTrue(mine(a)['waits'], 'other channels need one')
+            self.assertTrue(mine(a)['waits'])
 
 
 class Kept(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp()) / 'recordings'
-        self.hours = 24
-        self.r = recordings.Recordings(self.folder, lambda: self.hours)
+        self.r = recordings.Recordings(self.folder)
 
     def names(self):
         return [c['name'] for c in self.r.describe(99)['calls']]
-
-    def test_only_what_is_older_than_you_chose_goes(self):
-        for name, age in (('New', 60), ('Almost', 23.9 * 3600), ('Old', 24.1 * 3600)):
-            put(self.folder, 118300000, name, age)
-        (self.folder / 'my own notes.txt').write_text('x')
-        os.utime(self.folder / 'my own notes.txt', (0, 0))
-        self.hours = 72
-        self.r.tidy()
-        self.assertEqual(self.names(), ['New', 'Almost', 'Old'])
-        self.hours = 24
-        self.r.tidy()
-        self.assertEqual(self.names(), ['New', 'Almost'])
-        self.assertTrue((self.folder / 'my own notes.txt').exists())
 
     def test_what_was_cut_off_halfway_can_still_be_played(self):
         for name, age in (('Cut', 3600), ('Writing', 5)):
@@ -294,7 +277,7 @@ class Kept(unittest.TestCase):
 
     def test_nothing_is_there_at_first(self):
         self.r.tidy()
-        self.assertEqual(self.r.describe(9), {'total': 0, 'names': [], 'hours': 24, 'crowded': False, 'calls': []})
+        self.assertEqual(self.r.describe(9), {'total': 0, 'names': [], 'crowded': False, 'calls': []})
 
     def test_the_length_comes_from_the_file(self):
         text = (FAKES / 'rtl_airband').read_text()

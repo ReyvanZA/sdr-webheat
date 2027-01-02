@@ -150,8 +150,6 @@ PLAY = Option('play', 'What to play', (('voice', 'Only voices', ()), ('all', 'Ev
 LIVE = {'squelch': range(6, 41), 'clean': range(3)}      # what the page can change while the scanner runs: dB above the noise, and noise reduction
 WAIT = Option('wait', 'When the voice stops', (('1', 'Wait 1 second, then go on', ('-w', '1')), ('0', 'Go on at once', ('-w', '0.2')), ('4', 'Wait 4 seconds for an answer', ('-w', '4'))))
 BUTTONS = ('hold', 'go', 'next', 'skip')             # all that the page can tell the voice scanner while it runs
-KEEP = Option('keep', 'Keep recordings', (('24', '24 hours', ()), ('1', '1 hour', ()), ('6', '6 hours', ()), ('72', '3 days', ()), ('168', '7 days', ()), ('720', '30 days', ())),
-              'Older ones are deleted by themselves. Download what you want to keep.')
 SQUELCH = (6, 10, 20, 0)                             # dB above the noise, for a fixed channel. 0 = always open
 MOST, TOGETHER, TUNER = 16, 2.3, (24, 1766)          # fixed channels at the same time, and MHz: between the lowest and the highest, and where each can be
 
@@ -191,7 +189,10 @@ def _acars(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[s
 
 
 def _meters(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
-    return [['rtl_sdr', '-d', str(d.index), *f, '-s', '1600000', *_gain(s, '-g'), *_ppm(s), '-'], ['rtl_wmbus', '-f', '-s'],
+    hz, *kind = f
+    # wmbusmeters throws away what starts with the name of a channel on 169 MHz (N1a to N1f). C1 has the same contents after it
+    names = [['sed', '-u', 's/^N1[a-f];/C1;/']] if '-N' in kind else []
+    return [['rtl_sdr', '-d', str(d.index), '-f', hz, '-s', '1600000', *_gain(s, '-g'), *_ppm(s), '-'], ['rtl_wmbus', '-f', *kind], *names,
             ['wmbusmeters', '--useconfig=%s' % tmp]]
 
 
@@ -1116,8 +1117,11 @@ TOOLS = {t.id: t for t in (
          ('satdump',), _satellites, read_satellite, group='Weather balloons and satellites', spots=((137.04, 137.16), (137.84, 137.96)), finish=300,
          options=(PASSES, SIGNAL, GAPS)),
     Tool('meters', 'Water and heat meters', 'wmbusmeters', 'Reads the meters that it hears. You can give a meter a name, or the '
-         'key that it needs.', 'wmbusmeters', (('868.95 MHz', ('-f', '868625000')),), ('wmbusmeters', 'rtl_wmbus', 'rtl_sdr'), _meters, read_meter,
-         group='Sensors and meters', spots=((868.9, 869),), power=False, advice=(('gain', 'auto', AUTO),)),
+         'key that it needs.', 'wmbusmeters', (
+             ('868.95 MHz', ('868625000', '-s')),
+             # the makers advise to tune just above the channels
+             ('169.41, 169.42, 169.43, 169.44, 169.46 and 169.47 MHz', ('169500000', '-N', '169500000'))), ('wmbusmeters', 'rtl_wmbus', 'rtl_sdr'), _meters, read_meter,
+         group='Sensors and meters', spots=((169.4, 169.475), (868.9, 869)), power=False, advice=(('gain', 'auto', AUTO),)),
     Tool('acars', 'Aircraft messages', 'acarsdec', 'Reads short messages between aircraft and airlines (ACARS).', 'acarsdec', (
              ('Europe: 131.525, 131.55, 131.725 and 131.825 MHz', ('131.525', '131.550', '131.725', '131.825')),
              ('America: 130.025, 130.425, 130.45 and 131.55 MHz', ('130.025', '130.425', '130.450', '131.550'))), ('acarsdec',), _acars, read_acars,
@@ -1158,8 +1162,8 @@ TOOLS = {t.id: t for t in (
         ('225 to 380 MHz, military aircraft', ('225000000:380000000:25000', 'am'))), ('rtl_test',), _scanner, read_scanner,
          group='Pagers, voice and amateur radio', spots=((26.965, 27.405), (118, 137), (144, 162), (225, 380), (430, 470)),
          own=Own(_span, 6.25, 2, 200, 'A wider range takes longer to go across.', ((24, 1766),), span=True), options=(MODE, PLAY, WAIT), live=True),
-    Tool('channels', 'Fixed channels', 'RTLSDR-Airband', 'Listens to a few channels at the same time, plays them in your browser and records the calls. The channels must be close together.', 'channels', (),
-         ('rtl_airband',), _channels, read_channels, group='Pagers, voice and amateur radio', spots=((26.965, 27.405), (118, 137), (144, 162), (225, 380), (430, 470)), options=(KEEP,), power=False, live=True),
+    Tool('channels', 'RTLSDR-Airband', 'RTLSDR-Airband', 'Listens to a few fixed channels at the same time, plays them in your browser and records the calls. The channels must be close together.', 'channels', (),
+         ('rtl_airband',), _channels, read_channels, group='Pagers, voice and amateur radio', spots=((26.965, 27.405), (118, 137), (144, 162), (225, 380), (430, 470)), power=False, live=True),
     Tool('aprs', 'Amateur radio positions', 'Dire Wolf', 'Reads positions and short messages of radio amateurs (APRS).', 'direwolf', (
         ('144.8 MHz, Europe', ('-f', '144.8M')), ('144.39 MHz, North America', ('-f', '144.39M'))), ('direwolf', 'rtl_fm'), _aprs, read_aprs,
          group='Pagers, voice and amateur radio', spots=((144.38, 144.4), (144.79, 144.81)), sdrpp='sound over UDP, for example port 7355'),
@@ -1382,8 +1386,7 @@ class Reception:
 
 
 class Pictures:
-    """What a tool received, in a folder for each time that it ran. The latest KEEP stay, or fewer when the disk is almost full."""
-    KEEP = 30
+    """What a tool received, in a folder for each time that it ran. outputs.py deletes the old ones."""
     FREE = 3e9                            # bytes. More than the logs of the scans need, so that those stay
 
     def __init__(self, folder: Path):
@@ -1394,7 +1397,10 @@ class Pictures:
 
     def kept(self, run: str) -> bool:
         """Worth keeping: pictures, or else the data that should have become pictures."""
-        return bool(self.files(run)) or any(f.stat().st_size for f in (self.folder / run).rglob('*.cadu'))
+        try:
+            return bool(self.files(run)) or any(f.stat().st_size for f in (self.folder / run).rglob('*.cadu'))
+        except OSError:                   # it is being deleted now, because it is too old
+            return False
 
     def names(self) -> list[str]:
         """Newest first."""
@@ -1418,8 +1424,8 @@ class Pictures:
             return 0
         if not self.files(run):           # only data: no reason to let pictures go
             return 0
-        for i, old in reversed([x for x in enumerate(self.names()) if x[1] != run]):      # the oldest first
-            if i >= self.KEEP or shutil.disk_usage(self.folder).free < self.FREE:
+        for old in reversed([x for x in self.names() if x != run]):      # the oldest first
+            if shutil.disk_usage(self.folder).free < self.FREE:
                 shutil.rmtree(self.folder / old, ignore_errors=True)
         return len(self.files(run))
 
@@ -1510,10 +1516,6 @@ class Tools:
     def channels(self) -> list[dict[str, Any]]:
         return list(self.conf['tools'].get('channels', {}).get('channels', []))
 
-    def hours(self) -> int:
-        """How long a recording of the fixed channels stays."""
-        return int(self.config(TOOLS['channels'])['chosen']['keep'])
-
     def meters(self) -> list[dict[str, str]]:
         return list(self.conf['tools'].get('meters', {}).get('meters', []))
 
@@ -1562,7 +1564,7 @@ class Tools:
         with self.lock:
             return {'running': self.id, 'finishing': self.finishing(), 'last': self.last, 'count': self.count, 'log': [x for x in self.logs.get(of or self.last, ()) if x[0] > after],
                     'results': [x for x in self.found.get(of or self.last, ()) if x[0] > after],
-                    'live': self.live, 'squelch': self.conf['squelch'], 'clean': self.conf['clean'], 'skipped': self.conf['skipped'], 'tools': [self.describe(t) for t in sorted(TOOLS.values(), key=lambda t: GROUPS.index(t.group))]}
+                    'live': self.live, 'squelch': self.conf['squelch'], 'clean': self.conf['clean'], 'skipped': self.conf['skipped'], 'keep': self.dongles.outputs, 'tools': [self.describe(t) for t in sorted(TOOLS.values(), key=lambda t: GROUPS.index(t.group))]}
 
     def heard_as(self, t: Tool) -> str:
         """The kind of sound and the bandwidth that belong to the saved settings."""
@@ -1635,7 +1637,6 @@ class Tools:
     def wanted(self, t: Tool) -> object:
         """The saved settings that count when this tool starts."""
         c = self.config(t)
-        c['chosen'].pop('keep', '')       # works at once
         s = self.dongles.settings(self.serial)
         return c, self.meters() if t.id == 'meters' else None, [s[k] for k in ('ppm', 'bias', 'gain', *(('direct',) if t.id == 'hfdl' else ())) if k != 'gain' or not c['gain']]
 

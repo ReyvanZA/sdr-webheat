@@ -69,6 +69,9 @@ Compare only maps with the same step size, interval and gain. The page warns you
 | Power on the antenna cable (bias tee) | Off | always when you turn it on. It can damage an antenna or a device that is not made for it |
 | Direct sampling | Off | when you choose "On, other dongles". Most dongles need a special connection for it |
 | Days to keep the raw logs | 180 | below 7 or above 730 |
+| Days to keep output files | 1 | above 30, and when a lower number deletes files that are there now |
+
+**Output files** are what the tools save, such as satellite pictures. The number of days is for all tools together. Older files are deleted, also while no tool runs, so download what you want to keep. Maps and raw logs of the scans are not output files.
 
 If you keep a risky setting, the page marks it with a caution sign.
 
@@ -126,17 +129,17 @@ The page can start and stop tools, but it cannot install them. See [Add a tool l
 
 It plays AM and FM. It cannot play digital voice or the sideband of radio amateurs. The sound is half a second to two seconds behind, and goes on when you open another page of the app. After you load the page again, press **Turn the sound on**.
 
-**Fixed channels.** It listens to a few channels at the same time, such as the tower and the approach of an airport. You hear them in the browser, and it can record the calls. It uses RTLSDR-Airband.
+**RTLSDR-Airband.** It listens to a few fixed channels at the same time, such as the tower and the approach of an airport. You hear them in the browser, and it can record the calls.
 
-- Give each channel a name, a frequency and a mode: AM for aircraft, FM for most others. At most 16 channels, and at most 2.3 MHz between the lowest and the highest, because the dongle hears them all at once. The page shows if they fit.
-- In the voice scanner, **Add to fixed channels** puts the frequency of a voice in this list. Open the page of Fixed channels to save it.
+- Give each channel a name, a frequency and a mode. The page chooses AM for aircraft and FM for the rest when you fill in the frequency, and you can change it. At most 16 channels, and at most 2.3 MHz between the lowest and the highest, because the dongle hears them all at once. The page shows if they fit.
+- In the voice scanner, **Add to RTLSDR-Airband** puts the frequency of a voice in this list. Open the page of RTLSDR-Airband to save it.
 - **Squelch** sets how strong a signal must be, in dB above the noise. Choose **Always open** for a channel that never stops, such as a weather report.
 - It opens for every signal, not only for a voice. The voice scanner is better at telling those apart.
 - **Volume**, **Mute** and **Only this one** work at once, and only in your browser. Recording goes on for a channel that is muted, and when no page is open.
 - With **Record**, each call becomes an MP3 file. On the page you can play, download and delete them. A channel that is always open gets a new file each hour. You see a recording in the list when it is finished.
-- **Keep recordings** sets how long they stay: normally 24 hours. After that they are deleted, also when the tool is off. They are also deleted when the disk is almost full, the oldest first. Download what you want to keep.
+- **Recordings** stay 1 day. You can choose more days in **Settings**, at **Days to keep output files**. They are also deleted when the disk is almost full, the oldest first. Download what you want to keep.
 - Channels of aircraft in Europe have names that look like a frequency, such as 118.005. Fill in the name: in AM, the tool tunes to the real frequency.
-- **Apply** starts the tool again, so all channels are silent for a few seconds. That is not needed for **Keep recordings**.
+- **Apply** starts the tool again, so all channels are silent for a few seconds.
 
 It does not turn on power on the aerial cable, and it has no automatic gain: it then uses 29.7 dB. The daily scan waits while it runs, unless you have a second dongle and give one to the scans and one to the tools in **Settings**.
 
@@ -152,6 +155,6 @@ The 4G frequencies in the list are the middles of blocks that are common in Euro
 
 **Weather balloons.** The tracker has its own page with a map, on port 5000. Sending what you receive to SondeHub is off. The map itself comes from the internet. In most countries, balloons go up around 00:00 and 12:00 UTC.
 
-**Weather satellites.** The Meteor-M satellites send pictures on 137.9 or 137.1 MHz. One passes over a few times a day, for about 10 minutes. You can leave the tool on: a few minutes after a pass, the pictures show on the page, and it listens for the next one. The daily scan waits all that time. Or set **When a satellite has passed** to wait, and start and stop it yourself around a pass. You find the times on sites such as [N2YO](https://www.n2yo.com/passes/?s=59051), with the numbers 57166 (Meteor-M N2-3) and 59051 (N2-4). Click a picture to see it in full, or download one picture or everything of that pass. The 30 latest passes stay, and fewer when the disk is almost full. An upright whip indoors often gives broken pictures or none: a V-dipole outside, with a clear view of the sky, works much better. SatDump gets the orbits of the satellites from celestrak.org. After a restart of the computer, you start the tool again yourself.
+**Weather satellites.** The Meteor-M satellites send pictures on 137.9 or 137.1 MHz. One passes over a few times a day, for about 10 minutes. You can leave the tool on: a few minutes after a pass, the pictures show on the page, and it listens for the next one. The daily scan waits all that time. Or set **When a satellite has passed** to wait, and start and stop it yourself around a pass. You find the times on sites such as [N2YO](https://www.n2yo.com/passes/?s=59051), with the numbers 57166 (Meteor-M N2-3) and 59051 (N2-4). Click a picture to see it in full, or download one picture or everything of that pass. The pictures stay 1 day, or shorter when the disk is almost full. You can choose more days in **Settings**. An upright whip indoors often gives broken pictures or none: a V-dipole outside, with a clear view of the sky, works much better. SatDump gets the orbits of the satellites from celestrak.org. After a restart of the computer, you start the tool again yourself.
 
-**Water and heat meters.** You see every meter that the dongle hears, with its number. Under **Configuration** you can give a meter a name. Some meters encrypt their readings. You then need a key from your supplier, and fill it in there. The app keeps the key on your computer and never sends it to the page. Not every meter uses this kind of radio.
+**Water and heat meters.** You see every meter that the dongle hears, with its number. Under **Configuration** you can give a meter a name. Some meters encrypt their readings. You then need a key from your supplier, and fill it in there. The app keeps the key on your computer and never sends it to the page. Not every meter uses this kind of radio. Most are on 868.95 MHz. In some countries, gas and water meters use six channels around 169 MHz: choose those at **Frequency**. The tool listens to one of the two bands at a time. A few meters on 169 MHz send in a faster way that rtl_wmbus cannot read (channel g, and some Wize meters).
