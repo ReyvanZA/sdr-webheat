@@ -91,3 +91,5 @@
 | 2027-01-02 | Reviewer | Fixed channels: recordings went at once on a disk that the raw logs keep between 2 and 3 GB |
 | 2027-01-02 | Acceptance tester | Fixed channels: the list of recordings moved under the mouse when a call ended, and a frequency that came from the voice scanner was lost after a reload |
 | 2027-01-02 | Browser test | The map page had an error when the list of signals of a map was not there yet |
+| 2027-01-02 | The owner, on the real server | SatDump could not write to the home folder of the user that runs the app, because that user was older than the app. The tests and the installations in the checks always had a home folder that worked |
+| 2027-01-02 | Reviewer | Orbits of satellites: a list that was cut off halfway replaced the good one for a day, and Stop could take 20 seconds |
