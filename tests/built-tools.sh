@@ -23,6 +23,8 @@ wants 'No RTL-SDR device found' timeout 20 voracious 'rtlsdr://?serial=SDR1&gain
 wants 'RTL-SDR' timeout 20 voracious 'rtlsdr://0?gain=auto&bias_tee=false' --vor-freq 114.000000 --window 10
 wants 'No supported devices' timeout 20 dsd-fme -ft -i rtl:0:446006250:30:0:12 -o null
 
+# meters on 169 MHz: this version must know the option. Silence holds no meter, and that is no error
+wants 'listened' sh -c 'head -c 3200000 /dev/zero | rtl_wmbus -f -N 169500000 && echo listened'
 wants 'No LTE cells were found\|no RTL-SDR USB devices found' timeout 20 CellSearch -i 0 -s 796000000 -n 2 -g 30
 # GNSS-SDR with the settings that the page writes, for both choices
 for systems in gps both; do
@@ -55,7 +57,9 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, 'sdr-scan')
+import numpy as np
 import tools
+from dongles import Dongle
 
 tmp = Path(tempfile.mkdtemp())
 tools.write_meters([{'name': 'Mine', 'id': '12345678', 'key': ''}], tmp)
@@ -65,4 +69,33 @@ r = subprocess.run(['wmbusmeters', '--useconfig=%s' % tmp], input=line, capture_
 out = [x for x in map(tools.read_meter, (r.stdout + r.stderr).splitlines()) if x]
 print('wmbusmeters:', out)
 assert any(x.startswith('Meter ') for x in out), r.stdout + r.stderr
+
+# the same meter on 169 MHz: made-up radio on each channel, through the real programs, with the commands of the page
+
+
+def crc(block):
+    r = 0
+    for x in block:
+        r ^= x << 8
+        for _ in range(8):
+            r = (r << 1 ^ (0x3D65 if r & 0x8000 else 0)) & 0xffff
+    return (r ^ 0xffff).to_bytes(2, 'big')
+
+
+t = bytes.fromhex(line.split(';0x')[1])
+raw = b'\x55' * 6 + b'\xf6\x8d' + b''.join(b + crc(b) for b in [t[:10], *(t[i:i + 16] for i in range(10, len(t), 16))]) + b'\x55'
+bits = np.unpackbits(np.frombuffer(raw, np.uint8))
+for n, mhz in enumerate((169.40625, 169.41875, 169.43125, 169.44375, 169.45625, 169.46875)):
+    rate = 2400 if n in (2, 3) else 4800
+    shift = np.where(bits[np.arange(len(bits) * 1600000 // rate) * rate // 1600000], 2400, -2400) + (mhz - 169.5) * 1e6
+    wave = np.concatenate([np.zeros(80000), np.exp(2j * np.pi * np.cumsum(shift) / 1600000) / 4, np.zeros(400000)])
+    data = np.round(np.stack([wave.real, wave.imag], 1) * 127 + 127.5).astype(np.uint8).tobytes()
+    tmp = Path(tempfile.mkdtemp())
+    tools.write_meters([], tmp)
+    for c in tools.TOOLS['meters'].command(Dongle(0, '1'), {'gain': 'auto', 'ppm': '0'}, tools.TOOLS['meters'].freqs[1][1], tmp)[1:]:
+        r = subprocess.run(c, input=data, capture_output=True, timeout=60)
+        data = r.stdout
+    out = [x for x in map(tools.read_meter, data.decode().splitlines()) if x]
+    print(mhz, 'MHz:', out)
+    assert any(x.startswith('Meter 00010203') for x in out), (r.stdout + r.stderr).decode()
 PYTHON

@@ -190,7 +190,10 @@ def _acars(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[s
 
 
 def _meters(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
-    return [['rtl_sdr', '-d', str(d.index), *f, '-s', '1600000', *_gain(s, '-g'), *_ppm(s), '-'], ['rtl_wmbus', '-f', '-s'],
+    hz, *kind = f
+    # wmbusmeters throws away what starts with the name of a channel on 169 MHz (N1a to N1f). C1 has the same contents after it
+    names = [['sed', '-u', 's/^N1[a-f];/C1;/']] if '-N' in kind else []
+    return [['rtl_sdr', '-d', str(d.index), '-f', hz, '-s', '1600000', *_gain(s, '-g'), *_ppm(s), '-'], ['rtl_wmbus', '-f', *kind], *names,
             ['wmbusmeters', '--useconfig=%s' % tmp]]
 
 
@@ -1211,13 +1214,16 @@ TOOLS = {t.id: t for t in (
          'After that, the pictures show below.', 'satdump', (('137.9 MHz', ('--frequency', '137900000')), ('137.1 MHz', ('--frequency', '137100000'))),
          ('satdump',), _satellites, read_satellite, group='Weather balloons and satellites', spots=((137.04, 137.16), (137.84, 137.96)), finish=300,
          options=(PASSES, SIGNAL, GAPS)),
-    Tool('gnss', 'GPS and Galileo', 'GNSS-SDR', 'Finds navigation satellites, and works out from them where your aerial is. It needs an aerial for GPS that sees the sky. '
+    Tool('gnss', 'GNSS-SDR', 'GNSS-SDR', 'Finds navigation satellites (GPS and Galileo), and works out from them where your aerial is. It needs an aerial for GPS that sees the sky. '
          'The first position takes a minute or more.', 'gnss-sdr', (('1575.42 MHz', ('1575420000',)),), ('gnss-sdr',), _gnss, read_gnss, group='Weather balloons and satellites',
          spots=((1574.4, 1576.45),), once=True, options=(SYSTEMS, PLACE), discreet=read_gnss_discreet,
          advice=(('gain', '38.6', 'Its makers use 40 dB with a dongle.'),)),
     Tool('meters', 'Water and heat meters', 'wmbusmeters', 'Reads the meters that it hears. You can give a meter a name, or the '
-         'key that it needs.', 'wmbusmeters', (('868.95 MHz', ('-f', '868625000')),), ('wmbusmeters', 'rtl_wmbus', 'rtl_sdr'), _meters, read_meter,
-         group='Sensors and meters', spots=((868.9, 869),), power=False, advice=(('gain', 'auto', AUTO),)),
+         'key that it needs.', 'wmbusmeters', (
+             ('868.95 MHz', ('868625000', '-s')),
+             # the makers advise to tune just above the channels
+             ('169.41, 169.42, 169.43, 169.44, 169.46 and 169.47 MHz', ('169500000', '-N', '169500000'))), ('wmbusmeters', 'rtl_wmbus', 'rtl_sdr'), _meters, read_meter,
+         group='Sensors and meters', spots=((169.4, 169.475), (868.9, 869)), power=False, advice=(('gain', 'auto', AUTO),)),
     Tool('acars', 'Aircraft messages', 'acarsdec', 'Reads short messages between aircraft and airlines (ACARS).', 'acarsdec', (
              ('Europe: 131.525, 131.55, 131.725 and 131.825 MHz', ('131.525', '131.550', '131.725', '131.825')),
              ('America: 130.025, 130.425, 130.45 and 131.55 MHz', ('130.025', '130.425', '130.450', '131.550'))), ('acarsdec',), _acars, read_acars,
@@ -1598,7 +1604,7 @@ class Tools:
             mine['meters'] = self.meters() if q.get('meters') is None else self.checked_meters(q['meters'], q.get('seen'))
         self.conf['tools'][t.id] = mine
         self.write()
-        if t.discreet and mine['options']['place'] != 'show':      # also what it said before
+        if t.discreet and self.config(t)['chosen']['place'] != 'show':      # also what it said before
             with self.lock:
                 self.logs[t.id] = deque((x for x in self.logs.get(t.id, ()) if not x[2].startswith(PLACED)), maxlen=500)
 
