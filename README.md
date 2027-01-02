@@ -62,7 +62,7 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | Ship safety messages | Weather, warnings and distress alerts that satellites send to all ships (Inmarsat-C). Needs an aerial for 1.5 GHz | [stdcdec](https://github.com/cropinghigh/stdcdec) |
 | Weather balloons | Balloons on a map (radiosondes) | [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) |
 | Weather satellites | Pictures of the earth from the Meteor-M satellites, to download (LRPT) | [SatDump](https://github.com/SatDump/SatDump) |
-| Water and heat meters | Meters nearby that send by radio (wireless M-Bus) | [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) |
+| Water and heat meters | Meters nearby that send by radio (wireless M-Bus), on 868 or 169 MHz | [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) |
 | Pagers | Pager messages (POCSAG and FLEX) | [multimon-ng](https://github.com/EliasOenal/multimon-ng) |
 | Mobile masts | The masts of 4G, 2G and the railways near you | [LTE-Cell-Scanner](https://github.com/JiaoXianjun/LTE-Cell-Scanner) and [gr-gsm](https://github.com/ptrkrysik/gr-gsm) |
 | Radio station text | The name and text of FM stations (RDS) | [redsea](https://github.com/windytan/redsea) |

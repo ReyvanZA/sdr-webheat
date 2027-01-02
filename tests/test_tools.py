@@ -32,6 +32,23 @@ class Meters(unittest.TestCase):
             c = a.until(lambda: [c for c in a.commands() if c.startswith('METER')], 'the meter settings')
             self.assertEqual(c, ['METER name=Water id=12345678 key=%s driver=auto ' % KEY, 'METER name=Heard id=*,!12345678 key= driver=auto '])
 
+    def test_on_169_mhz_all_six_channels_reach_the_program_that_reads_the_meters(self):
+        with App() as a:
+            self.assertEqual(a.ask('tool/config', {'id': 'meters', 'freq': 1, 'mhz': [], 'meters': []})[0], 200)
+            self.assertEqual(a.ask('tool/start', {'id': 'meters'})[0], 200)
+            a.until(lambda: any(c.startswith('wmbusmeters') for c in a.commands()), 'the tool')
+            self.assertIn('-f 169500000 -s 1600000', next(c for c in a.commands() if c.startswith('rtl_sdr')))
+            self.assertIn('rtl_wmbus -f -N 169500000', a.commands())
+            # wmbusmeters throws away a line that starts with the name of a channel, and says nothing
+            a.until(lambda: {'Meter 1000000%d (water): total 1 m³' % n for n in range(6)} <= set(lines(a)), 'a meter on every channel')
+
+    def test_on_868_mhz_it_works_as_before(self):
+        with App() as a:
+            a.ask('tool/start', {'id': 'meters'})
+            a.until(lambda: any(c.startswith('wmbusmeters') for c in a.commands()), 'the tool')
+            self.assertIn('-f 868625000 -s 1600000', next(c for c in a.commands() if c.startswith('rtl_sdr')))
+            self.assertIn('rtl_wmbus -f -s', a.commands())
+
     def test_a_key_is_never_sent_to_the_page_and_never_in_a_command(self):
         with App() as a:
             a.ask('tool/config', {'id': 'meters', 'meters': [{'name': 'Heat', 'id': '12345678', 'key': KEY}]})

@@ -24,7 +24,13 @@ if name in ('multimon-ng', 'rtl_wmbus', 'wmbusmeters'):
     if name == 'wmbusmeters':
         d = a[0].split('=')[1] + '/wmbusmeters.d/'
         open(log, 'a').write(''.join('METER ' + open(d + f).read().replace('\n', ' ') + '\n' for f in sorted(os.listdir(d))))
-    for line in sys.stdin:
+    for n, line in enumerate(sys.stdin):
+        if name == 'rtl_wmbus' and '-N' in a:      # a meter on each channel: 10000000 on a, to 10000005 on f
+            line = 'N1%s;1;1;2027-01-01 12:00:00.000;97;148;1000000%d;0x2e44\n' % ('abcdef'[n % 6], n % 6)
+        elif name == 'wmbusmeters' and line[:3] in ('T1;', 'C1;', 'S1;'):
+            line = '{"_":"telegram","media":"water","name":"Heard","id":"%s","total_m3":1}\n' % line.split(';')[6]
+        elif name == 'wmbusmeters' and not line.startswith('{'):
+            continue
         print(line, end='', flush=True)
     sys.exit()
 i = next((x[3:] if x.startswith('-d:') else a[k + 1] for k, x in enumerate(a) if x.startswith('-d:') or x in ('-d', '--device', '--rtlsdr')), '0')
