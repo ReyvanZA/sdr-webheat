@@ -118,7 +118,7 @@ GUIDE = {
         scan='Choose 430 to 440 MHz.'),
     'Sensors and remotes, 433 MHz': How('Data (OOK or FSK)', '250 kHz', 'Choose ISM on 433.92 MHz. ' + DATA, 'Choose 433.92 MHz. Start with gain on Automatic. If you miss a sensor, try another choice at Finding signals.'),
     'LoRa positions, 433 MHz': How('LoRa, SF12', '125 kHz', '', 'Choose APRS positions, 433.775 MHz. ' + LORA),
-    'Amateur pagers (DAPNET)': How('NFM', FM, 'Choose Page. ' + DATA),
+    'Amateur pagers (DAPNET)': How('NFM', FM, 'Choose Page. ' + DATA, 'Choose 439.9875 MHz, and leave Kind of messages on FLEX and POCSAG.'),
     'Walkie-talkies (PMR446)': How('NFM', FM, 'The channels are 12.5 kHz apart, from 446.00625 MHz. For digital ones, choose DMR.',
                                    'Choose one of the 16 channels. Digital walkie-talkies use DMR without a base station or dPMR: choose that as the kind of signal.',
         scan='Choose 446 to 446.2 MHz.'),
