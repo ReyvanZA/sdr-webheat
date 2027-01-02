@@ -2,6 +2,7 @@
 import datetime
 import gzip
 import json
+import os
 import random
 import unittest
 
@@ -11,8 +12,8 @@ DAY = datetime.datetime(2026, 5, 4)
 CARRIER, BURST, NEAR = 445.05, 446.05, 460.05     # MHz: always there, comes and goes, and one in another band
 
 
-def log(path, start, lines, on, sec=60, lo=430, hi=470, skip=(), dip=0):
-    """Steps of 100 kHz, one line per sec seconds. on(i): is BURST on the air during line i?"""
+def log(path, start, lines, on, sec=60, lo=430, hi=470, skip=(), dip=0, extra=lambda mhz: 0):
+    """Steps of 100 kHz, one line per sec seconds. on(i): is BURST on the air during line i? extra(mhz): dB more, such as noise that is higher there"""
     rnd = random.Random(2)
     with gzip.open(path, 'wt') as g:
         for i in range(lines):
@@ -20,7 +21,7 @@ def log(path, start, lines, on, sec=60, lo=430, hi=470, skip=(), dip=0):
                 continue
             t = (start + datetime.timedelta(seconds=sec * (i + 1))).strftime('%Y-%m-%d, %H:%M:%S')     # written at the end of the line
             for a in range(lo, hi, 2):
-                v = [-20 + rnd.random() - (dip if k in (0, 19) else 0) + (15 if abs(a + (k + .5) / 10 - CARRIER) < .01 else 0)
+                v = [-20 + rnd.random() + extra(a + (k + .5) / 10) - (dip if k in (0, 19) else 0) + (15 if abs(a + (k + .5) / 10 - CARRIER) < .01 else 0)
                      + (20 if on(i) and abs(a + (k + .5) / 10 - BURST) < .01 else 0)
                      + (20 if i % 2 and abs(a + (k + .5) / 10 - NEAR) < .01 else 0) for k in range(20)]
                 g.write(', '.join([t, str(a * 10**6), str((a + 2) * 10**6), '100000', '10', *('%.2f' % x for x in v)]) + '\n')
@@ -58,6 +59,56 @@ class Analysis(unittest.TestCase):
             self.assertEqual((sum(b[1] for b in alone['blocks'] if b), alone['steady'], alone['count'], alone['times'][0][5]), (3600, True, 1, True))
             empty = self.ask(a, 'Test_1', 440, 442)
             self.assertEqual((empty['count'], empty['times']), (0, []))
+
+    def test_each_band_has_its_own_noise_floor(self):
+        with App() as a:    # the noise is 9 dB higher from 430 MHz on, and a block of masts is 15 dB above that
+            self.put(a, 'Test_1', DAY, 60, lambda i: 10 <= i < 20, lo=330, hi=530, extra=lambda mhz: 9 * (mhz > 430) + 15 * (480 < mhz < 505))
+            low, high = self.ask(a, 'Test_1', 350, 352), self.ask(a, 'Test_1', 450, 452)
+            self.assertAlmostEqual(low['floor'], -19.8, delta=.5)
+            self.assertAlmostEqual(high['floor'], -10.8, delta=.5)
+            for r in (low, high):                           # only noise
+                self.assertEqual((r['steady'], r['share'], r['count']), (False, 0, 0))
+            self.assertEqual(self.ask(a, 'Test_1', 446, 446.2)['times'][0][2], 600)     # what comes and goes is still heard
+            self.assertTrue(self.ask(a, 'Test_1', 445, 445.1)['steady'])                # and so is a steady signal in the higher noise
+            masts = self.ask(a, 'Test_1', 482, 503)
+            self.assertTrue(masts['steady'])
+            self.assertAlmostEqual(masts['floor'], -10.8, delta=.5)                     # not the level of the masts
+
+    def test_weather_satellites_are_not_on_air_because_the_noise_is_higher_there(self):
+        with App() as a:    # the example of the owner. DAB at 225 to 228 MHz is close to the end of the scan, and is a signal
+            self.put(a, 'Test_1', DAY, 30, lambda i: False, lo=70, hi=230, extra=lambda mhz: 9 * min(1, max(0, (mhz - 126) / 8)) + 20 * (225 < mhz < 228))
+            weather, dab = self.ask(a, 'Test_1', 137, 138), self.ask(a, 'Test_1', 225.1, 227.9)
+            self.assertEqual((weather['steady'], weather['count']), (False, 0))
+            self.assertAlmostEqual(weather['floor'], -10.8, delta=.5)
+            self.assertEqual((dab['steady'], dab['count']), (True, 1))
+            self.assertAlmostEqual(self.ask(a, 'Test_1', 122, 124)['floor'], -19.8, delta=.5)       # just before the rise it is still low
+            self.assertAlmostEqual(dab['floor'], -10.8, delta=.5)
+
+    def test_noise_that_rises_at_once_is_no_signal_and_masts_near_the_edge_are(self):
+        with App() as a:
+            self.put(a, 'Test_1', DAY, 30, lambda i: False, lo=70, hi=230, extra=lambda mhz: 9 * (mhz > 134))
+            for lo in (132, 133, 134, 135, 136, 137):
+                r = self.ask(a, 'Test_1', lo, lo + 1)
+                self.assertEqual((r['steady'], r['share']), (False, 0), lo)
+            self.put(a, 'Test_2', DAY, 30, lambda i: False, lo=790, hi=822, extra=lambda mhz: 20 * any(c + .5 < mhz < c + 9.5 for c in (791, 801, 811)))
+            self.assertEqual([self.ask(a, 'Test_2', lo + 1, lo + 9)['share'] for lo in (791, 801, 811)], [1, 1, 1])
+
+    def test_a_log_that_cannot_be_read_is_not_tried_again_and_again(self):
+        with App() as a:
+            (a.data / 'signals').mkdir(exist_ok=True)
+            self.put(a, 'Test_1', DAY, 30, lambda i: False)
+            (a.data / 'kept' / 'Test_1.csv.gz').write_bytes(b'broken')
+            old = json.dumps({'sweeps': 30, 'start': str(DAY), 'end': str(DAY), 'lo': 430, 'hi': 470, 'step': .1, 'signals': []})
+            (a.data / 'signals' / 'Test_1.json').write_text(old)
+            for _ in range(3):
+                self.assertEqual(a.ask('signals/Test_1.png')[1]['sweeps'], 30)      # the old list stays
+            self.assertEqual((a.data / 'signals' / 'Test_1.json').read_text(), old)
+            self.assertLessEqual((a.data / 'app.log').read_text().count('Traceback'), 1)
+
+    def test_a_signal_at_the_end_of_a_scan_stands_out(self):
+        with App() as a:
+            self.put(a, 'Test_1', DAY, 30, lambda i: False, lo=430, hi=470, extra=lambda mhz: 20 * (mhz < 434) + 20 * (mhz > 467))
+            self.assertEqual([self.ask(a, 'Test_1', lo, lo + 2)['steady'] for lo in (430.5, 450, 467.5)], [True, False, True])
 
     def test_an_interrupted_scan_does_not_count_the_gap(self):
         with App() as a:    # lines 20 to 39 are missing, and it was on just before and after
@@ -131,6 +182,65 @@ class Analysis(unittest.TestCase):
             self.assertEqual(a.state()['job']['phase'], 'scanning')
             self.assertEqual((a.data / 'kept' / 'Test_1.csv.gz').read_bytes(), before)
             self.assertEqual(json.dumps(a.commands()).count('rtl_power'), 1)
+
+
+class Limits(unittest.TestCase):
+    """The two settings for what counts as a signal, asked for on 2 January 2027."""
+    WEAK, FAINT = 450.05, 455.05        # MHz: always there, 5 dB above the noise. And for 5 lines, 6 dB above it
+
+    def put(self, a):
+        log(a.data / 'kept' / 'Test_1.csv.gz', DAY, 60, lambda i: False, extra=lambda mhz: 5 * (abs(mhz - self.WEAK) < .01))
+        text = gzip.open(a.data / 'kept' / 'Test_1.csv.gz', 'rt').read().splitlines()
+        for i, line in enumerate(text):
+            p = line.split(', ')
+            if p[2] == '454000000' and '00:10:00' < p[1] <= '00:15:00':
+                text[i] = ', '.join(p[:16] + ['-13.50'] + p[17:])
+        with gzip.open(a.data / 'kept' / 'Test_1.csv.gz', 'wt') as g:
+            g.write('\n'.join(text) + '\n')
+        (a.data / 'maps' / 'Test_1.png').write_bytes(b'x')
+
+    def found(self, a):
+        return {s['mhz']: s['kind'] for s in a.ask('signals/Test_1.png')[1]['signals'] if s['mhz'] in (self.WEAK, self.FAINT)}
+
+    def heard(self, a):
+        return [a.ask('analysis/Test_1.png?lo=%s&hi=%s' % (f - .05, f + .05))[1]['count'] for f in (self.WEAK, self.FAINT)]
+
+    def test_lower_values_find_weaker_signals_also_in_an_old_scan(self):
+        with App() as a:
+            (a.data / 'signals').mkdir(exist_ok=True)
+            self.put(a)
+            old = a.data / 'signals' / 'Test_1.json'        # as an older version of the app left it: no limits in it
+            old.write_text(json.dumps({'sweeps': 60, 'start': str(DAY), 'end': str(DAY), 'lo': 430, 'hi': 470, 'step': .1, 'signals': []}))
+            os.utime(old, (10**9, 10**9))
+            now = a.ask('settings')[1]
+            self.assertEqual([(now[k]['value'], now[k]['best']) for k in ('steady', 'short')], [('6', '6'), ('7', '7')])
+            self.assertEqual((self.found(a), self.heard(a)), ({}, [0, 0]))
+            self.assertTrue(a.ask('signals/Test_1.png')[1]['signals'], 'the old list was made again')
+            self.assertEqual(a.ask('settings', {'serial': now['dongles'][0]['serial'], 'steady': '4', 'short': '5'})[0], 200)
+            self.assertEqual((self.found(a), self.heard(a)), ({self.WEAK: 'always', self.FAINT: 'burst'}, [1, 1]))
+            self.assertEqual(old.stat().st_mtime, 10**9, 'the order of the scans stays')
+            a.stop()
+            a.start()
+            self.assertEqual([a.ask('settings')[1][k]['value'] for k in ('steady', 'short')], ['4', '5'])
+
+    def test_all_lists_are_made_again_and_one_without_a_log_stays(self):
+        with App() as a:
+            (a.data / 'signals').mkdir(exist_ok=True)
+            self.put(a)
+            one, gone = a.data / 'signals' / 'Test_1.json', a.data / 'signals' / 'Gone_1.json'
+            for f in (one, gone):
+                f.write_text(json.dumps({'sweeps': 60, 'start': str(DAY), 'end': str(DAY), 'lo': 430, 'hi': 470, 'step': .1, 'signals': []}))
+            before = gone.read_bytes()
+            a.ask('settings', {'serial': a.ask('settings')[1]['dongles'][0]['serial'], 'steady': '5'})
+            a.until(lambda: json.loads(one.read_text()).get('limits') == [5, 7], 'the list to be made again')     # nobody opened it
+            self.assertEqual(gone.read_bytes(), before)
+
+    def test_wrong_values_are_refused(self):
+        with App() as a:
+            serial = a.ask('settings')[1]['dongles'][0]['serial']
+            for k, wrong in (('steady', '3'), ('steady', '13'), ('short', '4'), ('short', '16'), ('short', 'x; ls'), ('steady', '6.5')):
+                self.assertEqual(a.ask('settings', {'serial': serial, k: wrong})[0], 400, (k, wrong))
+            self.assertEqual([a.ask('settings')[1][k]['value'] for k in ('steady', 'short')], ['6', '7'])
 
 
 if __name__ == '__main__':

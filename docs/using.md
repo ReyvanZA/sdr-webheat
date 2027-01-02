@@ -21,7 +21,7 @@ Click a band or a signal in the table on the map page, and then **Analyse**. You
 | Part | What it shows |
 | --- | --- |
 | Time on air | How much of the scanned time a signal was heard, for each 15 or 30 minutes, 1, 3 or 6 hours of the day |
-| Strength | The average and peak level for the same parts of the day |
+| Strength | The average and peak level for the same parts of the day, with a line for the noise floor: the quiet level of this band, without signals |
 | On and off | Each time that it was heard, how long it lasted and how long it was silent before |
 | Likely match | What this part of the spectrum is mostly used for, and the tools that may fit |
 
@@ -72,8 +72,12 @@ Compare only maps with the same step size, interval and gain. The page warns you
 | Direct sampling | Off | when you choose "On, other dongles". Most dongles need a special connection for it |
 | Days to keep the raw logs | 180 | below 7 or above 730 |
 | Days to keep output files | 1 | above 30, and when a lower number deletes files that are there now |
+| Constant signals: how many dB above the noise floor they must be | 6 | never. From 4 to 12 |
+| Short signals: how many dB above what is usual on their frequency | 7 | never. From 5 to 15 |
 
 **Output files** are what the tools save, such as satellite pictures. The number of days is for all tools together. Older files are deleted, also while no tool runs, so download what you want to keep. Maps and raw logs of the scans are not output files.
+
+**What counts as a signal.** The last two settings are for the list of signals and the **Analysis** page, and for all dongles together. Lower finds weaker signals, but also more noise and interference. They work for old scans too: after a change, the app makes the lists of signals again, as long as the raw log is there. With many scans this takes a while.
 
 If you keep a risky setting, the page marks it with a caution sign.
 

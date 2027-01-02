@@ -33,6 +33,7 @@ DATA = Path(os.environ.get('SDR_DATA', '/var/lib/sdr-scan'))
 VIEWS = DATA / 'views'   # the same maps in other colours
 FULL = DATA / 'full'   # full-detail pictures, made on request, newest 20 kept
 SIGS = DATA / 'signals'   # list of signals per map, made by detect.py
+COMPARED = 80             # the newest of those, to tell which signals were there before
 MAPS, RAW, KEPT, CONF = DATA / 'maps', DATA / 'raw', DATA / 'kept', DATA / 'settings.json'
 FIRST_DRAW, REDRAW = int(os.environ.get('SDR_FIRST_DRAW', 600)), 3600   # seconds: picture of a running scan
 RETRY_DRAW = min(60, FIRST_DRAW)   # seconds: when there was nothing to draw yet
@@ -170,6 +171,7 @@ class Scanner(threading.Thread):
         self.air = -1             # the dongle of the scan that runs now
         self.taken: Any = lambda: -1   # the dongle that a tool uses now
         self.known: dict[str, Any] = {}   # map: (times, what the page shows)
+        self.failed: dict[str, list[int]] = {}   # list of signals: the limits that it could not be made with
         self.msg = ''
         self.retry = 0.0
         self.conf: dict[str, Any] = {'daily': False, 'paused': '', 'next': dict(BANDS['0'], comment=''), 'today': None, 'date': ''}
@@ -387,6 +389,7 @@ class Scanner(threading.Thread):
             self.salvage()
         except Exception as e:
             print('error:', repr(e), file=sys.stderr, flush=True)
+        threading.Thread(target=self.renew_all, daemon=True).start()
         while True:
             try:
                 self.step()
@@ -586,28 +589,50 @@ class Scanner(threading.Thread):
                 out.with_suffix('.json').unlink(missing_ok=True)
             self.tidy()
 
-    @staticmethod
-    def detect(raw: Any) -> None:
-        r = subprocess.run([sys.executable, str(HERE / 'detect.py'), str(raw)] + clip(raw), stdout=subprocess.PIPE)
+    def detect(self, raw: Any, made: float | None = None) -> None:
+        """Lists the signals of a log. made: the time that the list keeps, so that an old scan does not become the newest."""
+        r = subprocess.run([sys.executable, str(HERE / 'detect.py'), str(raw), '--limits=%d:%d' % tuple(self.dongles.limits)] + clip(raw), stdout=subprocess.PIPE)
         if r.returncode == 0 and r.stdout.strip() not in (b'', b'null'):
             SIGS.mkdir(exist_ok=True)
             tmp = SIGS / (raw.name[:-7] + '.tmp')
             tmp.write_bytes(r.stdout)
+            if made is not None:
+                os.utime(tmp, (made, made))
             tmp.replace(tmp.with_suffix('.json'))
 
-    @staticmethod
-    def signals(name: Any) -> Any:
+    def renew(self, f: Path) -> None:
+        """Makes a list of signals again when it was made with other limits, or before there were any. Without its raw log it stays as it is."""
+        if f.exists() and json.loads(f.read_text()).get('limits') != self.dongles.limits:
+            with self.drawing:        # one at a time, for the memory; and a log does not move while it is read
+                src = self.logs(f.stem + '.png')
+                if src and json.loads(f.read_text()).get('limits') != self.dongles.limits != self.failed.get(f.name):
+                    self.failed[f.name] = self.dongles.limits       # until it works. A log that cannot be read is not tried at every look
+                    self.detect(src[0], f.stat().st_mtime)
+                    if json.loads(f.read_text()).get('limits') == self.failed[f.name]:
+                        del self.failed[f.name]
+
+    def renew_all(self) -> None:
+        """Also the lists that nobody opens: signals() compares with them."""
+        for f in sorted(SIGS.glob('*.json'), key=lambda f: f.stat().st_mtime, reverse=True)[:COMPARED]:
+            try:
+                self.renew(f)
+            except (OSError, ValueError) as e:
+                print('error:', f.name, repr(e), file=sys.stderr, flush=True)
+
+    def signals(self, name: Any) -> Any:
         """Signals of a map, each compared with the scans of earlier days that covered its frequency."""
         stem = name[:-4]
         if stem.startswith('daily-Plan_'):
             mine = sorted(f for f in SIGS.glob('daily-*_%s_*.json' % stem[11:]) if SLOT.fullmatch(f.stem + '.csv.gz'))
         else:
             mine = [f for f in [SIGS / (stem + '.json')] if f.exists()]
+        for f in mine:
+            self.renew(f)
         mine = [json.loads(f.read_text()) for f in mine]
         if not mine:
             return {'sweeps': 0, 'signals': []}
         day, old = min(q['start'] for q in mine)[:10], []
-        for f in sorted(SIGS.glob('*.json'), key=lambda f: f.stat().st_mtime, reverse=True)[:80]:
+        for f in sorted(SIGS.glob('*.json'), key=lambda f: f.stat().st_mtime, reverse=True)[:COMPARED]:
             q = json.loads(f.read_text())
             if q['start'][:10] < day:
                 old.append((q['lo'], q['hi'], [(s['lo'], s['hi']) for s in q['signals']]))
@@ -640,7 +665,7 @@ class Scanner(threading.Thread):
             src = self.logs(name)
             if not src:
                 raise ValueError('The raw log of this map is not there any more, so it cannot be analysed.')
-            r = subprocess.run([sys.executable, str(HERE / 'analyse.py'), ','.join(map(str, src)), q[1], q[2]], stdout=subprocess.PIPE)
+            r = subprocess.run([sys.executable, str(HERE / 'analyse.py'), ','.join(map(str, src)), q[1], q[2], *map(str, self.dongles.limits)], stdout=subprocess.PIPE)
         if r.returncode:
             raise ValueError('The raw log of this map could not be read.')
         return json.loads(r.stdout)
@@ -849,7 +874,10 @@ class Web(BaseHTTPRequestHandler):
             elif self.path == '/settings/check':
                 return self.reply(200, judge(str(q['key']), q['value']))
             elif self.path == '/settings':
+                was = SCAN.dongles.limits
                 SCAN.dongles.save(q)
+                if SCAN.dongles.limits != was:
+                    threading.Thread(target=SCAN.renew_all, daemon=True).start()
                 OUTPUTS.soon.set()
                 return self.reply(200, self.settings())
             elif self.path == '/updates':

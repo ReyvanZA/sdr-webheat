@@ -59,6 +59,9 @@ New requests go here first. They are planned at the start of the next round.
 | How to listen, on the page of each tool: mode (USB, LSB, NFM and others), bandwidth and what to set for each signal. All of it is in the signal index too, for every signal | Built, waits for the owner |
 | A voice scanner: go quickly across a range such as aircraft voice, stop and play when someone talks, go on when it ends, and hold to stay on a frequency. The sound plays in the browser | Built, waits for the owner |
 | Navigation satellites (GPS and Galileo), with GNSS-SDR | Built, waits for the owner |
+| A noise floor for each band on the Analysis page. Above 24 MHz, noise that is higher in one part of a scan does not count as a signal. Example: in a scan of 70 to 230 MHz the noise is 9 dB higher from 134 MHz on, and Weather satellites is not on air all night because of it | Built, waits for the owner |
+| Two settings for what counts as a signal: how far above the noise floor for one that is always there (6 dB), and how far above its usual level for one that comes and goes (7 dB). Example: a weak station that is 5 dB above the noise shows after you choose 4, also in an old scan | Built, waits for the owner |
+| The new noise floor below 24 MHz, with smaller pieces and one for each hour. Needs a real shortwave scan first | Idea |
 | More for that page: a repeating pattern, the shape, a comparison with other days | Idea |
 | Less memory for finding signals in scans with very small steps. Now up to 700 MB for 160 MHz in 5 kHz steps | Idea |
 | A scan order for aerial scanning: sequential, randomize, or rotate with one range per day, where each day is a scan of its own in Past maps. The explanations in the planner are behind question marks | Built, waits for the owner |

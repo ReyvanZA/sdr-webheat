@@ -61,7 +61,9 @@ DAYS = Rule('Days to keep raw logs', '180', _whole(1, 999999), lambda v: (
     'The logs may fill the disk.' if int(v) > 730 else ''), ' days')
 OUTPUTS = Rule('Days to keep output files', '1', _whole(1, 3650), lambda v: (      # see outputs.py
     'The pictures and other files of the tools may fill the disk.' if int(v) > 30 else ''), ' days')
-SHARED = {'days': DAYS, 'outputs': OUTPUTS}          # for all dongles together
+STEADY = Rule('Constant signals', '6', _whole(4, 12), lambda v: '', ' dB')      # see LIMITS in detect.py
+SHORT = Rule('Short signals', '7', _whole(5, 15), lambda v: '', ' dB')
+SHARED = {'days': DAYS, 'outputs': OUTPUTS, 'steady': STEADY, 'short': SHORT}          # for all dongles together
 
 
 class NotSure(ValueError):
@@ -179,6 +181,16 @@ class Dongles:
     def outputs(self) -> str:
         return str(self.conf.get('outputs', OUTPUTS.best))
 
+    @property
+    def limits(self) -> list[int]:
+        """How far a signal must stand out, for detect.py and analyse.py."""
+        return [int(self.conf.get(k, SHARED[k].best)) for k in ('steady', 'short')]
+
+    def common(self) -> dict[str, str]:
+        """The settings for all dongles together."""
+        steady, short = self.limits
+        return {'days': self.days, 'outputs': self.outputs, 'steady': str(steady), 'short': str(short)}
+
     def judge(self, key: str, value: object) -> dict[str, str]:
         """Also a risk: fewer days, when that deletes files. It has a yes of its own, 'lost'."""
         j = judge(key, value)
@@ -200,14 +212,14 @@ class Dongles:
             v = self.settings(s)
             rows.append({'serial': s, 'product': known[s].product if s in known else '', 'here': s in known, 'name': v['name'],
                          'use': v['use'], 'values': {k: judge(k, v[k]) for k in RULES}})
-        return {'dongles': rows, 'days': judge('days', self.days), 'outputs': judge('outputs', self.outputs), 'gains': ['auto', *GAINS]}
+        return {'dongles': rows, **{k: judge(k, v) for k, v in self.common().items()}, 'gains': ['auto', *GAINS]}
 
     def checked(self, serial: str, now: dict[str, str], q: dict[str, Any]) -> dict[str, str]:
         """The new values. Refuses a wrong one, and a risky one without a yes."""
         new: dict[str, str] = {}
         risks: dict[str, dict[str, str]] = {}
         values = {**(q.get('values') or {}), **shared(q)}
-        now = {**now, 'days': self.days, 'outputs': self.outputs}
+        now = {**now, **self.common()}
         sure = q.get('sure') or []
         for k, raw in values.items():
             j = self.judge(k, raw)
@@ -222,7 +234,7 @@ class Dongles:
         return new
 
     def save(self, q: dict[str, Any]) -> None:
-        """All or nothing. q: serial, name, use, values, days, outputs, sure (the risky settings that got a yes)."""
+        """All or nothing. q: serial, name, use, values, those in SHARED, sure (the risky settings that got a yes)."""
         serial = str(q.get('serial', ''))
         if not self.seen:
             self.look()
@@ -238,7 +250,7 @@ class Dongles:
         days = new.pop('days', None)
         if days is not None and days != self.days:
             self.conf['days'] = [days, self.stamp]
-        self.conf['outputs'] = new.pop('outputs', self.outputs)
+        self.conf.update({k: new.pop(k, v) for k, v in self.common().items() if k != 'days'})
         self.conf['dongles'][serial] = {**now, **new, 'name': name, 'use': use}
         self.write()
 

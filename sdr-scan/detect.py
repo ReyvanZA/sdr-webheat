@@ -1,6 +1,6 @@
 #!/usr/bin/python3
-"""detect.py scan.csv.gz [--clip=lo:hi]   Lists the signals in a rtl_power log as JSON.
-always:  the usual level of a frequency is clearly above the quiet level around it.
+"""detect.py scan.csv.gz [--clip=lo:hi] [--limits=steady:short]   Lists the signals in a rtl_power log as JSON.
+always:  the usual level of a frequency is clearly above the noise floor around it.
 burst:   now and then clearly above its own usual level. started/stopped: one such stretch at the end or the start.
 changes: always there, with a varying level. A rise over a wide stretch at once is taken out first,
          so a moved aerial or a passing burst of interference does not fill the list."""
@@ -10,7 +10,8 @@ from itertools import groupby
 from typing import Any
 import numpy as np
 from heatmap import lines, flatten, trim
-ALWAYS, BURST = 6., 7.      # dB
+LIMITS = (6, 7)             # dB that a signal must be above the noise floor to be there always, and above its own usual level to come and go
+REACH, LEAST = 50, 10       # MHz, see floor()
 
 MOST = 40_000_000           # values in memory; about 160 MB
 
@@ -34,7 +35,7 @@ def load(src: Any, clip: Any, only: Any = None) -> Any:
             f0 = f
         if len(f) < .9 * len(f0):       # sweep cut short by a stop
             continue
-        wait.append(((z if len(f) == len(f0) else np.interp(f0, f, z)).astype(np.float32), t))
+        wait.append(((z if np.array_equal(f, f0) else np.interp(f0, f, z)).astype(np.float32), t))
         if len(wait) == group:
             rows.append(np.maximum.reduce([w[0] for w in wait])); times.append(wait[0][1]); wait = []
         if len(rows) * len(f0) > MOST:
@@ -52,8 +53,21 @@ def around(z: Any, n: Any, p: Any) -> Any:
     at = (cut[:-1] + cut[1:]) / 2
     return np.stack([np.interp(np.arange(W), at, r) for r in b]).astype(np.float32)
 
+def floor(f: Any, z: Any) -> Any:
+    """Noise floor at each frequency. Of each MHz the quietest tenth counts, and of all MHz up to REACH away on one side the lowest twentieth.
+    The noise of a receiver can rise and stay high, so the highest of the two sides is the floor: only what drops again on both sides is a signal.
+    It is never higher than the MHz itself, or a signal just before such a rise would not count.
+    Near an end of the scan, the side with too little takes the first or last MHz up to LEAST, so that a signal there still has something to stand out from."""
+    at, start = np.unique(np.floor(f / 1e6), return_index=True)
+    low = np.array([np.percentile(p, 10) for p in np.split(z, start[1:])])
+    n = len(low)
+    def side(i: int, j: int) -> float:
+        return float(np.percentile(low[max(0, i):j], 5))
+    b = [min(low[i], max(side(i - REACH, max(i + 1, LEAST)), side(min(i, n - LEAST), i + REACH + 1))) for i in range(n)]
+    return np.interp(f, (at + .5) * 1e6, b).astype(np.float32)
+
 def quiet(z: Any, n: Any) -> Any:
-    """Quiet level near each frequency. Looks up to 5 blocks of n steps away, so that a wide block of masts still stands out."""
+    """Noise floor near each frequency, for scans below 24 MHz. floor() is not tried there yet. Looks up to 5 blocks of n steps away, so that a wide block of masts still stands out."""
     k = max(1, len(z) // n)
     cut = np.linspace(0, len(z), k + 1).astype(int)
     b = np.pad([np.percentile(z[i:j], 10) for i, j in zip(cut, cut[1:])], 5, mode='reflect' if k > 5 else 'edge')
@@ -64,25 +78,25 @@ def runs(on: Any, gap: Any) -> Any:
     i = np.flatnonzero(on)
     return [(int(p[0]), int(p[-1]) + 1) for p in np.split(i, np.flatnonzero(np.diff(i) > gap + 1) + 1)] if len(i) else []
 
-def loud(f: Any, m: Any) -> Any:
-    """Where there is a signal: (height of the usual level above the quiet level, always there, m without the usual level, comes and goes).
+def loud(f: Any, m: Any, limits: Any = LIMITS) -> Any:
+    """Where there is a signal: (height of the usual level above the noise floor, always there, m without the usual level, comes and goes).
     m is changed. With fewer than 5 sweeps the last one is None."""
     step = float(np.median(np.diff(f)))
     base = np.percentile(m, 30, axis=0).astype(np.float32)
-    over = base - quiet(base, max(20, int(10e6 / step)))
+    over = base - (floor(f, base) if f[0] >= 24e6 else quiet(base, max(20, int(10e6 / step))))
     if len(m) < 5:
-        return over, over >= ALWAYS, m, None
+        return over, over >= limits[0], m, None
     m -= base
     m -= around(m, max(20, int(3e6 / step)), 50)
     noise = 1.48 * float(np.median(np.abs(m[:, ::max(1, len(f) // 3000)])))
-    return over, over >= ALWAYS, m, m >= max(BURST, 6 * noise)
+    return over, over >= limits[0], m, m >= max(limits[1], 6 * noise)
 
-def find(src: Any, clip: Any = None) -> Any:
+def find(src: Any, clip: Any = None, limits: Any = LIMITS) -> Any:
     f, m, times = load(src, clip)
     if not times:
         return None
     n, step = len(times), float(np.median(np.diff(f)))
-    over, always, m, hit = loud(f, m)
+    over, always, m, hit = loud(f, m, limits)
     out = []
     def add(kind: Any, i: Any, j: Any, k: Any, up: Any, seen: Any) -> None:
         on = np.flatnonzero(seen)
@@ -101,10 +115,11 @@ def find(src: Any, clip: Any = None) -> Any:
                     kind = 'stopped' if seen[0] else 'started'
             add(kind, i, j, i + int(np.where(hit[:, i:j], m[:, i:j], 0).sum(0).argmax()), float(m[:, i:j].max()), seen)
     out.sort(key=lambda s: -s['db'])
-    return {'sweeps': n, 'start': times[0], 'end': times[-1], 'lo': round(float(f[0]) / 1e6, 3), 'hi': round(float(f[-1]) / 1e6, 3), 'step': round(step / 1e6, 4), 'signals': out[:600]}
+    return {'sweeps': n, 'start': times[0], 'end': times[-1], 'lo': round(float(f[0]) / 1e6, 3), 'hi': round(float(f[-1]) / 1e6, 3), 'step': round(step / 1e6, 4), 'limits': list(limits), 'signals': out[:600]}
 
 if __name__ == '__main__':
-    r = find(sys.argv[1], next(([float(x) * 1e6 for x in a[7:].split(':')] for a in sys.argv if a.startswith('--clip=')), None))
+    r = find(sys.argv[1], next(([float(x) * 1e6 for x in a[7:].split(':')] for a in sys.argv if a.startswith('--clip=')), None),
+             next(([int(x) for x in a[9:].split(':')] for a in sys.argv if a.startswith('--limits=')), LIMITS))
     if '--show' in sys.argv:
         from collections import Counter
         print(r and {k: v for k, v in r.items() if k != 'signals'}, Counter(s['kind'] for s in r['signals']))
