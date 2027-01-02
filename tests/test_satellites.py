@@ -85,19 +85,18 @@ class Pictures(unittest.TestCase):
             self.assertTrue(any('stopped by itself' in x for x in log(a)))
             self.assertFalse(any('satellite' in x for x in log(a)), 'the satellite is not to blame')
 
-    def test_the_thirty_latest_passes_stay(self):
+    def test_every_pass_stays_until_it_is_too_old(self):
         with App() as a:
-            for i in range(32):
+            for i in range(42):
                 d = a.data / 'pictures' / ('2026-12-01_12%02d00' % i)
                 d.mkdir(parents=True)
-                if i != 31:                                            # the last one is from a computer that stopped halfway
+                if i != 41:                                            # the last one is from a computer that stopped halfway
                     (d / 'x.png').write_text('x')
             receive(a)
             a.ask('tool/stop', {})
             done(a)
             names = [x['name'] for x in tool(a)['pictures']]
-            self.assertEqual(len(names), 30)
-            self.assertEqual(names[1:], ['2026-12-01_12%02d00' % i for i in range(30, 1, -1)])
+            self.assertEqual(names[1:], ['2026-12-01_12%02d00' % i for i in range(40, -1, -1)])
 
     def test_with_a_full_disk_old_pictures_go_first(self):
         with tempfile.TemporaryDirectory() as t:

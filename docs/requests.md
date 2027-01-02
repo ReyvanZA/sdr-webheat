@@ -58,3 +58,4 @@ New requests go here first. They are planned at the start of the next round.
 | Meters on 169 MHz too, with rtl-wmbus, as a second choice in Water and heat meters | Built, waits for the owner |
 | The panel of the voice scanner: squelch, noise reduction, Lock and Continue, Next, Skip with a list, and nothing that moves while someone talks | Built, waits for the owner |
 | The pagers of radio amateurs (439.9875 MHz) in the pager tool, and opened from the signal index, not a link to a console program | Built, waits for the owner |
+| Days to keep output files: one setting for the files of all tools, normally 1 day | Built, waits for the owner |
