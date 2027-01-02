@@ -27,6 +27,8 @@ New requests go here first. They are planned at the start of the next round.
 | Scans below 24 MHz with an RTL-SDR Blog V3 | Built, waits for the owner |
 | Readable results for aircraft far away | Waits for the owner, with an example |
 | Mobile masts: a list of the masts near you, for 4G (700, 800 and 1400 MHz), 2G and the railways (GSM-R) | Built, waits for the owner |
+| Safety messages for ships by satellite (Inmarsat-C), with stdcdec | Built, waits for the owner |
+| Readable results for ship safety messages | Waits for the owner, with an example |
 | The installer replaces a tool when its version in `install.sh` was raised | Built, waits for the owner |
 | Look once a month for newer versions of tools, as a setting that is off at first | Built, waits for the owner |
 | Compare two maps that share only part of a band | From the test of 2026-12-30. Now a whole band must be in both maps |

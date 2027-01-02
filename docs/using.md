@@ -130,6 +130,17 @@ It plays AM and FM. It cannot play digital voice or the sideband of radio amateu
 
 **Navigation beacons.** Aircraft find their way with radio beacons (VOR) between 108 and 118 MHz. Choose the frequency of one near you. The output shows its name of three letters, and the direction in degrees from the beacon to you, measured from magnetic north. The direction stays the same as long as your aerial does not move. There is a new line every 10 seconds. The name can take a little longer to appear. The results get a new row only when something changes: the name, the signal, or the direction by more than 5 degrees. "No clear beacon" means that the signal is missing or too weak to trust. These signals travel in a straight line, so hills and buildings block them. The tool does not turn on power on the aerial cable. It works only with dongles that have an R820T, R860 or R828D tuner and report themselves as the standard type (USB number 0bda:2832 or 0bda:2838), as most do.
 
+**Ship safety messages.** Satellites above the equator send weather, navigation warnings and distress alerts to all ships (Inmarsat-C). You need an aerial for 1.5 GHz with an amplifier, such as a patch aerial, pointed at the satellite. Most of these aerials take their power from the cable: turn on **Send power up the aerial cable** in Settings, but only if yours needs it. Choose the satellite that you can see:
+
+| Frequency | Region | Place of the satellite, in 2024 |
+| --- | --- | --- |
+| 1537.1 MHz | Indian Ocean | 25° east |
+| 1537.7 MHz | Atlantic, west | 98° west |
+| 1541.45 MHz | Atlantic, east | 54° west |
+| 1541.45 MHz | Pacific | 143.5° east |
+
+The output first says that there is a signal, and how strong. Turn the aerial slowly until that number is as high as you can get it: there is a new line when it changes by 3 dB. From about 6 dB, messages come in whole. Then it says which satellite it is. A message can take minutes to come in, and some hours are quiet. When a part is missing, you see [...] there. Each message is sent more than once, and the output shows it once. The signal may be up to 11 kHz from its frequency, which is about 7 ppm. If your dongle is further off, fill in its **Frequency correction** in Settings first. Messages to single ships and paid news for groups of ships are on the same satellites. They are not meant for you, so they do not show.
+
 **Mobile masts.** Choose 4G, 2G or railway (GSM-R) at Frequency. A round takes about half a minute for 4G and the railways, a little longer around 1400 MHz, and a few minutes for 2G. A mast shows when it is new, or when its strength changed by 3 dB or more. For 4G you see the cell number, the frequency and the width. For 2G and the railways you also see whose mast it is, or the number of the network. The strength is only for comparing: it is not an exact measurement. The tool cannot read 5G, which also uses these bands.
 
 The 4G frequencies in the list are the middles of blocks that are common in Europe. Networks divide the bands around 700 and 1400 MHz in different ways, and partly use them for 5G, so finding nothing there is normal. The exact frequency of a 4G mast also shows how far off your dongle is. Fill in that number at **Frequency correction** in Settings. 2G only works when the correction is right to about 15 ppm.

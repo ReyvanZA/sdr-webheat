@@ -353,6 +353,13 @@ def _scanner(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list
              *(['-T'] if s['bias'] == 'on' else [])]]
 
 
+def _safety(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    # raw: the signal itself, and not the sound of it. inmarsat.py finds the channel in it, and starts stdcdec
+    bias = ['-T'] if s['bias'] == 'on' else []
+    return [['rtl_fm', '-d', str(d.index), *f, '-M', 'raw', '-s', '48000', '-F', '9', *_gain(s, '-g'), *_ppm(s), *bias, '-'],
+            [sys.executable, str(Path(__file__).with_name('inmarsat.py'))]]
+
+
 def _masts(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
     return [[sys.executable, str(Path(__file__).with_name('masts.py')), f[0], str(d.index), s['gain'], s['ppm'], str(tmp), *f[1:]]]
 
@@ -853,6 +860,33 @@ def read_beacon(line: str) -> str:
     return '%s: %s' % ('TEST signal of a beacon' if test else 'Beacon', ', '.join(out) or 'no details')
 
 
+URGENT = ('Routine', 'Safety', 'Urgency', 'Distress')
+TO_SHIPS = {0x00: 'message to all ships', 0x04: 'warning for an area', 0x11: 'message about the service', 0x13: 'coastal warning', 0x14: 'distress alert', 0x23: 'message about the service',
+            0x24: 'warning for an area', 0x31: 'warning or forecast for a sea region', 0x34: 'search and rescue', 0x44: 'search and rescue', 0x73: 'chart correction'}
+OCEANS = ('Atlantic, west', 'Atlantic, east', 'Pacific', 'Indian Ocean')
+
+
+def read_safety(line: str) -> str:
+    d = _object(line)
+    if d is None:
+        return line.strip() if 'error' in line.lower() else ''
+    if 'more' in d:
+        return str(d['more'])
+    if 'state' in d:
+        return safety_state(d)
+    return '%s: %s, number %d%s\n%s' % (URGENT[d['urgent']], TO_SHIPS[d['kind']], d['number'], '' if d['whole'] else ', not complete', d['text'])
+
+
+def safety_state(d: dict[str, Any]) -> str:
+    if d['state'] == 'signal':
+        return 'Signal found, %d dB above the noise.' % d['db'] + (' That is weak: parts of messages can be missing.' if d['db'] < 6 else '')
+    if d['state'] == 'reading':
+        here = 'Reading the satellite of this region: %s. ' % OCEANS[d['satellite']]
+        return here + ('This is a channel for single ships, and those messages do not show. Check the frequency correction of your dongle.' if d['channel'] == 2 else 'Messages show here when they are sent.')
+    return {'lost': 'The signal is gone. It goes on looking.',
+            'none': 'No signal yet. It goes on looking. You need an aerial for 1.5 GHz with an amplifier, pointed at the satellite.'}.get(d['state'], '')
+
+
 def read_voice(line: str) -> str:
     t = ' '.join(re.sub(r'\x1b\[[0-9;]*m', '', line).split())
     if 'no sync' in t or not any(w in t for w in ('Sync:', 'TGT', 'SRC', 'SLOT')):
@@ -1110,6 +1144,10 @@ TOOLS = {t.id: t for t in (
     Tool('beacons', 'Emergency beacons', 'dec406', 'Reads the beacons that ships, aircraft and hikers use in an emergency. They are rare: it can be '
          'silent for days.', 'dec406', (('406.0 to 406.1 MHz', ()),), ('dec406_scan',), _beacons, read_beacon,
          group='Ships and emergency beacons', spots=((406, 406.1),), power=False),
+    Tool('safety', 'Ship safety messages', 'stdcdec', 'Reads the weather, warnings and distress alerts that satellites send to all ships (Inmarsat-C). Needs an aerial for 1.5 GHz with an amplifier, '
+         'and a free view of the satellite. Messages to single ships do not show.', 'stdcdec', (
+             ('1537.1 MHz, Indian Ocean', ('-f', '1537.1M')), ('1537.7 MHz, Atlantic west', ('-f', '1537.7M')), ('1541.45 MHz, Atlantic east or Pacific', ('-f', '1541.45M'))),
+         ('stdc_decoder', 'stdc_parser', 'rtl_fm'), _safety, read_safety, group='Ships and emergency beacons', spots=((1537.09, 1537.11), (1537.69, 1537.71), (1541.44, 1541.46))),
     Tool('lora', 'LoRa packets', 'rxx_lora', 'Shows packets of LoRa devices, such as Meshtastic. Most are encrypted: you then see only their size and '
          'first bytes.', 'rxx-lora', (
              ('Meshtastic LongFast, 869.525 MHz', ('869.525', '--bw', '250k', '-s', '11', '-w', '0x2b')),

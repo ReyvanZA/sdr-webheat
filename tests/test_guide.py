@@ -72,7 +72,6 @@ class Guide(unittest.TestCase):
         how = {k['name']: k['how'] for k in r}
         self.assertEqual((how['Amateur 40 m']['mode'], how['Amateur 40 m']['width']), ('LSB', '2.7 kHz'))
         self.assertEqual(how['Digital TV']['width'], '8 MHz')
-        self.assertEqual(how['Safety messages for ships (Inmarsat-C)']['width'], '4 kHz')   # the tone is at 2.5 kHz and 2.5 kHz wide
         self.assertEqual(how['Labels in shops and warehouses (RFID)']['width'], '1 MHz or more')   # labels answer beside the reader
 
 

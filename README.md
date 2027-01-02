@@ -59,6 +59,7 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | Aircraft | Aircraft near you, with height and speed (ADS-B) | [dump1090-fa](https://github.com/flightaware/dump1090) |
 | Aircraft messages | Short texts between aircraft and airlines (ACARS) | [acarsdec](https://github.com/f00b4r0/acarsdec) |
 | Ships | Ships and barges on a map (AIS) | [AIS-catcher](https://github.com/jvde-github/AIS-catcher) |
+| Ship safety messages | Weather, warnings and distress alerts that satellites send to all ships (Inmarsat-C). Needs an aerial for 1.5 GHz | [stdcdec](https://github.com/cropinghigh/stdcdec) |
 | Weather balloons | Balloons on a map (radiosondes) | [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) |
 | Weather satellites | Pictures of the earth from the Meteor-M satellites, to download (LRPT) | [SatDump](https://github.com/SatDump/SatDump) |
 | Water and heat meters | Meters nearby that send by radio (wireless M-Bus) | [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) |

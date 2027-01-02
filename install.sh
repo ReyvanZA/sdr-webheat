@@ -23,7 +23,8 @@ PATH=/usr/local/sbin:/usr/local/bin:$PATH  # where the built tools are. "pct exe
 declare -A PROGRAM=([rtl433]=rtl_433 [dump1090]=dump1090-fa [ais-catcher]=AIS-catcher [multimon-ng]=multimon-ng
     [radiosonde]=radiosonde-auto-rx [wmbusmeters]=wmbusmeters [acarsdec]=acarsdec
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [direwolf]=direwolf [rxx-lora]=rtl_lora [dec406]=dec406_scan [dsd-fme]=dsd-fme
-    [dumphfdl]=dumphfdl [satdump]=satdump [masts]=CellSearch [voracious]=voracious)
+    [dumphfdl]=dumphfdl [satdump]=satdump [masts]=CellSearch [voracious]=voracious
+    [stdcdec]=stdc_parser)
 declare -A PACKAGE=([rtl433]=rtl-433 [dump1090]=dump1090-fa-minimal [multimon-ng]=multimon-ng [acarsdec]=acarsdec
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [dumphfdl]=dumphfdl [direwolf]=direwolf [satdump]=satdump)
 # exact versions, so that everybody builds the same: owner/name and the commit
@@ -37,9 +38,11 @@ MBELIB=lwvmobile/mbelib/archive/30dc79074ca022366a27d705b8023011d9600339   # its
 VORACIOUS=0.7.0   # from crates.io, which never changes a version
 RUST=1.100.1      # builds it. The checksums are in build_voracious
 LTE_SCANNER=JiaoXianjun/LTE-Cell-Scanner/archive/e7f71cbd4fa9f5ee5b97a58b2fb236ac13e4b8b1
+STDCDEC=cropinghigh/stdcdec/archive/4b4ef4a1a6f11d45d44eef82f754598d21f9a525
+INMARSATC=cropinghigh/inmarsatc/archive/cda1242e79981d71cd8608e971c8dbc691942b10   # its library
 # What each tool is built from. Raise a version above, and the next run of this script replaces the tool.
 # The page reads the lines above too, to see if an update is ready: keep each on a line of its own (see sdr-scan/updates.py)
-declare -A BUILT_FROM=([wmbusmeters]="$WMBUSMETERS $RTL_WMBUS" [radiosonde]=$RADIOSONDE [rxx-lora]=$RXX_LORA [dec406]=$DEC406 [dsd-fme]="$DSD_FME $MBELIB" [masts]=$LTE_SCANNER [voracious]=$VORACIOUS)
+declare -A BUILT_FROM=([wmbusmeters]="$WMBUSMETERS $RTL_WMBUS" [radiosonde]=$RADIOSONDE [rxx-lora]=$RXX_LORA [dec406]=$DEC406 [dsd-fme]="$DSD_FME $MBELIB" [masts]=$LTE_SCANNER [voracious]=$VORACIOUS [stdcdec]="$STDCDEC $INMARSATC")
 # Until January 2027 nothing was written down. These are the only versions that were ever used before that. Never change them
 declare -A FIRST=(
     [wmbusmeters]='wmbusmeters/wmbusmeters/archive/80ea82184569412d53060037ed8e9bd3af1b6b05 xaelsouth/rtl-wmbus/archive/05eeda0447f2a9b0a31da4194179a244c4b3ba75'
@@ -69,10 +72,11 @@ declare -A QUESTION=(
     [dec406]='Add dec406, for emergency beacons? It is built on this computer. That takes a few minutes.'
     [dsd-fme]="Add DSD-FME, for digital voice signals? It is built on this computer. That takes a few minutes. $PATENTS"
     [voracious]='Add voracious, for the navigation beacons of aircraft? It is built on this computer. That takes a few minutes and 1 GB of disk space for that time.'
+    [stdcdec]='Add stdcdec, for safety messages to ships by satellite? It is built on this computer, in about a minute. It needs an aerial for 1.5 GHz.'
     [masts]='Add Mobile masts, for the masts of 4G, 2G and the railways? It needs about 1 GB, and a part is built on this computer.'
 )
 # the ones that are built come last
-TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump radiosonde wmbusmeters rxx-lora dec406 dsd-fme masts voracious)
+TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump radiosonde wmbusmeters rxx-lora dec406 dsd-fme masts voracious stdcdec)
 
 LOG=/var/log/sdr-webheat-install.log
 HELP="https://github.com/$REPO/blob/main/docs/install.md"
@@ -124,6 +128,7 @@ Usage: sudo ./install.sh [options]
   --with-dec406         add dec406, for emergency beacons
   --with-dsd-fme        add DSD-FME, for digital voice signals
   --with-voracious      add voracious, for the navigation beacons of aircraft
+  --with-stdcdec        add stdcdec, for safety messages to ships by satellite
   --with-masts          add LTE-Cell-Scanner and gr-gsm, for mobile masts (about 1 GB)
   --port N              port of the web page (default 80)
   --keep-days N         days to keep the raw logs (default 180)
@@ -259,7 +264,7 @@ compiler_off() {
     local new needed=()
     # what the built programs need to run stays, also when the system tidies up later
     local p built=()
-    for p in wmbusmeters rtl_lora dec406_scan dsd-fme CellSearch voracious; do [[ ! -x /usr/local/bin/$p ]] || built+=("/usr/local/bin/$p"); done
+    for p in wmbusmeters rtl_lora dec406_scan dsd-fme CellSearch voracious stdc_decoder stdc_parser; do [[ ! -x /usr/local/bin/$p ]] || built+=("/usr/local/bin/$p"); done
     if (( ${#built[@]} )); then
         mapfile -t needed < <(ldd "${built[@]}" | awk '/=>/ {print $3}' | xargs -r readlink -f | xargs -r dpkg -S 2>/dev/null | cut -d: -f1 | sort -u)
     fi
@@ -367,6 +372,20 @@ build_voracious() {
     put "$TMP/voracious/bin/voracious"
 }
 
+build_stdcdec() {
+    compiler_on || return 1
+    fetch "$STDCDEC" "$TMP/stdcdec" && fetch "$INMARSATC" "$TMP/inmarsatc" || return 1
+    # they listen on every network connection of the computer. Here only this computer may reach them
+    sed -i 's/INADDR_ANY/htonl(INADDR_LOOPBACK)/' "$TMP/stdcdec/stdc_decoder.cpp" "$TMP/stdcdec/stdc_parser.cpp" || return 1
+    local part
+    for part in decoder parser; do       # the library goes inside the program. Its stdc_demod is not used: see sdr-scan/inmarsat.py
+        grep -q INADDR_LOOPBACK "$TMP/stdcdec/stdc_$part.cpp" || return 1
+        quiet g++ -O2 -std=c++11 -DINMARSATC_LIBRARY -I"$TMP/inmarsatc" -I"$TMP/stdcdec" -o "$TMP/stdc_$part" \
+            "$TMP/stdcdec/stdc_$part.cpp" "$TMP/inmarsatc/inmarsatc_$part.cpp" || return 1
+    done
+    put "$TMP/stdc_decoder" "$TMP/stdc_parser"
+}
+
 build_masts() {
     if (( $(df -Pk /usr | awk 'NR == 2 {print int($4 / 1048576)}') < 4 )); then
         warn 'Mobile masts needs 1 GB, and less than 4 GB of disk space is free. Below 2 GB, the app deletes the oldest raw logs. So it was not installed. Make more room first.'
@@ -446,7 +465,7 @@ main() {
         case $arg in
             --with-openwebrx)    owrx=yes only=1 ;;
             --with-rtl433|--with-dump1090|--with-ais-catcher|--with-multimon-ng|--with-radiosonde|--with-wmbusmeters|--with-acarsdec|\
-            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious) want[${arg#--with-}]=yes only=1 ;;
+            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious|--with-stdcdec) want[${arg#--with-}]=yes only=1 ;;
             --without-openwebrx) owrx=no ;;
             --port|--keep-days|--live-url)
                 (( $# )) || die "$arg needs a value."
