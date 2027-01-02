@@ -69,7 +69,9 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | [dumpvdl2](https://github.com/szpajder/dumpvdl2) | Aircraft data link | The newer aircraft messages (VDL2) |
 | [dumphfdl](https://github.com/szpajder/dumphfdl) | Long-range aircraft | Messages and positions of aircraft far away, on shortwave (HFDL). Needs an RTL-SDR Blog V3 |
 | [voracious](https://github.com/xoolive/desperado) | Navigation beacons | The name of a beacon (VOR), and in which direction from it you are |
-| [Dire Wolf](https://github.com/wb2osz/direwolf) | Amateur radio positions | Positions and short messages (APRS) |
+| [Dire Wolf](https://github.com/wb2osz/direwolf) | dump978 | Small aircraft near you on 978 MHz, in North America (UAT) | [dump978](https://github.com/flightaware/dump978) |
+| dump1030 | The radar that asks aircraft who they are, on 1030 MHz | [dump1030](https://github.com/davidkirberich/dump1030) |
+| Amateur radio positions | Positions and short messages (APRS) |
 | [rxx_lora](https://github.com/xdab/rxx_lora) | Smart home devices | Which switches, sensors and thermostats talk to each other (Z-Wave) | [waving-z](https://github.com/baol/waving-z) |
 | LoRa packets | Packets of Meshtastic, LoRaWAN and others |
 | [dec406](https://github.com/moricef/dec406) | Emergency beacons | Beacons on 406 MHz (COSPAS-SARSAT) |

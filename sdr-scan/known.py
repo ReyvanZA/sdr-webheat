@@ -11,8 +11,6 @@ VOICES = ('scanner', 'webrx')                       # people who talk, in AM or 
 CONSOLE, WEB, DESKTOP = 'console', 'web page', 'desktop'
 SITES = {
     'chirpsounder2': (CONSOLE, 'https://github.com/juha-vierinen/chirpsounder2'),
-    'dump978': (CONSOLE, 'https://github.com/flightaware/dump978'),
-    'dump1030': (CONSOLE, 'https://github.com/davidkirberich/dump1030'),
     'dumpils': (CONSOLE, 'https://github.com/asgaut/dumpils'),
     'EMODnet radar map': (WEB, 'https://emodnet.ec.europa.eu/en/map-week-high-frequency-radar'),
     'fldigi': (DESKTOP, 'https://github.com/w1hkj/fldigi'),
@@ -274,8 +272,8 @@ INDEX = (
     # ---- 960 MHz to 1.8 GHz
     Known('Aircraft distance (DME and TACAN)', AIR, ((960, 1215),), 'Pairs of very short pulses between aircraft and beacons on the ground.', links=('OnAir',)),
     Known('Military data link (Link 16)', ARMY, ((960, 1215),), 'Short encrypted bursts that hop all over the band.'),
-    Known('Small aircraft, North America (UAT)', AIR, on(978), 'Position, weather and traffic for small aircraft.', links=('dump978', 'OnAir')),
-    Known('Radar that asks aircraft who they are', AIR, on(1030), 'Questions of radar on the ground. The answers are on 1090 MHz.', links=('dump1030', 'OnAir')),
+    Known('Small aircraft, North America (UAT)', AIR, on(978), 'Position, weather and traffic for small aircraft.', ('uat', 'webrx')),
+    Known('Radar that asks aircraft who they are', AIR, on(1030), 'Questions of radar on the ground. The answers are on 1090 MHz.', ('radar',)),
     Known('Aircraft positions (ADS-B)', AIR, ((1088, 1092),), 'Aircraft send their flight number, place, height and speed on 1090 MHz.', ('aircraft', 'webrx')),
     Known('GPS, Galileo and others, second signals', SPACE, ((1164, 1300),), 'GPS on 1176.45 and 1227.6 MHz, and Galileo on 1278.75 MHz. They are weaker than the noise, so a heat map does not show them.', links=('GNSS-SDR',)),
     Known('Amateur 23 cm', HAM, ((1240, 1300),), 'Radio amateurs, in voice and amateur TV.', VOICES),
