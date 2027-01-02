@@ -28,6 +28,7 @@ New requests go here first. They are planned at the start of the next round.
 | Messages of aircraft far away, on shortwave (HFDL), with dumphfdl | Built, waits for the owner |
 | Scans below 24 MHz with an RTL-SDR Blog V3 | Built, waits for the owner |
 | Readable results for aircraft far away | Waits for the owner, with an example |
+| Sigfox receiver: a list of messages with the device, what it sent and the frequency, live from the dongle. Asked for as renard-phy, which only reads recordings | Built, waits for the owner |
 | Mobile masts: a list of the masts near you, for 4G (700, 800 and 1400 MHz), 2G and the railways (GSM-R) | Built, waits for the owner |
 | Safety messages for ships by satellite (Inmarsat-C), with stdcdec | Built, waits for the owner |
 | Readable results for ship safety messages | Waits for the owner, with an example |

@@ -87,3 +87,4 @@
 | 2027-01-02 | Reviewer | Ship safety messages: a long warning could lose its last letters, because the heading made the line too long. And repeats of a damaged message showed again and again, without filling in what was missing |
 | 2027-01-02 | Reviewer and acceptance tester | GPS: after Show, Stop and Hide, the position was still in the output. On a slow computer, good lines disappeared, because the driver puts a letter in front of them |
 | 2027-01-02 | Real GNSS-SDR, as a user without a home folder | It did not start at all. Tests as an administrator did not show this |
+| 2027-01-02 | Reviewer | Sigfox receiver: an empty message showed as the value 0, and a strong message of a device whose frequency moves while it sends was lost. A second message with the same number did not show either (acceptance tester) |

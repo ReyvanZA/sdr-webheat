@@ -133,6 +133,9 @@ try:
             if '--chan' in a:
                 print('  [P6] 56 Bit HEX=00 UF=11 PR=0 II=5 APx=000000\n  [P6] 56 Bit HEX=00 UF=4 AA=ABC123 * PC=0 RR=0 DI=0 SD=0x5000 II=5 APx=000000')
         sys.stdout.flush(); signal.pause()
+    if name == 'rtl_sdr' and os.environ.get('FAKE_RADIO'):       # a recording, and then silence
+        sys.stdout.buffer.write(open(os.environ['FAKE_RADIO'], 'rb').read()); sys.stdout.flush()
+        signal.pause()
     if '--write-json' in a:
         d = a[a.index('--write-json') + 1]
         json.dump({'aircraft': [{'hex': 'abc123', 'flight': 'TEST123 ', 'alt_baro': 35000, 'gs': 450.0}, {'hex': 'def456'}]}, open(d + '/aircraft.json', 'w'))

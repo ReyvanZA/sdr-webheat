@@ -550,6 +550,11 @@ def _cubesat(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list
              '--use_agc', '--ignore_unknown_args', *ROOM.args(s)]]
 
 
+def _sigfox(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    return [['rtl_sdr', '-d', str(d.index), '-f', '%.0f' % (float(f[0]) * 1e6), '-s', '250000', *_gain(s, '-g'), *_ppm(s), '-'],
+            [sys.executable, str(Path(__file__).with_name('sigfox.py')), *f]]
+
+
 def _satellites(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
     gain = ['--agc', 'true'] if s['gain'] == 'auto' else ['--gain', s['gain']]
     return [['satdump', 'live', *SIGNAL.args(s), str(tmp), '--source', 'rtlsdr', *(['--source_id', d.serial] if d.serial else []),
@@ -1224,6 +1229,28 @@ def mast_round(d: dict[str, Any]) -> str:
     return out
 
 
+def sigfox_text(d: dict[str, Any]) -> str:
+    """What a Sigfox device sent: the codes as they came, because every maker uses a format of its own."""
+    return 'One bit: %d' % d['bit'] if 'bit' in d else d['data'] or 'Empty'
+
+
+def read_sigfox(line: str) -> str:
+    d = _object(line)
+    if d is None:
+        return _trouble(line)
+    if 'device' not in d:
+        return ''
+    return 'Device %s, number %d: %s, on %.3f MHz, %d dB' % (d['device'], d['number'], sigfox_text(d), d['mhz'], d['strength'])
+
+
+def sigfox_result(line: str, where: str) -> Result | None:
+    d = _object(line)
+    if not d or 'device' not in d:
+        return None
+    return Result((Cell('Device', d['device']), Cell('Message', sigfox_text(d), 'Number %d' % d['number']), Cell('Frequency', '%.3f MHz' % d['mhz'])),
+                  (('Strength', '%d dB above the noise' % d['strength']), ('Asks for an answer', 'Yes' if d['asks'] else 'No')))
+
+
 SCANNED = {'voice': 'voice, {db} dB', 'heard': 'the voice stopped after {seconds} seconds', 'short': 'a short call, about 1 second', 'lock': 'frequency locked',
            'free': 'lock off, scanning on', 'next': 'next. It comes back in the scan', 'skip': 'skipped, out of the scan'}
 
@@ -1576,6 +1603,13 @@ TOOLS = {t.id: t for t in (
              ('919.8 MHz, Australia and New Zealand, newer devices', ('919800000',)), ('865.2 MHz, India', ('865200000',))),
          ('wave-in', 'rtl_sdr'), _zwave, read_zwave, group='Sensors and meters', power=False,
          spots=tuple((x - .1, x + .1) for x in (865.2, 868.4, 869.85, 908.4, 916, 919.8, 921.4))),
+    Tool('sigfox', 'Sigfox devices', 'Sigfox receiver', 'Reads the short messages of Sigfox devices, such as sensors and trackers: the number of the device and what it sent, as codes. '
+         'The receiver is part of this app. It takes the place of renard-phy, which only reads recordings.', '', (
+             ('868.13 MHz: Europe, Middle East and Africa', ('868.13', '100', '600')), ('902.2 MHz: North America and Brazil', ('902.2', '600')),
+             ('920.8 MHz: rest of Latin America, Asia and Pacific', ('920.8', '600')), ('923.2 MHz: Japan', ('923.2', '100', '600')),
+             ('923.3 MHz: South Korea', ('923.3', '100', '600')), ('865.2 MHz: India', ('865.2', '100', '600')), ('868.8 MHz: Russia', ('868.8', '100', '600'))),
+         ('rtl_sdr',), _sigfox, read_sigfox, group='Sensors and meters',
+         spots=((865.1, 865.3), (868.03, 868.23), (868.7, 868.9), (902.1, 902.3), (920.7, 920.9), (923.1, 923.4)), power=False, result=sigfox_result),
     Tool('voice', 'Digital voice', 'DSD-FME', 'Shows which digital voice signals are on the air (DMR and others), and their numbers. It plays no sound.',
          'dsd-fme', (('433.45 MHz, amateur radio', ('433.45M',)),
                      *(('%.5f MHz, walkie-talkies' % (446.00625 + i * .0125), ('%d' % (446006250 + i * 12500),)) for i in range(16))),

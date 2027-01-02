@@ -89,8 +89,8 @@ class Index(unittest.TestCase):
         amateurs = next(k for k in r if k['name'] == 'Amateur pagers (DAPNET)')
         self.assertEqual((amateurs['at'], amateurs['tools'], amateurs['links']), ([[439.9875, 439.9875]], ['pagers', 'webrx'], []))
         self.assertEqual(pager['where']['regions'], [regions.EUROPE])
-        sigfox = next(k for k in r if k['name'] == 'Sigfox')
-        self.assertEqual(sigfox['links'][0], ['renard-phy', 'console', 'https://github.com/Jeija/renard-phy'])
+        iridium = next(k for k in r if k['name'] == 'Iridium satellites')
+        self.assertEqual(iridium['links'][0], ['gr-iridium', 'console', 'https://github.com/muccc/gr-iridium'])
 
 
 if __name__ == '__main__':

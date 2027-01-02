@@ -76,7 +76,8 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | Amateur radio positions | Positions and short messages (APRS) |
 | [rxx_lora](https://github.com/xdab/rxx_lora) | Smart home devices | Which switches, sensors and thermostats talk to each other (Z-Wave) | [waving-z](https://github.com/baol/waving-z) |
 | LoRa packets | Packets of Meshtastic, LoRaWAN and others |
-| [dec406](https://github.com/moricef/dec406) | Emergency beacons | Beacons on 406 MHz (COSPAS-SARSAT) |
+| [dec406](https://github.com/moricef/dec406) | Sigfox receiver | Short messages of sensors and trackers, as codes | Part of this app |
+| Emergency beacons | Beacons on 406 MHz (COSPAS-SARSAT) |
 | Voice scanner | Listening to voices | Goes across a range such as aircraft voice, and plays who talks in your browser |
 | [DSD-FME](https://github.com/lwvmobile/dsd-fme) | Digital voice | Which signals are on the air (DMR and others), without sound |
 
