@@ -1797,7 +1797,8 @@ class Tools:
 
     def follow(self, t: Tool, commands: list[list[str]], tmp: Path, s: Settings) -> None:
         feed, self.mark, where = None, uuid.uuid4().hex, s['listens']
-        env = {**os.environ, 'SDR_TOOL': self.mark}
+        # some tools keep files in their home folder, and the one of this user does not always exist
+        env = {**os.environ, 'HOME': str(self.data), 'SDR_TOOL': self.mark}
         first = {True: subprocess.PIPE, False: subprocess.DEVNULL}[t.live]      # a live tool takes words from the page
         for i, c in enumerate(commands):
             last = i == len(commands) - 1

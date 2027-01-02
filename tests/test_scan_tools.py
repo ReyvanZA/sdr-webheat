@@ -124,6 +124,11 @@ class NewTools(unittest.TestCase):
             for f in a.data.rglob('*'):
                 self.assertFalse(f.is_file() and '10.123' in f.read_text(errors='replace'), f)
 
+    def test_the_satellite_tool_runs_for_a_user_without_a_home_folder(self):
+        with App(HOME='/proc/no-home') as a:
+            a.ask('tool/start', {'id': 'gnss'})
+            a.until(lambda: 'GPS satellite 20: heard, strong signal' in lines(a), 'a satellite')
+
     def test_the_satellite_tool_writes_and_sends_no_position(self):
         with App() as a:
             a.ask('tool/start', {'id': 'gnss'})

@@ -35,6 +35,10 @@ if name == 'voracious':                # it finds a dongle by its serial number
     i = str(os.environ.get('FAKE_DONGLES', '00000001').split(',').index(sn)) if sn else '0'
 if name == 'gnss-sdr':                 # so does this one, and otherwise by its count
     conf = open(a[0].split('=')[1]).read()
+    try:                               # GNU Radio keeps a file in the home folder, and the real one does not start without it
+        os.makedirs(os.environ['HOME'] + '/.gnuradio', exist_ok=True)
+    except OSError:
+        print('Unable to connect flowgraph', flush=True); sys.exit()
     open(log, 'a').write('GNSS ' + conf.replace('\n', ' ') + '\n')
     sn, all_ = conf.partition('rtl=')[2].split(',')[0], os.environ.get('FAKE_DONGLES', '00000001').split(',')
     i = str(all_.index(sn)) if sn in all_ else sn
