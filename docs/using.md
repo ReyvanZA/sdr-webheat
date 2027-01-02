@@ -35,7 +35,9 @@ A blue button is another tool, and opens its own site in a new tab. The small te
 
 Below each signal are its mode, such as USB or NFM, its bandwidth, and what to set in each tool that reads it. If the app has no tool for it, the text says how to receive it with another program.
 
-The list shows what a frequency is mostly used for in Europe, and not what your dongle heard. Your scans are under **Current map** and **Past maps**.
+**Where** says in which part of the world a signal is used: in Europe, Africa and the Middle East, in the Americas, in Asia and the Pacific, or worldwide. Those are the three regions that the radio world uses. A smaller place is below it when that matters. Choose a region at **Where in the world** to leave out what is only used elsewhere.
+
+The list shows what a frequency is known to be used for, and not what your dongle heard. Your scans are under **Current map** and **Past maps**.
 
 ## Scans
 

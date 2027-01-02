@@ -1094,7 +1094,7 @@ TOOLS = {t.id: t for t in (
         ('433.92 MHz', ('-f', '433.92M')), ('868.3 MHz', ('-f', '868.3M', '-s', '1024k')),
         ('433.92 and 868.3 MHz, in turn', ('-f', '433.92M', '-f', '868.3M', '-H', '60', '-s', '1024k')),
         ('315 MHz, North America and Japan', ('-f', '315M')), ('345 MHz, North America', ('-f', '345M')), ('915 MHz, North America', ('-f', '915M', '-s', '1024k'))), ('rtl_433',), _rtl433, read_sensor,
-         group='Sensors and meters', spots=((314.8, 315.2), (344.8, 345.2), (433.05, 434.79), (867.8, 868.8), (902, 928)), own=Own(_sensor_hz, 100), options=(DETECT,), result=sensor_result,
+         group='Sensors and meters', spots=((314.8, 315.2), (319.3, 319.7), (344.8, 345.2), (433.05, 434.79), (867.8, 868.8), (902, 928)), own=Own(_sensor_hz, 100), options=(DETECT,), result=sensor_result,
          advice=(('gain', 'auto', AUTO + ' A user of long standing found a fixed gain worse.'), ('detect', 'adapt', 'Users advise this when messages are missed.'))),
     Tool('aircraft', 'Aircraft', 'dump1090', 'Lists the aircraft near you, with height and speed.', 'dump1090', (
         ('1090 MHz', ()),), ('dump1090-fa',), _dump1090, watch=watch_aircraft, group='Aircraft', spots=((1088, 1092),),
