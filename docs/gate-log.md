@@ -74,3 +74,4 @@
 | 2027-01-02 | Real gr-satellites | It sends packets to databases unless its settings say no, and its package in Ubuntu misses the Python part of GNU Radio. 18 satellites of the first list stopped it at once |
 | 2027-01-02 | Tests | Amateur satellites: a way to read bytes looked like running typed code, which is never allowed. It is done in another way |
 | 2027-01-02 | Reviewer | Amateur satellites: a long packet was cut without a word, and the log kept only the last minute of a pass |
+| 2027-01-02 | GitHub's Debian check | SatDump waits for ever at its start when celestrak.org does not answer. The check now closes the way there. The tool itself can still have to wait |
