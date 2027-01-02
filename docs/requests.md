@@ -56,3 +56,4 @@ New requests go here first. They are planned at the start of the next round.
 | Stop and Resume scan as two buttons: stop a tool without the daily scan going on | Built, waits for the owner |
 | With two dongles and a daily scan below 24 MHz: Resume scan does not always end the tool that is in the way, because the page looks at the other dongle | Found in review, not built |
 | The panel of the voice scanner: squelch, noise reduction, Lock and Continue, Next, Skip with a list, and nothing that moves while someone talks | Built, waits for the owner |
+| The pagers of radio amateurs (439.9875 MHz) in the pager tool, and opened from the signal index, not a link to a console program | Built, waits for the owner |
