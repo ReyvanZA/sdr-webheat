@@ -10,7 +10,7 @@ from helper import ROOT, App
 sys.path.insert(0, str(ROOT / 'sdr-scan'))
 import tools  # noqa: E402
 
-NEW = {'rds': 'redsea', 'vdl2': 'dumpvdl2', 'aprs': 'direwolf', 'lora': 'rtl_lora', 'beacons': 'dec406_scan', 'voice': 'dsd-fme', 'navigation': 'voracious'}
+NEW = {'rds': 'redsea', 'vdl2': 'dumpvdl2', 'aprs': 'direwolf', 'lora': 'rtl_lora', 'beacons': 'dec406_scan', 'voice': 'dsd-fme', 'navigation': 'voracious', 'zwave': 'wave-in'}
 
 
 def lines(a):
@@ -22,6 +22,7 @@ class NewTools(unittest.TestCase):
         expect = {'rds': 'Station: TEST FM, Pop music', 'vdl2': 'flight XX1234, XX-TST: TEST MESSAGE', 'aprs': 'N0CALL-9: Test position',
                   'lora': 'Text, 12.5 dB: Hello', 'beacons': 'TEST signal of a beacon: Exampleland, EPIRB, at 10.00000, 20.00000',
                   'navigation': 'Beacon ARL: direction 115° from the beacon, good signal',
+                  'zwave': 'Network D6B26208, device 1 to device 7: switch, set to on',
                   'voice': 'DMR [SLOT1] slot2 | Color Code=01'}
         with App() as a:
             for tool, text in expect.items():
@@ -36,7 +37,8 @@ class NewTools(unittest.TestCase):
         want = {'rds': ('rtl_fm', '-g 19.7', '-p 5', '-T'), 'vdl2': ('dumpvdl2', '--gain 19.7', '--correction 5', '--bias 1'),
                 'aprs': ('rtl_fm', '-g 19.7', '-p 5', '-T'), 'lora': ('rtl_lora', '-g 19.7', '--center-freq 869520652 ', '-T'),
                 'beacons': ('dec406_scan', '406.1M 20 5'), 'voice': ('dsd-fme', ':20:5:12'),
-                'navigation': ('voracious', 'rtlsdr://?serial=00000001&gain=19.7&bias_tee=false --vor-freq 107.999460')}
+                'navigation': ('voracious', 'rtlsdr://?serial=00000001&gain=19.7&bias_tee=false --vor-freq 107.999460'),
+                'zwave': ('rtl_sdr', '-f 868340000 -s 1024000 -g 19.7 -p 5 -')}
         with App() as a:
             a.ask('settings', {'serial': '00000001', 'values': {'gain': '19.7', 'ppm': '5', 'bias': 'on'}, 'sure': ['bias']})
             for tool, (program, *parts) in want.items():
@@ -47,7 +49,7 @@ class NewTools(unittest.TestCase):
                     self.assertIn(x, c, tool)
 
     def test_a_tool_that_cannot_give_power_says_so(self):
-        for tool in ('voice', 'navigation'):
+        for tool in ('voice', 'navigation', 'zwave'):
             with App() as a:
                 a.ask('settings', {'serial': '00000001', 'values': {'bias': 'on'}, 'sure': ['bias']})
                 a.ask('tool/start', {'id': tool})
@@ -95,6 +97,19 @@ class NewTools(unittest.TestCase):
             a.until(lambda: (a.state()['job'] or {}).get('phase') == 'scanning', 'the scan to resume')
             self.assertFalse([c for c in a.commands() if 'CLASH' in c])
 
+    def test_smart_home_makes_room_for_a_scan_and_keeps_the_frequency_that_you_choose(self):
+        with App() as a:
+            a.ask('tool/config', {'id': 'zwave', 'freq': 1})
+            a.ask('daily', {'on': True})
+            a.scanning()
+            self.assertEqual(a.ask('tool/start', {'id': 'zwave'})[0], 409)          # it asks first
+            self.assertEqual(a.ask('tool/start', {'id': 'zwave', 'stop_scan': True})[0], 200)
+            a.until(lambda: any(x.startswith('Network D6B26208') for x in lines(a)), 'the message')
+            self.assertTrue([c for c in a.commands() if c.startswith('rtl_sdr') and '-f 869790000 ' in c])
+            a.ask('tool/stop', {'resume': True})
+            a.until(lambda: (a.state()['job'] or {}).get('phase') == 'scanning', 'the scan to resume')
+            self.assertFalse([c for c in a.commands() if 'CLASH' in c])
+
     def test_the_position_tool_opens_no_ports_and_cannot_send(self):
         with App() as a:
             a.ask('tool/start', {'id': 'aprs'})
@@ -121,6 +136,54 @@ class Reading(unittest.TestCase):
         self.assertEqual(tools.read_vdl2('{"vdl2":{"avlc":{"src":{"addr":"4845F2","type":"Aircraft"},"frame_type":"S"}}}'), 'Aircraft 4845F2: heard, without a message')
         self.assertEqual(tools.read_vdl2('{"vdl2":{"avlc":{"src":{"addr":"10AB12","type":"Ground station"}}}}'), '')
         self.assertEqual(tools.read_vdl2('[]'), '')
+
+    def test_smart_home(self):
+        home = 'd6 b2 62 08 01 '
+
+        def slow(rest):                # as the example of its makers: with the check number of 1 byte
+            b = bytes.fromhex(home + rest)
+            n = 0xff
+            for x in b:
+                n ^= x
+            return tools.read_zwave((b + bytes([n])).hex(' ') + ' ')
+        who = 'Network D6B26208, device 1 to '
+        self.assertEqual(tools.read_zwave('d6 b2 62 08 01 41 03 0d 07 25 01 ff 63 '), who + 'device 7: switch, set to on')
+        self.assertEqual(slow('41 03 0d 07 25 01 00'), who + 'device 7: switch, set to off')
+        self.assertEqual(slow('41 03 0d 07 26 03 32'), who + 'device 7: dimmer or blinds, is 50%')
+        self.assertEqual(slow('41 03 0d 07 25 03 32'), who + 'device 7: switch, is on')
+        self.assertEqual(slow('41 03 0c 07 25 02'), who + 'device 7: switch, asks how it is set')
+        self.assertEqual(slow('41 03 0d ff 20 01 ff'), who + 'all devices: on or off, set to on')
+        self.assertEqual(slow('03 03 0a 07'), who + 'device 7: message received')
+        self.assertEqual(slow('41 03 0d 07 9f 03 11'), who + 'device 7: encrypted')
+        self.assertEqual(slow('41 03 0d 07 ee 03 11'), who + 'device 7: not known (kind EE)')
+        self.assertEqual(slow('42 03 0d 07 25 01 ff'), who + 'several devices: not known')
+        self.assertEqual(slow('c1 03 0d 07 25 01 ff'), who + 'device 7: passed on by other devices')     # what follows is the way it went
+        for damaged in ('41 03 0e 07 25 01 ff', '4f 03 0d 07 25 01 ff'):      # longer than what came, and a kind that does not exist
+            self.assertEqual(slow(damaged), '')
+
+    def test_fast_smart_home_devices_have_another_check_number(self):
+        # CRC-16/SPI-FUJITSU, as in ITU-T G.9959. Worked out bit by bit here, and its known answer for 123456789 is E5CC
+        def check(b):
+            n = 0x1d0f
+            for x in b:
+                n ^= x << 8
+                for _ in range(8):
+                    n = (n << 1 ^ 0x1021 if n & 0x8000 else n << 1) & 0xffff
+            return n.to_bytes(2, 'big')
+        self.assertEqual(check(b'123456789').hex(), 'e5cc')
+        b = bytes.fromhex('d6b262080141030e072501ff')
+        good = b + check(b)
+        self.assertEqual(tools.read_zwave(good.hex(' ')), 'Network D6B26208, device 1 to device 7: switch, set to on')
+        self.assertEqual(tools.read_zwave((good + b'\x5a\x11').hex(' ')), tools.read_zwave(good.hex(' ')))      # noise after the message
+        other = b[:5] + b'\x45' + b[6:]           # a kind that the app does not know, but undamaged
+        self.assertEqual(tools.read_zwave((other + check(other)).hex(' ')), 'Network D6B26208, device 1 to device 7: not known')
+        for i in range(len(good)):
+            self.assertEqual(tools.read_zwave((good[:i] + bytes([good[i] ^ 4]) + good[i + 1:]).hex(' ')), '', i)
+
+    def test_what_is_no_smart_home_message_stays_out(self):
+        for line in ('', '92 90 46 ', '00 ' * 20, 'ff ' * 20, '[x] HomeId: d6b26208, SourceNodeId: 1', '[ ] ', 'Sampling at 1024000 S/s.'):
+            self.assertEqual(tools.read_zwave(line), '', line)
+        self.assertEqual(tools.read_zwave('No supported devices found.'), 'No supported devices found.')
 
     def test_lora(self):
         def packet(b):
@@ -211,7 +274,7 @@ class Page(unittest.TestCase):
         for t in [t for t in tools.TOOLS.values() if t.flag]:
             self.assertTrue('--with-%s ' % t.flag in text, t.flag)
             for p in t.needs if t.id in NEW else ():
-                self.assertTrue(p == 'rtl_fm' or '=%s' % p in text, p)
+                self.assertTrue(p in ('rtl_fm', 'rtl_sdr') or '=%s' % p in text, p)
 
 
 if __name__ == '__main__':

@@ -353,6 +353,14 @@ def _scanner(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list
              *(['-T'] if s['bias'] == 'on' else [])]]
 
 
+BESIDE = 60_000           # Hz. waving-z hears nothing when it is tuned exactly to a signal, so it listens this far below it
+
+
+def _zwave(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    return [['rtl_sdr', '-d', str(d.index), '-f', str(int(f[0]) - BESIDE), '-s', '1024000', *_gain(s, '-g'), *_ppm(s), '-'],
+            ['wave-in', '-u', '-s', '1024000']]
+
+
 def _masts(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
     return [[sys.executable, str(Path(__file__).with_name('masts.py')), f[0], str(d.index), s['gain'], s['ppm'], str(tmp), *f[1:]]]
 
@@ -861,6 +869,53 @@ def read_voice(line: str) -> str:
     return re.sub(r'\s*\|\s*VC\d*\*?.*$', '', t).strip(' |')       # the count of the voice parts, new in every line
 
 
+# what a Z-Wave message is about, by the number of its command class
+HOME = {0x00: 'checks the connection', 0x01: 'sets up the network', 0x20: 'on or off', 0x25: 'switch', 0x26: 'dimmer or blinds', 0x30: 'sensor', 0x31: 'sensor', 0x32: 'energy meter',
+        0x40: 'thermostat', 0x43: 'thermostat', 0x5b: 'button', 0x62: 'door lock', 0x70: 'settings', 0x71: 'alarm', 0x80: 'battery', 0x84: 'wakes up', 0x98: 'encrypted', 0x9f: 'encrypted'}
+SWITCHES = (0x20, 0x25, 0x26)
+
+
+def _whole_zwave(b: bytes) -> bytes:
+    """The message without its check number, b'' when it is damaged. waving-z itself knows only the check of the slow devices.
+    It also makes bytes out of noise, and about 1 in 256 of those passes that one. So the numbers in it must be possible too."""
+    b = b[:b[7]] if 10 <= len(b) and 10 <= b[7] <= len(b) else b''
+    if len(b) > 10 and not binascii.crc_hqx(b, 0x1d0f):       # the fast ones, such as 869.85 MHz
+        return b[:-2]
+    n = 0xff
+    for x in b:
+        n ^= x
+    return b[:-1] if b and not n and 1 <= b[4] <= 232 and b[5] & 15 in (1, 2, 3) else b''
+
+
+def _switched(said: bytes, dims: bool) -> str:
+    """What a message to or from a switch says: 1 sets it, 2 asks for it and 3 is the answer. A plain switch is on with any number but 0."""
+    if said[:1] == b'\x02':
+        return ', asks how it is set'
+    if len(said) < 2 or said[0] not in (1, 3) or 99 < said[1] < 255:
+        return ''
+    return ', %s %s' % ('set to' if said[0] == 1 else 'is', 'off' if not said[1] else '%d%%' % said[1] if dims and said[1] < 255 else 'on')
+
+
+def _zwave_about(b: bytes) -> str:
+    kind, body = b[5] & 15, b[9:]
+    if kind == 3:
+        return 'message received'
+    if kind != 1 or b[5] & 128 or not body:      # several devices, or passed on by others: the message starts later, so its kind is not known
+        return 'passed on by other devices' if b[5] & 128 else 'not known'
+    return HOME.get(body[0], 'not known (kind %02X)' % body[0]) + (_switched(body[1:], body[0] != 0x25) if body[0] in SWITCHES else '')
+
+
+def read_zwave(line: str) -> str:
+    """waving-z prints the bytes of each message, and then a line of its own about them, which is of no use for the fast devices."""
+    if not re.fullmatch(r'(?:[0-9a-f]{2} ?)+', line.strip()):
+        return _trouble(line)
+    b = _whole_zwave(bytes.fromhex(line))
+    if not b:
+        return ''
+    to = 'several devices' if b[5] & 15 == 2 else 'all devices' if b[8] == 255 else 'device %d' % b[8]
+    return 'Network %s, device %d to %s: %s' % (b[:4].hex().upper(), b[4], to, _zwave_about(b))
+
+
 METER_UNITS = {'m3': 'm³', 'm3h': 'm³ per hour', 'kwh': 'kWh', 'kw': 'kW', 'c': '°C', 'mj': 'MJ', 'gj': 'GJ', 'w': 'W', 'v': 'V', 'a': 'A', 'bar': 'bar',
                'hca': 'units', 'rh': '% humidity', 'counter': ''}
 
@@ -1118,6 +1173,13 @@ TOOLS = {t.id: t for t in (
              ('LoRaWAN, 868.1 MHz, long range (SF12)', ('868.1', '--bw', '125k', '-s', '12', '-w', '0x34')),
              ('APRS positions, 433.775 MHz', ('433.775', '--bw', '125k', '-s', '12', '-w', '0x12'))),
          ('rtl_lora',), _lora, read_lora, group='Sensors and meters', spots=((433.7, 433.85), (868, 868.2), (869.4, 869.65))),
+    Tool('zwave', 'waving-z', 'waving-z', 'Shows which smart home devices talk to each other (Z-Wave), such as switches, sensors and thermostats. Many messages are encrypted: '
+         'you then see only which devices sent them.', 'waving-z', (
+             ('868.4 MHz, Europe', ('868400000',)), ('869.85 MHz, Europe, newer devices', ('869850000',)), ('908.4 MHz, North America', ('908400000',)),
+             ('916 MHz, North America, newer devices', ('916000000',)), ('921.4 MHz, Australia and New Zealand', ('921400000',)),
+             ('919.8 MHz, Australia and New Zealand, newer devices', ('919800000',)), ('865.2 MHz, India', ('865200000',))),
+         ('wave-in', 'rtl_sdr'), _zwave, read_zwave, group='Sensors and meters', power=False,
+         spots=tuple((x - .1, x + .1) for x in (865.2, 868.4, 869.85, 908.4, 916, 919.8, 921.4))),
     Tool('voice', 'Digital voice', 'DSD-FME', 'Shows which digital voice signals are on the air (DMR and others), and their numbers. It plays no sound.',
          'dsd-fme', (('433.45 MHz, amateur radio', ('433.45M',)),
                      *(('%.5f MHz, walkie-talkies' % (446.00625 + i * .0125), ('%d' % (446006250 + i * 12500),)) for i in range(16))),

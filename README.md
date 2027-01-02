@@ -69,6 +69,7 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | Long-range aircraft | Messages and positions of aircraft far away, on shortwave (HFDL). Needs an RTL-SDR Blog V3 | [dumphfdl](https://github.com/szpajder/dumphfdl) |
 | Navigation beacons | The name of a beacon (VOR), and in which direction from it you are | [voracious](https://github.com/xoolive/desperado) |
 | Amateur radio positions | Positions and short messages (APRS) | [Dire Wolf](https://github.com/wb2osz/direwolf) |
+| Smart home devices | Which switches, sensors and thermostats talk to each other (Z-Wave) | [waving-z](https://github.com/baol/waving-z) |
 | LoRa packets | Packets of Meshtastic, LoRaWAN and others | [rxx_lora](https://github.com/xdab/rxx_lora) |
 | Emergency beacons | Beacons on 406 MHz (COSPAS-SARSAT) | [dec406](https://github.com/moricef/dec406) |
 | Voice scanner | Goes across a range such as aircraft voice, and plays who talks in your browser | Part of this app |

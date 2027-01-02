@@ -3,7 +3,7 @@
 set -eu
 apt=apt-get; [ "$(id -u)" = 0 ] || apt='sudo apt-get'
 $apt autoremove -y >/dev/null
-for p in wmbusmeters rtl_wmbus rtl_lora dec406_scan dsd-fme CellSearch voracious; do
+for p in wmbusmeters rtl_wmbus rtl_lora dec406_scan dsd-fme CellSearch voracious wave-in; do
     if ldd "$(command -v $p)" | grep 'not found'; then echo "$p misses a library"; exit 1; fi
 done
 
@@ -34,6 +34,29 @@ if command -v satdump >/dev/null; then       # Ubuntu 24.04 does not have it
     for p in meteor_m2-x_lrpt meteor_m2-x_lrpt_80k; do grep -rq "\"$p\"" /usr/share/satdump/pipelines || { echo "SatDump does not know $p"; exit 1; }; done
     for p in rtlsdr_sdr_support meteor_support; do find /usr/lib -name "lib$p.so" | grep -q . || { echo "SatDump misses $p"; exit 1; }; done
 fi
+
+# a message from a switch, 20 times, as radio waves, tuned as the page does it. waving-z misses some, also strong ones. The first has the check number of slow devices, the second that of fast ones
+/usr/bin/python3 - <<'PYTHON'
+import subprocess
+import sys
+
+import numpy as np
+
+sys.path.insert(0, 'sdr-scan')
+import tools
+
+rate = 1024000
+for message, speed, shift in (('d6b262080141030d072501ff63', 40000, 20000), ('d6b262080141030e072501ffba15', 100000, 29000)):
+    bits = np.unpackbits(np.frombuffer(b'\x55' * 40 + b'\xf0' + bytes.fromhex(message), np.uint8))
+    hz = tools.BESIDE + np.where(bits[np.arange(len(bits) * rate // speed) * speed // rate], -shift, shift)
+    wave = np.tile(np.pad(.5 * np.exp(2j * np.pi * np.cumsum(hz) / rate), 11000), 20)
+    wave = wave + np.random.default_rng(1).normal(0, .02, (2, len(wave))).T @ [1, 1j]
+    raw = np.clip(np.column_stack((wave.real, wave.imag)) * 127 + 127.5, 0, 255).astype(np.uint8).tobytes()
+    out = subprocess.run(['wave-in', '-u', '-s', str(rate)], input=raw, capture_output=True, timeout=60).stdout.decode()
+    heard = [x for x in map(tools.read_zwave, out.splitlines()) if x]
+    print('wave-in, %d bit/s: %d of 20' % (speed, len(heard)))
+    assert len(heard) >= 5 and set(heard) == {'Network D6B26208, device 1 to device 7: switch, set to on'}, out
+PYTHON
 
 # a meter that nobody gave a name must show. The telegram comes from the tests of the makers
 python3 - <<'PYTHON'

@@ -16,6 +16,7 @@ New requests go here first. They are planned at the start of the next round.
 | Tools page: "For this scan" or "All", in groups, with the fitting tools marked. From a band or signal on the map to its tools | Built, waits for the owner |
 | Navigation beacons of aircraft (VOR, 108 to 118 MHz), with voracious | Built, waits for the owner |
 | Readable results for navigation beacons: time, beacon, direction and signal, with a new row only when something changes | Built. The owner approved the example |
+| Smart home devices (Z-Wave, in Europe on 868.4 and 869.85 MHz), with waving-z | Built, waits for the owner |
 | A page for each tool, with the configuration above the output. A tab in the menu with the tools that ran, and Close to take one off. Open in the list, Start and Stop on the page | Built, waits for the owner |
 | Suggestions for the configuration of a tool, from a scan that you choose there and from its makers | Built, waits for the owner |
 | A frequency of your own for digital voice, instead of a fixed list | Built, waits for the owner. Also for sensors, pagers, balloons and aircraft messages |
