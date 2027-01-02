@@ -54,7 +54,10 @@ jobs:
           cp $V /tmp/versions
           sudo rm $V                       # as on a computer where nothing was written down yet
           sudo ./install.sh --yes
-          diff <(sort $V) <(sort /tmp/versions)
+          # it knows the versions from before 2027 only. A newer tool was always written down, so nothing is made up for it
+          old=$(sed -n '/^declare -A FIRST=/,/^)/s/^ *\[\([a-z0-9-]*\)\]=.*/\1/p' install.sh | paste -sd '|'); echo "$old"; test -n "$old"
+          diff <(sort $V) <(grep -E "^($old)=" /tmp/versions | sort)
+          sudo cp /tmp/versions $V
           test "$beacons $lora" = "$(at dec406_scan) $(at rtl_lora)"
           sudo sed -i 's/^dec406=.*/dec406=moricef\/dec406\/archive\/0000000000000000000000000000000000000000/; s/^radiosonde=.*/radiosonde=older/' $V
           sudo ./install.sh --yes

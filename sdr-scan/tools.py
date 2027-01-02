@@ -1411,8 +1411,7 @@ class Reception:
 
 
 class Pictures:
-    """What a tool received, in a folder for each time that it ran. The latest KEEP stay, or fewer when the disk is almost full."""
-    KEEP = 30
+    """What a tool received, in a folder for each time that it ran. outputs.py deletes the old ones."""
     FREE = 3e9                            # bytes. More than the logs of the scans need, so that those stay
 
     def __init__(self, folder: Path):
@@ -1423,7 +1422,10 @@ class Pictures:
 
     def kept(self, run: str) -> bool:
         """Worth keeping: pictures, or else the data that should have become pictures."""
-        return bool(self.files(run)) or any(f.stat().st_size for f in (self.folder / run).rglob('*.cadu'))
+        try:
+            return bool(self.files(run)) or any(f.stat().st_size for f in (self.folder / run).rglob('*.cadu'))
+        except OSError:                   # it is being deleted now, because it is too old
+            return False
 
     def names(self) -> list[str]:
         """Newest first."""
@@ -1447,8 +1449,8 @@ class Pictures:
             return 0
         if not self.files(run):           # only data: no reason to let pictures go
             return 0
-        for i, old in reversed([x for x in enumerate(self.names()) if x[1] != run]):      # the oldest first
-            if i >= self.KEEP or shutil.disk_usage(self.folder).free < self.FREE:
+        for old in reversed([x for x in self.names() if x != run]):      # the oldest first
+            if shutil.disk_usage(self.folder).free < self.FREE:
                 shutil.rmtree(self.folder / old, ignore_errors=True)
         return len(self.files(run))
 
@@ -1579,7 +1581,7 @@ class Tools:
         with self.lock:
             return {'running': self.id, 'finishing': self.finishing(), 'last': self.last, 'count': self.count, 'log': [x for x in self.logs.get(of or self.last, ()) if x[0] > after],
                     'results': [x for x in self.found.get(of or self.last, ()) if x[0] > after],
-                    'live': self.live, 'squelch': self.conf['squelch'], 'clean': self.conf['clean'], 'skipped': self.conf['skipped'], 'tools': [self.describe(t) for t in sorted(TOOLS.values(), key=lambda t: GROUPS.index(t.group))]}
+                    'live': self.live, 'squelch': self.conf['squelch'], 'clean': self.conf['clean'], 'skipped': self.conf['skipped'], 'keep': self.dongles.outputs, 'tools': [self.describe(t) for t in sorted(TOOLS.values(), key=lambda t: GROUPS.index(t.group))]}
 
     def heard_as(self, t: Tool) -> str:
         """The kind of sound and the bandwidth that belong to the saved settings."""

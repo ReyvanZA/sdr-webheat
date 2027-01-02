@@ -73,3 +73,5 @@
 | 2027-01-01 | Reviewer | Meters on 169 MHz: with very large scan steps, a pager on 169.65 MHz could have been suggested as a meter. That change to the suggestions was taken out |
 | 2027-01-02 | Acceptance test | dump978: an aircraft showed twice a minute, with and without its name, because it sends its name only now and then. The simulated program always sent one. Now the name stays, and the test sends both kinds |
 | 2027-01-02 | Review | dump1030: without a dongle the page showed a German error, and a failure while learning was blamed on a weak radar |
+| 2027-01-02 | GitHub's install check | New tools that are built here: the check expected the installer to make up a version for a tool that was never written down. It now expects that only for the tools from before 2027 |
+| 2027-01-02 | Own check | dump978 and dump1030: a repaired merge conflict had dropped the checks of the built SatDump, meters and masts, and everything still passed. They are back. After a conflict, read every line that is gone compared with main |
