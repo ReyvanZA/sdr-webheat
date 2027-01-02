@@ -10,13 +10,13 @@ Frequency runs from left to right and time from top to bottom. Bright means stro
 | Evened out | See weak signals next to strong ones |
 | Only changes | See what comes and goes. Everything that is always there turns dark |
 
-Click a scan in the list above the map to see only that one. Click it again for the whole day. **Past maps** has the older ones, and finds them by frequency, band or comment. It shows when each scan started and stopped, and a day plan has a line for each of its scans. A scan that was paused in between shows its first start and its last stop. After a power cut, the stop is the last time that it measured something. **Current map** in the menu brings back the map that you had open, with the band or signal that you selected. For the newest scan, choose **Back to the current map** above a past map.
+Click a scan in the list above the map to see only that one. Click it again for the whole day. **Select map**, at the top of the map page, opens a list with the older ones, and finds them by frequency, band or comment. Click a map to open it. The list shows when each scan started and stopped, and a day plan has a line for each of its scans. A scan that was paused in between shows its first start and its last stop. After a power cut, the stop is the last time that it measured something. When you were on another page, **Map** in the menu brings back the map that you had open, with the band or signal that you selected. For the newest scan, choose **Back to the current map**, next to **Select map**.
 
 A dark spot does not prove that nothing was sent. The dongle hears about 2 MHz at a time and hops across the range, so a short burst is easily missed. A narrower range catches more.
 
 ## Analysis
 
-Click a band or a signal in the table on the map page, and then **Analyse**. You can also open **Analysis** in the menu, and choose a scan and a band there. The list has the same scans as **Past maps**, and the current one, newest first. When you choose another scan, the band stays the same if that scan has it, so you can compare days. A scan whose raw log is deleted is grey.
+Click a band or a signal in the table on the map page, and then **Analyse**. You can also open **Analysis** in the menu, and choose a scan and a band there. The list has the same scans as **Select map**, newest first. When you choose another scan, the band stays the same if that scan has it, so you can compare days. A scan whose raw log is deleted is grey.
 
 | Part | What it shows |
 | --- | --- |
@@ -35,7 +35,9 @@ A blue button is another tool, and opens its own site in a new tab. The small te
 
 Below each signal are its mode, such as USB or NFM, its bandwidth, and what to set in each tool that reads it. If the app has no tool for it, the text says how to receive it with another program.
 
-The list shows what a frequency is mostly used for in Europe, and not what your dongle heard. Your scans are under **Current map** and **Past maps**.
+**Where** says in which part of the world a signal is used: in Europe, Africa and the Middle East, in the Americas, in Asia and the Pacific, or worldwide. Those are the three regions that the radio world uses. A smaller place is below it when that matters. Choose a region at **Where in the world** to leave out what is only used elsewhere.
+
+The list shows what a frequency is known to be used for, and not what your dongle heard. Your scans are under **Map**.
 
 ## Scans
 
@@ -54,7 +56,7 @@ The list shows what a frequency is mostly used for in Europe, and not what your 
 | Randomize | Runs the same scans, in a different order than the day before |
 | Rotate | Runs one range for the whole day, and the next one the day after. After the last range it begins again. **Scans per day** is not used |
 
-With **Rotate**, each day is a scan of its own in **Past maps**. With the other two, the scans of a day are one day plan. The days count on when the dongle is off or used for something else, so a range can miss its turn. **Start today** and **Start tomorrow** begin with the first range in the list. Click a question mark for an explanation.
+With **Rotate**, each day is a scan of its own in **Select map**. With the other two, the scans of a day are one day plan. The days count on when the dongle is off or used for something else, so a range can miss its turn. **Start today** and **Start tomorrow** begin with the first range in the list. Click a question mark for an explanation.
 
 **Stop and free the dongle** stops the daily scan for today only. To stop it for good, open **Daily scan** and choose **Turn off**. Your plan is kept.
 
@@ -133,13 +135,44 @@ The page can start and stop tools, but it cannot install them. See [Add a tool l
 
 It plays AM and FM. It cannot play digital voice or the sideband of radio amateurs. The sound is half a second to two seconds behind, and goes on when you open another page of the app. After you load the page again, press **Turn the sound on**.
 
+**RTLSDR-Airband.** It listens to a few fixed channels at the same time, such as the tower and the approach of an airport. You hear them in the browser, and it can record the calls.
+
+- Give each channel a name, a frequency and a mode. The page chooses AM for aircraft and FM for the rest when you fill in the frequency, and you can change it. At most 16 channels, and at most 2.3 MHz between the lowest and the highest, because the dongle hears them all at once. The page shows if they fit.
+- In the voice scanner, **Add to RTLSDR-Airband** puts the frequency of a voice in this list. Open the page of RTLSDR-Airband to save it.
+- **Squelch** sets how strong a signal must be, in dB above the noise. Choose **Always open** for a channel that never stops, such as a weather report.
+- It opens for every signal, not only for a voice. The voice scanner is better at telling those apart.
+- **Volume**, **Mute** and **Only this one** work at once, and only in your browser. Recording goes on for a channel that is muted, and when no page is open.
+- With **Record**, each call becomes an MP3 file. On the page you can play, download and delete them. A channel that is always open gets a new file each hour. You see a recording in the list when it is finished.
+- **Recordings** stay 1 day. You can choose more days in **Settings**, at **Days to keep output files**. They are also deleted when the disk is almost full, the oldest first. Download what you want to keep.
+- Channels of aircraft in Europe have names that look like a frequency, such as 118.005. Fill in the name: in AM, the tool tunes to the real frequency.
+- **Apply** starts the tool again, so all channels are silent for a few seconds.
+
+It does not turn on power on the aerial cable, and it has no automatic gain: it then uses 29.7 dB. The daily scan waits while it runs, unless you have a second dongle and give one to the scans and one to the tools in **Settings**.
+
 **dumphfdl, long-range aircraft.** Aircraft above the oceans report through ground stations on shortwave (HFDL). You need an RTL-SDR Blog V3 with **Direct sampling** set to **On, RTL-SDR Blog V3**, and an aerial for [below 24 MHz](#below-24-mhz). Start with 8.825 to 8.977 MHz. In general, the lower ranges work better at night and the higher ones by day. A line such as "Ground station Shannon, Ireland: heard" means that the reception works. Seven channels that lie far from the others are not in the list. Each ground station sends such a signal every 32 seconds, and the output shows it at most once a minute. Positions are latitude, longitude. The tool sends nothing to other computers.
+
+**dump978: small aircraft.** In North America, many small aircraft send their position on 978 MHz instead of 1090 MHz. The list shows each aircraft at most once a minute, with its name or else its number. It also says when a station on the ground sends weather and traffic, but not what is in it. Messages are short, so a fixed gain works better than an automatic one.
+
+**stdcdec, ship safety messages.** Satellites above the equator send weather, navigation warnings and distress alerts to all ships (Inmarsat-C). You need an aerial for 1.5 GHz with an amplifier, such as a patch aerial, pointed at the satellite. Most of these aerials take their power from the cable: turn on **Send power up the aerial cable** in Settings, but only if yours needs it. Choose the satellite that you can see:
+
+| Frequency | Region | Place of the satellite, in 2024 |
+| --- | --- | --- |
+| 1537.1 MHz | Indian Ocean | 25° east |
+| 1537.7 MHz | Atlantic, west | 98° west |
+| 1541.45 MHz | Atlantic, east | 54° west |
+| 1541.45 MHz | Pacific | 143.5° east |
+
+The output first says that there is a signal, and how strong. Turn the aerial slowly until that number is as high as you can get it: there is a new line when it changes by 3 dB. In simulated signals, messages come in whole from about 6 dB. Then it says which satellite it is. A message can take minutes to come in, and some hours are quiet. When a part is missing, you see [...] there. Each message is sent more than once. The output shows it again only when a repeat filled in something that was missing. The signal may be up to 11 kHz from its frequency, which is about 7 ppm. If your dongle is further off, fill in its **Frequency correction** in Settings first. Messages to single ships and paid news for groups of ships are on the same satellites. They are not meant for you, so they do not show.
+
+**dump1030: the questions of radar.** Radar on the ground asks aircraft who they are, on 1030 MHz. Once a minute you see how many questions came by: for the code (Mode A), for the height (Mode C), or to single aircraft (Mode S). You need a view of the radar. Choose **Also which aircraft are asked** to see the numbers of the aircraft and of the radar. It then first makes a recording of 30 seconds and learns from it. This is experimental: a number can be wrong, and it needs a radar that is strong. It keeps nothing of the recording.
 
 **voracious, navigation beacons.** Aircraft find their way with radio beacons (VOR) between 108 and 118 MHz. Choose the frequency of one near you. The output shows its name of three letters, and the direction in degrees from the beacon to you, measured from magnetic north. The direction stays the same as long as your aerial does not move. There is a new line every 10 seconds. The name can take a little longer to appear. The results get a new row only when something changes: the name, the signal, or the direction by more than 5 degrees. "No clear beacon" means that the signal is missing or too weak to trust. These signals travel in a straight line, so hills and buildings block them. The tool does not turn on power on the aerial cable. It works only with dongles that have an R820T, R860 or R828D tuner and report themselves as the standard type (USB number 0bda:2832 or 0bda:2838), as most do.
 
 **LTE-Cell-Scanner and gr-gsm, mobile masts.** Choose 4G, 2G or railway (GSM-R) at Frequency. A round takes about half a minute for 4G and the railways, a little longer around 1400 MHz, and a few minutes for 2G. A mast shows when it is new, or when its strength changed by 3 dB or more. For 4G you see the cell number, the frequency and the width. For 2G and the railways you also see whose mast it is, or the number of the network. The strength is only for comparing: it is not an exact measurement. The tool cannot read 5G, which also uses these bands.
 
 The 4G frequencies in the list are the middles of blocks that are common in Europe. Networks divide the bands around 700 and 1400 MHz in different ways, and partly use them for 5G, so finding nothing there is normal. The exact frequency of a 4G mast also shows how far off your dongle is. Fill in that number at **Frequency correction** in Settings. 2G only works when the correction is right to about 15 ppm.
+
+**Sigfox receiver.** Sensors, trackers and alarms of the Sigfox network send a few short messages a day. So it can be silent for a long time. Choose the frequency of your region. Each message is a row with the number of the device, what it sent, its counter and the frequency. What it sent stays in codes, because every maker uses a format of its own, and some encrypt it. A device sends each message three times, and you see it once. It takes 4 to 7 seconds before a message shows. The tool does not show what the network sends back. You need to install nothing for it.
 
 **dec406, emergency beacons.** This tool works only when there is one dongle, because it resets all of them when it starts.
 
@@ -158,5 +191,13 @@ Some weather satellites stay in one place and send pictures of a whole side of t
 **Safety messages for ships (Inmarsat-C).** Weather, warnings and calls for help at sea, as text. Satellites that stay in one place above the equator send them on 1537.1, 1537.7 and 1541.45 MHz. Choose the one that you can see from where you are. You need an aerial for this band with an amplifier at the aerial, and a free view of the satellite. The amplifier often needs power through the cable: see **Power on the antenna cable (bias tee)** in **Settings**. The tool first looks for the signal near its frequency, because most dongles are a little off. The log then says how strong it is, which helps to aim the aerial. Without a signal it keeps looking. Messages for groups of subscribers are left out. A new warning can take a few hours to come.
 
 **Messages for aircraft (Inmarsat Aero).** The ground side of the text messages with aircraft, mostly over the ocean, from the same kind of satellites on 1545 to 1547 MHz, with the same kind of aerial. The list has the channels for each satellite. They change now and then, so you can also fill in a frequency of your own. **Speed** says how fast the channel sends. Channels of 10500 bit/s are the busiest. Of a long message that comes in parts, the last part can be missing.
+
+**GNSS-SDR.** This tool listens to navigation satellites (GPS and Galileo) on 1575.42 MHz and works out where your aerial is. You need an aerial for GPS with a free view of the sky. Most of those have an amplifier that gets its power over the cable: see **Power on the antenna cable** in [Dongle settings](#dongle-settings). That power can stay on after Stop, until another tool or a scan uses the dongle or you unplug it. An aerial without an amplifier, such as a discone, is rarely enough. A satellite shows as soon as one whole message from it came in, which takes half a minute or more. A position needs four satellites. **Your position** is hidden at first: the output then only says that it is known. Choose **Show it** to see latitude, longitude and height, once a minute. The height is that of GPS itself, which can differ tens of metres from the height above the sea. The position is not written to a file and goes to no other computer, except to one that has this page open. **Save the log** does save it, if it shows. The choice stays until you choose **Hide it** again, and then it also goes out of the output. The frequency correction of your dongle must be right to about 3 ppm. With Galileo, the computer has about three times as much work.
+
+**waving-z, for smart home devices.** This tool reads Z-Wave, which many switches, sensors, locks and thermostats use. A line such as "Network D6B26208, device 1 to device 7: switch, set to on" says which device sent something, to which one, and what it was about. The network number belongs to one home. Many newer devices encrypt their messages. You then see only which devices talk. In Europe, start with 868.4 MHz, and then try 869.85 MHz, where newer devices send. The tool hears one of the two at a time. The same two frequencies are used in the Middle East and in large parts of Africa and Asia, those of North America in much of Latin America, and those of Australia and New Zealand in Brazil, Chile, Malaysia and others. Japan, South Korea, Singapore, Taiwan and Thailand use other frequencies, which are not in the list. Press a switch to test it, because devices are silent most of the time. It misses some messages, also strong ones, and it does not read the oldest devices, which send much slower. A steady signal close to the frequency can keep it silent. It also takes a good part of the processor, so a small computer may miss more. None of this was tried with real devices yet. The tool only listens, and cannot switch anything.
+
+**gr-satellites.** Small satellites of radio amateurs and universities send short packets on 145.8 to 146 and 435 to 438 MHz. Under **Configuration** you choose one satellite. The tool tunes to it and shows every packet that it receives. Of many satellites you can read the values, such as the voltage of the battery. Of others you see numbers, with the text that is in them. The page shows the last 500 lines, and **Save the log** gives up to 20,000, which is enough for a whole pass. Nothing shows until the satellite passes over, a few times a day, for about 10 minutes. You find the times on sites such as [N2YO](https://www.n2yo.com). Satellites that send the same way on the same frequency are one choice, such as TEVEL2.
+
+The list has satellites that were marked as active in the database of SatNOGS in September 2026. Some of them may be silent by now. The frequency of a satellite shifts while it passes. With **Shift of the frequency** on the first choice, the tool follows most of a pass. The other choice hears weaker signals, but only in the middle of a pass. A few satellites, such as AO-73, send in a way that bears less of this shift. Of those you miss the start and the end of a pass with either choice. A V-dipole outside works, with arms of 49 cm for 145 MHz and 16 cm for 435 MHz. The tool sends nothing to other computers.
 
 **wmbusmeters, water and heat meters.** You see every meter that the dongle hears, with its number. Under **Configuration** you can give a meter a name. Some meters encrypt their readings. You then need a key from your supplier, and fill it in there. The app keeps the key on your computer and never sends it to the page. Not every meter uses this kind of radio. Most are on 868.95 MHz. In some countries, gas and water meters use six channels around 169 MHz: choose those at **Frequency**. The tool listens to one of the two bands at a time. A few meters on 169 MHz send in a faster way that rtl_wmbus cannot read (channel g, and some Wize meters).

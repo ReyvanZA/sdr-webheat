@@ -3,7 +3,7 @@
 set -eu
 apt=apt-get; [ "$(id -u)" = 0 ] || apt='sudo apt-get'
 $apt autoremove -y >/dev/null
-for p in wmbusmeters rtl_wmbus rtl_lora dec406_scan dsd-fme CellSearch voracious; do
+for p in wmbusmeters rtl_wmbus rtl_lora dec406_scan dsd-fme CellSearch voracious wave-in dump978-fa dump1030 stdc_decoder stdc_parser rtl_airband; do
     if ldd "$(command -v $p)" | grep 'not found'; then echo "$p misses a library"; exit 1; fi
 done
 
@@ -11,7 +11,7 @@ done
 wants() {
     text=$1; shift
     "$@" >/tmp/out 2>&1 </dev/null || true
-    if grep -q -- "$text" /tmp/out; then echo "ok: $*"; else echo "No \"$text\" from: $*"; head -40 /tmp/out; exit 1; fi
+    if grep -q -- "$text" /tmp/out; then echo "ok: $*"; else echo "No \"$text\" from: $*"; tail -40 /tmp/out; exit 1; fi
 }
 wants 'enable bias-T' rtl_lora -h
 wants '--alert-delivery' dec406_scan
@@ -23,9 +23,32 @@ wants 'No RTL-SDR device found' timeout 20 voracious 'rtlsdr://?serial=SDR1&gain
 wants 'RTL-SDR' timeout 20 voracious 'rtlsdr://0?gain=auto&bias_tee=false' --vor-freq 114.000000 --window 10
 wants 'No supported devices' timeout 20 dsd-fme -ft -i rtl:0:446006250:30:0:12 -o null
 
+wants 'reports EOF' dump978-fa --stdin --format CU8 --json-stdout --raw-stdout
+wants 'Keine RTL-SDR-Geraete' timeout 20 dump1030 --device 0 --gain 29.7 --ppm 0 --sample-rate 2400000 --msgs --continuous
+# a radar of its own making: learn from a recording, and count the questions in it
+dump1030-learn gen -o /tmp/radar.cu8 --sample-rate 2400000 --count 300 --gap 2000 >/dev/null 2>&1
+wants 'Kanal geschrieben' dump1030-learn realtest /tmp/radar.cu8 --sample-rate 2400000 --max-decoded 1 --chan-out /tmp/radar.channel
+wants '^Mode S .* t=' dump1030 --input /tmp/radar.cu8 --sample-rate 2400000 --chan /tmp/radar.channel --uplink-decode --msgs --continuous
+
 # meters on 169 MHz: this version must know the option. Silence holds no meter, and that is no error
 wants 'listened' sh -c 'head -c 3200000 /dev/zero | rtl_wmbus -f -N 169500000 && echo listened'
 wants 'No LTE cells were found\|no RTL-SDR USB devices found' timeout 20 CellSearch -i 0 -s 796000000 -n 2 -g 30
+# a simulated satellite. The messages must come out, and those for single ships must not
+/usr/bin/python3 tests/inmarsat_signal.py
+# GNSS-SDR with the settings that the page writes, for both choices
+for systems in gps both; do
+    /usr/bin/python3 - "$systems" <<'PYTHON'
+import sys
+from pathlib import Path
+sys.path.insert(0, 'sdr-scan')
+import tools
+s = {'gain': '38.6', 'ppm': '0', 'bias': 'off', 'systems': sys.argv[1]}
+tools.TOOLS['gnss'].command(tools.Dongle(0, ''), s, ('1575420000',), Path('/tmp'))
+PYTHON
+    wants 'Wrong rtlsdr device index given' timeout 20 gnss-sdr --config_file=/tmp/gnss-sdr.conf --log_dir=/tmp --minloglevel=3
+done
+# the settings that the page makes, with simulated radio instead of a dongle
+wants '^fine$' python3 tests/airband-tool.py
 # the parts of gr-gsm that the page uses. Silence holds no mast, and that is no error
 head -c 4000000 /dev/zero | tr '\0' '\200' >/tmp/silence
 wants '^done$' sh -c '/usr/bin/python3 sdr-scan/masts.py read /tmp/silence 937.0 && echo done'
@@ -54,6 +77,31 @@ if command -v satdump >/dev/null; then       # Ubuntu 24.04 does not have it
     for p in meteor_m2-x_lrpt meteor_m2-x_lrpt_80k orbcomm_stx_auto_plotter inmarsat_std_c inmarsat_aero_6 inmarsat_aero_12 inmarsat_aero_105 meteor_hrpt metop_ahrpt goes_hrit elektro_lrit; do grep -rq "\"$p\"" /usr/share/satdump/pipelines || { echo "SatDump does not know $p"; exit 1; }; done
     for p in rtlsdr_sdr_support meteor_support orbcomm_support inmarsat_support noaa_metop_support goes_support elektro_arktika_support; do find /usr/lib -name "lib$p.so" | grep -q . || { echo "SatDump misses $p"; exit 1; }; done
 fi
+
+if command -v gr_satellites >/dev/null; then /usr/bin/python3 tests/satellite-signal.py; fi
+
+# a message from a switch, 20 times, as radio waves, tuned as the page does it. waving-z misses some, also strong ones. The first has the check number of slow devices, the second that of fast ones
+/usr/bin/python3 - <<'PYTHON'
+import subprocess
+import sys
+
+import numpy as np
+
+sys.path.insert(0, 'sdr-scan')
+import tools
+
+rate = 1024000
+for message, speed, shift in (('d6b262080141030d072501ff63', 40000, 20000), ('d6b262080141030e072501ffba15', 100000, 29000)):
+    bits = np.unpackbits(np.frombuffer(b'\x55' * 40 + b'\xf0' + bytes.fromhex(message), np.uint8))
+    hz = tools.BESIDE + np.where(bits[np.arange(len(bits) * rate // speed) * speed // rate], -shift, shift)
+    wave = np.tile(np.pad(.5 * np.exp(2j * np.pi * np.cumsum(hz) / rate), 11000), 20)
+    wave = wave + np.random.default_rng(1).normal(0, .02, (2, len(wave))).T @ [1, 1j]
+    raw = np.clip(np.column_stack((wave.real, wave.imag)) * 127 + 127.5, 0, 255).astype(np.uint8).tobytes()
+    out = subprocess.run(['wave-in', '-u', '-s', str(rate)], input=raw, capture_output=True, timeout=60).stdout.decode()
+    heard = [x for x in map(tools.read_zwave, out.splitlines()) if x]
+    print('wave-in, %d bit/s: %d of 20' % (speed, len(heard)))
+    assert len(heard) >= 5 and set(heard) == {'Network D6B26208, device 1 to device 7: switch, set to on'}, out
+PYTHON
 
 # a meter that nobody gave a name must show. The telegram comes from the tests of the makers
 python3 - <<'PYTHON'

@@ -15,7 +15,9 @@ New requests go here first. They are planned at the start of the next round.
 | More decoders: redsea, dumpvdl2, Dire Wolf, rxx_lora, dec406 and DSD-FME. In the list, not installed. rtl-wmbus came with the water and heat meters | Built, waits for the owner |
 | Tools page: "For this scan" or "All", in groups, with the fitting tools marked. From a band or signal on the map to its tools | Built, waits for the owner |
 | Navigation beacons of aircraft (VOR, 108 to 118 MHz), with voracious | Built, waits for the owner |
+| Small aircraft on 978 MHz, with dump978, and the radar that asks aircraft who they are, on 1030 MHz, with dump1030 | Built, waits for the owner |
 | Readable results for navigation beacons: time, beacon, direction and signal, with a new row only when something changes | Built. The owner approved the example |
+| Smart home devices (Z-Wave, in Europe on 868.4 and 869.85 MHz), with waving-z | Built, waits for the owner |
 | A page for each tool, with the configuration above the output. A tab in the menu with the tools that ran, and Close to take one off. Open in the list, Start and Stop on the page | Built, waits for the owner |
 | Suggestions for the configuration of a tool, from a scan that you choose there and from its makers | Built, waits for the owner |
 | A frequency of your own for digital voice, instead of a fixed list | Built, waits for the owner. Also for sensors, pagers, balloons and aircraft messages |
@@ -26,7 +28,10 @@ New requests go here first. They are planned at the start of the next round.
 | Messages of aircraft far away, on shortwave (HFDL), with dumphfdl | Built, waits for the owner |
 | Scans below 24 MHz with an RTL-SDR Blog V3 | Built, waits for the owner |
 | Readable results for aircraft far away | Waits for the owner, with an example |
+| Sigfox receiver: a list of messages with the device, what it sent and the frequency, live from the dongle. Asked for as renard-phy, which only reads recordings | Built, waits for the owner |
 | Mobile masts: a list of the masts near you, for 4G (700, 800 and 1400 MHz), 2G and the railways (GSM-R) | Built, waits for the owner |
+| Safety messages for ships by satellite (Inmarsat-C), with stdcdec | Built, waits for the owner |
+| Readable results for ship safety messages | Waits for the owner, with an example |
 | The installer replaces a tool when its version in `install.sh` was raised | Built, waits for the owner |
 | Look once a month for newer versions of tools, as a setting that is off at first | Built, waits for the owner |
 | Compare two maps that share only part of a band | From the test of 2026-12-30. Now a whole band must be in both maps |
@@ -40,15 +45,20 @@ New requests go here first. They are planned at the start of the next round.
 | Every signal of the signal index that linked to the website of SatDump opens SatDump in the app: messages for ships and aircraft from Inmarsat satellites, and weather satellites on 1.7 GHz | Built, waits for the owner |
 | SatDump is one tool. First choose the output, then the list shows only the frequencies of that output | Built, waits for the owner |
 | When you open SatDump from a signal, the output and frequency of that signal are filled in, and you can change them there | Built, waits for the owner |
+| Data of amateur satellites on 145 and 435 MHz, with gr-satellites: you choose the satellite | Built, waits for the owner |
+| Readable results for amateur satellites | Waits for the owner, with an example |
 | Analyse one band or signal: Analyse on the map, and an Analysis page that is always in the menu, with the time on air and the strength per 15 or 30 minutes, 1, 3 or 6 hours | Built, waits for the owner |
 | Keep the map page as you left it when you go to another page and back: the map, the selected band or signal, and the place in the picture | Built, waits for the owner |
 | Choose a previous scan on the Analysis page, and then one of its bands | Built, waits for the owner |
 | On that page: how busy it is, when it was on and off, and what it may be | Built. Recommended to the owner, who said to go on |
 | A signal index: all known signals from 500 kHz to 1.8 GHz, each with its tool | Built, waits for the owner |
 | In the signal index: links to web, console and desktop tools for the signals that have no tool in the app, as blue buttons. The page is last in the menu, before Settings | Built, waits for the owner |
+| In the signal index: the signals that were missing, each tool at every signal that it can receive, and where in the world each signal is used, with a choice of region at the top | Built, waits for the owner |
+| The name at the top left links to the page on GitHub, with a small green radar screen behind it | Built, waits for the owner |
 | The menu stays on the screen when you scroll, on every page | Built, waits for the owner |
 | How to listen, on the page of each tool: mode (USB, LSB, NFM and others), bandwidth and what to set for each signal. All of it is in the signal index too, for every signal | Built, waits for the owner |
 | A voice scanner: go quickly across a range such as aircraft voice, stop and play when someone talks, go on when it ends, and hold to stay on a frequency. The sound plays in the browser | Built, waits for the owner |
+| Navigation satellites (GPS and Galileo), with GNSS-SDR | Built, waits for the owner |
 | More for that page: a repeating pattern, the shape, a comparison with other days | Idea |
 | Less memory for finding signals in scans with very small steps. Now up to 700 MB for 160 MHz in 5 kHz steps | Idea |
 | A scan order for aerial scanning: sequential, randomize, or rotate with one range per day, where each day is a scan of its own in Past maps. The explanations in the planner are behind question marks | Built, waits for the owner |
@@ -59,8 +69,10 @@ New requests go here first. They are planned at the start of the next round.
 | Turn off next to Resume now, in the window of a daily scan that is stopped for today | Built, waits for the owner |
 | Stop and Resume scan as two buttons: stop a tool without the daily scan going on | Built, waits for the owner |
 | With two dongles and a daily scan below 24 MHz: Resume scan does not always end the tool that is in the way, because the page looks at the other dongle | Found in review, not built |
+| Fixed channels with RTLSDR-Airband: listen to a few channels at the same time in the browser, and record each call. The voice scanner can add a frequency to the list | Built, waits for the owner |
 | Meters on 169 MHz too, with rtl-wmbus, as a second choice in Water and heat meters | Built, waits for the owner |
 | The panel of the voice scanner: squelch, noise reduction, Lock and Continue, Next, Skip with a list, and nothing that moves while someone talks | Built, waits for the owner |
 | The pagers of radio amateurs (439.9875 MHz) in the pager tool, and opened from the signal index, not a link to a console program | Built, waits for the owner |
+| Past maps in a pop-up on the map page, from a button Select map above Bands and Signals, and no page of its own. Current map is called Map. Compare with, and Show for signals, are right below Bands and Signals | Built, waits for the owner |
 | Days to keep output files: one setting for the files of all tools, normally 1 day | Built, waits for the owner |
 | Each tool has the name of its program, with what it is for underneath. Choosing a band, or a signal in the signal index, also fills in the settings for it | Built |

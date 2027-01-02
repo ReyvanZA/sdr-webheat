@@ -150,7 +150,7 @@ class Again(unittest.TestCase):
 
     def test_it_never_looks_with_a_dongle_that_took_the_number(self):
         lists = iter([[('0', *self.A)], [('0', *self.A)], [('0', *self.B), ('1', *self.A)]])
-        with mock.patch.object(inmarsat, 'listed', lambda: next(lists)), mock.patch.object(inmarsat, 'look', return_value=None) as look, mock.patch.object(satmessages.signal, 'signal'), mock.patch('builtins.print'):
+        with mock.patch.object(satmessages, 'listed', lambda: next(lists)), mock.patch.object(satmessages, 'look', return_value=None) as look, mock.patch.object(satmessages.signal, 'signal'), mock.patch('builtins.print'):
             with self.assertRaisesRegex(SystemExit, 'unplugged or moved'):
                 satmessages.main('/x', 'inmarsat_std_c', 1537700000, '0', ['--bias', 'true'])
         self.assertEqual(look.call_count, 1)

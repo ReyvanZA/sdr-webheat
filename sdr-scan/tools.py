@@ -33,6 +33,7 @@ SILENT = float(os.environ.get('SDR_SILENT', '180'))    # seconds without a word.
 SONDE = Path(os.environ.get('SDR_SONDE', '/opt/radiosonde_auto_rx/auto_rx'))   # where install.sh puts the balloon tracker
 ORBITS, PATIENCE = str(Path(__file__).with_name('orbits.py')), float(os.environ.get('SDR_PATIENCE', '20'))   # seconds to wait for the orbits of satellites
 LISTEN = os.environ.get('SDR_LISTEN', str(Path(__file__).with_name('listen.py')))   # the voice scanner
+CHANNELS = str(Path(__file__).with_name('channels.py'))    # the fixed channels
 
 
 class Scans(Protocol):
@@ -120,6 +121,7 @@ class Tool:
     sdrpp: str = ''                                 # how it connects to SDR++, if it can
     power: bool = True                              # it can put power on the aerial cable
     once: bool = False                              # it repeats itself: the same line at most once a minute
+    about: Callable[[str], str] | None = None       # with once: what a line is about, when the rest of it changes all the time
     own: Own | None = None
     options: tuple[Option, ...] = ()
     finish: float = 0                               # seconds that it may take to make its pictures after Stop. 0 = it makes none
@@ -128,6 +130,8 @@ class Tool:
     advice: tuple[tuple[str, str, str], ...] = ()   # what its makers or users advise: 'gain' or the key of an option, the value, and why
     bands: tuple[tuple[float, float, str, str], ...] = ()   # MHz, from and to, the key of an option, and its value there. Elsewhere it is the first choice
 
+    keep: int = 500                                 # lines of the log
+    discreet: Callable[[str], str] | None = None    # reads in place of `read` until someone chooses to see where they are
     live: bool = False                              # it sends sound to the page, and listens to the words in BUTTONS
     outputs: tuple[Output, ...] = ()                # when it has more than one. Their frequencies together are the list in freqs
 
@@ -149,6 +153,10 @@ class Tool:
 
     def hears(self, mhz: float) -> bool:
         return any(lo <= mhz <= hi for lo, hi in self.ranges())
+
+    def topic(self, line: str, text: str) -> str:
+        """What may show at most once a minute."""
+        return self.about(line) if self.about and text else text
 
 
 DETECT = Option('detect', 'Finding signals', (
@@ -175,13 +183,20 @@ GAPS = Option('gaps', 'Black lines in the picture', (('keep', 'Leave them', ()),
               'They appear where the signal was lost for a moment.')
 
 
+NAMES = Option('names', 'What to show', (('count', 'How many questions, and which kinds', ()), ('names', 'Also which aircraft are asked (experimental)', ('names',))),
+               'For the second choice, it first learns from your dongle. That takes about a minute, and there must be a radar that it hears well.')
 MODE = Option('mode', 'Kind of sound', (('auto', 'As usual for these frequencies', ()), ('am', 'AM', ('am',)), ('fm', 'FM, narrow', ('fm',)), ('wfm', 'FM, wide channels', ('wfm',))),
               'Aircraft use AM, and ships FM with wide channels. Most others use narrow FM.')
 PLAY = Option('play', 'What to play', (('voice', 'Only voices', ()), ('all', 'Every signal', ('-a',))),
               'Only voices: it stays silent until it hears that someone talks, which takes about a second. Then it plays the call from the start.')
+SYSTEMS = Option('systems', 'Satellites', (('gps', 'GPS', ()), ('both', 'GPS and Galileo', ('1B',))), 'With Galileo it can use more satellites, but the computer has about three times as much work.')
+PLACE = Option('place', 'Your position', (('hide', 'Hide it, and only say that it was found', ()), ('show', 'Show it', ())),
+               'It is the exact place of your aerial. Hidden, it is also not in a picture that you take of this page. Your choice stays until you change it.')
 LIVE = {'squelch': range(6, 41), 'clean': range(3)}      # what the page can change while the scanner runs: dB above the noise, and noise reduction
 WAIT = Option('wait', 'When the voice stops', (('1', 'Wait 1 second, then go on', ('-w', '1')), ('0', 'Go on at once', ('-w', '0.2')), ('4', 'Wait 4 seconds for an answer', ('-w', '4'))))
-BUTTONS = ('hold', 'go', 'next', 'skip')             # all that the page can tell a tool that runs
+BUTTONS = ('hold', 'go', 'next', 'skip')             # all that the page can tell the voice scanner while it runs
+SQUELCH = (6, 10, 20, 0)                             # dB above the noise, for a fixed channel. 0 = always open
+MOST, TOGETHER, TUNER = 16, 2.3, (24, 1766)          # fixed channels at the same time, and MHz: between the lowest and the highest, and where each can be
 
 
 def _gain(s: Settings, flag: str, auto: tuple[str, ...] = ()) -> list[str]:
@@ -269,6 +284,21 @@ def check_navigation(d: Dongle, seen: list[Dongle]) -> None:
     """voracious counts the dongles in an order of its own, so only the serial number tells it which one. With one dongle, nothing can go wrong."""
     if len(seen) != 1 and (d.twin or not PLAIN.fullmatch(d.serial)):
         raise ValueError('This tool finds a dongle by its serial number, and that does not tell yours apart. Give each dongle a number of its own first, such as SDR1.')
+
+
+def check_radar(s: Settings) -> None:
+    if abs(int(s['ppm'])) > 200:
+        raise ValueError('This tool can correct the frequency by at most 200 ppm. Change Frequency correction in Settings, or choose another dongle.')
+
+
+def check_gnss(d: Dongle, seen: list[Dongle]) -> None:
+    # without a usable serial number it gets the count, and it looks for a dongle with that as its serial number first
+    if not _by_serial(d) and any(x.index != d.index and x.serial.split(' (')[0] == str(d.index) for x in seen):
+        raise ValueError('This tool cannot tell your dongles apart, because another one has the serial number %d. Give that one a name such as SDR1.' % d.index)
+
+
+def _by_serial(d: Dongle) -> bool:
+    return not d.twin and bool(PLAIN.fullmatch(d.serial))
 
 
 def check_satellites(d: Dongle, seen: list[Dongle]) -> None:
@@ -365,6 +395,83 @@ def _navigation(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[l
     return [['voracious', 'rtlsdr://%sgain=%s&bias_tee=false' % (who, s['gain']), '--vor-freq', mhz, '--window', '10']]
 
 
+def _uat(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    # dump978 can open a dongle itself, but only through a driver that counts dongles in its own way. So rtl_sdr does it
+    return [['rtl_sdr', '-d', str(d.index), '-f', '978000000', '-s', '2083334', *_gain(s, '-g'), *_ppm(s), '-'],
+            ['dump978-fa', '--stdin', '--format', 'CU8', '--json-stdout', '--raw-stdout']]
+
+
+def _radar(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    return [[sys.executable, str(Path(__file__).with_name('radar.py')), str(d.index), s['gain'], s['ppm'], str(tmp), *NAMES.args(s)]]
+
+
+# GPS and Galileo on 1575.42 MHz. The numbers are those of its makers, for 2 million samples a second. It can also write files with
+# the position, answer on a port and ask a server for help: here it does none of that
+GNSS = '''[GNSS-SDR]
+GNSS-SDR.internal_fs_sps=2000000
+GNSS-SDR.SUPL_gps_enabled=false
+GNSS-SDR.telecommand_enabled=false
+SignalSource.implementation=Osmosdr_Signal_Source
+SignalSource.item_type=gr_complex
+SignalSource.sampling_frequency=2000000
+SignalSource.freq=%d
+SignalSource.AGC_enabled=%s
+SignalSource.gain=%s
+SignalSource.osmosdr_args=rtl=%s,bias=%d
+SignalConditioner.implementation=Pass_Through
+SignalConditioner.item_type=gr_complex
+Channels.in_acquisition=1
+TelemetryDecoder_1C.implementation=GPS_L1_CA_Telemetry_Decoder
+Observables.implementation=Hybrid_Observables
+PVT.implementation=RTKLIB_PVT
+PVT.positioning_mode=Single
+PVT.iono_model=Broadcast
+PVT.trop_model=Saastamoinen
+PVT.output_rate_ms=1000
+PVT.display_rate_ms=60000
+PVT.output_enabled=false
+PVT.flag_rtcm_server=false
+PVT.flag_nmea_tty_port=false
+PVT.flag_rtcm_tty_port=false
+PVT.enable_monitor=false
+Channels_1C.count=8
+Acquisition_1C.implementation=GPS_L1_CA_PCPS_Acquisition
+Acquisition_1C.item_type=gr_complex
+Acquisition_1C.pfa=0.01
+Acquisition_1C.doppler_max=10000
+Acquisition_1C.doppler_step=250
+Acquisition_1C.blocking=false
+Tracking_1C.implementation=GPS_L1_CA_DLL_PLL_Tracking
+Tracking_1C.item_type=gr_complex
+Tracking_1C.pll_bw_hz=40
+Tracking_1C.dll_bw_hz=4
+'''
+GALILEO = '''Channels_1B.count=8
+Acquisition_1B.implementation=Galileo_E1_PCPS_Ambiguous_Acquisition
+Acquisition_1B.item_type=gr_complex
+Acquisition_1B.pfa=0.0000002
+Acquisition_1B.doppler_max=10000
+Acquisition_1B.doppler_step=125
+Acquisition_1B.blocking=false
+Tracking_1B.implementation=Galileo_E1_DLL_PLL_VEML_Tracking
+Tracking_1B.item_type=gr_complex
+Tracking_1B.pll_bw_hz=15
+Tracking_1B.dll_bw_hz=0.75
+TelemetryDecoder_1B.implementation=Galileo_E1B_Telemetry_Decoder
+'''
+
+
+def _gnss(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    # it has no setting for a frequency correction. So ask for the frequency at which this dongle really hears the satellites
+    hz = round(int(f[0]) / (1 + int(s['ppm']) / 1e6))
+    auto = s['gain'] == 'auto'
+    conf = tmp / 'gnss-sdr.conf'
+    conf.write_text(GNSS % (hz, str(auto).lower(), '0' if auto else s['gain'], d.serial if _by_serial(d) else d.index, s['bias'] == 'on')
+                    + (GALILEO if SYSTEMS.args(s) else ''))
+    # its own log would hold the position. 3: only what makes it stop
+    return [['gnss-sdr', '--config_file=%s' % conf, '--log_dir=%s' % tmp, '--minloglevel=3']]
+
+
 GRID = {'am': 25e3 / 3, 'fm': 6250, 'wfm': 12500}      # Hz from one channel to the next, in a range of your own
 
 
@@ -389,8 +496,107 @@ def _scanner(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list
              *(['-T'] if s['bias'] == 'on' else [])]]
 
 
+BESIDE = 60_000           # Hz. waving-z hears nothing when it is tuned exactly to a signal, so it listens this far below it
+
+
+def _zwave(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    return [['rtl_sdr', '-d', str(d.index), '-f', str(int(f[0]) - BESIDE), '-s', '1024000', *_gain(s, '-g'), *_ppm(s), '-'],
+            ['wave-in', '-u', '-s', '1024000']]
+
+
+def _safety(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    # raw: the signal itself, and not the sound of it. inmarsat.py finds the channel in it, and starts stdcdec
+    bias = ['-T'] if s['bias'] == 'on' else []
+    return [['rtl_fm', '-d', str(d.index), *f, '-M', 'raw', '-s', '48000', '-F', '9', *_gain(s, '-g'), *_ppm(s), *bias, '-'],
+            [sys.executable, str(Path(__file__).with_name('inmarsat.py'))]]
+
+
+def _channels(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    # the recordings are beside tmp, because tmp is emptied at each start
+    return [[sys.executable, CHANNELS, '-d', str(d.index), '-g', s['gain'], *_ppm(s), str(tmp / 'channels.json'), str(tmp.with_name('recordings'))]]
+
+
+def write_channels(channels: list[dict[str, Any]], tmp: Path) -> None:
+    (tmp / 'channels.json').write_text(json.dumps([{**c, 'hz': round(c['mhz'] * 1e6)} for c in channels]))
+
+
 def _masts(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
     return [[sys.executable, str(Path(__file__).with_name('masts.py')), f[0], str(d.index), s['gain'], s['ppm'], str(tmp), *f[1:]]]
+
+# Amateur satellites: name, catalogue number, MHz, and kHz to receive when 48 is not enough. All were marked as active by SatNOGS in September 2026.
+# Satellites that send the same way on the same frequency are one choice. A saved choice is a place in the sorted list
+# in gr-satellites 5.5, the version of Debian 13 and Ubuntu 24.04
+READY = '''AO-73 (FUNcube-1) 39444 145.935; CAS-6 44881 145.89; DELFI-n3xt 39428 145.87; FloripaSat-1 44885 145.9; ITASAT 1 43786 145.86; JY1-Sat (FUNcube-6) 43803 145.84;
+NanosatC-BR1 40024 145.865; UKube-1 (FUNcube-2) 40074 145.84; AISAT 40054 437.25; AO-27 22825 436.795; BUGSAT-1 40014 437.445; CubeBel-2 57175 436.99; CUBEBUG-2 (LO-74)
+39440 437.445; CUBESX-HSE-3 (RS42S) 57178 436.57; Eaglet-I 43790 435.2; Eaglet-I 43790 435.8; ESEO (FUNcube-4) 43792 437; FloripaSat-1 44885 436.1; GOMX-1 39430 437.25; KUZGTU-1 (RS47S) 57217 437.1; LilacSat-2 40908 437.2; LilacSat-2 40908 437.225; Luojia-1 43485 437.25; MIMAN 52900 436.5; MinXSS
+2 43758 437.25 96; MONITOR-3 (RS58S) 57180 435.29; MONITOR-4 (RS57S) 57182 436.08; NETSAT (1 to 4) 46506 435.6; NORBI 46494 436.7; O/OREOS 37224 437.305; POLYITAN-1 40042
+437.675; RANDEV 52898 436.029; S-NET (A to D) 43188 435.95; SALSAT 46495 435.95; Sharjahsat-1 55104 437.325; SNIPE-1 56749 435.45; SNIPE-2 56745 436; SNIPE-4 56744 437.8;
+SNUGLITE 43784 437.275; STEP-CUBELAB-II 52897 437.485; Suomi 100 43804 437.775; SVYATOBOR-1 (RS60S) 57187 437.875; Taurus-1 44530 435.84; TIGRISAT 40043 435; UmKA-1 57172
+437.625; UNISAT-6 40012 437.421; UNISAT-7 47945 437.425; UWE-3 39446 437.384; UWE-4 43880 435.6; VIZARD-METEO (RS38S) 57189 437.825; XW-3 50466 435.725; ZACUBE-1 39417
+437.356'''
+# launched later. That version can read these signals, but does not know the satellites: what they send, and how to read the content.
+# Left out, because it cannot: GEOSCAN with frames of 74 bytes, and Mobitex, which needs a part that Debian and Ubuntu do not have
+NEWER = (
+    ('AFSK 1200 AX.25, af_carrier: 1700, deviation: 300', 'ax25', 'LAPAN-A2 (IO-86) 40931 145.825'),
+    ('FSK 9600 AX.25 G3RUH; FSK 19200 AX.25 G3RUH', 'ax25', 'AEPEX 68506 437.325 96'),
+    ('AFSK 1145 AX.25, af_carrier: 1700, deviation: 600', 'ax25', 'AHMAT-1 (RS41S) 57206 437.05'),
+    ('BPSK 9600 CCSDS Concatenated, precoding: differential, RS basis: conventional, frame size: 223', 'unknown', 'ASRTU-1 (AO-123) 61781 435.4'),
+    ('AFSK 1200 AX.25, af_carrier: 1700, deviation: 600', 'ax25', 'AVION (RS24S) 57195 435.615; MONITOR-2 (RS39S) 57184 435.815'),
+    ('FSK 9600 AX.25 G3RUH', 'ax25', 'BISONSAT 40974 437.375; CroCube 62394 436.775; GRBBeta 60237 436.785; SONATE-2 59112 437.025; INHA-RoSAT 66653 437.665; '
+     'GO-32 25397 435.225; GO-32 25397 435.325'),
+    ('FSK 2400 AX100 ASM+Golay; FSK 9600 AX100 ASM+Golay; FSK 38400 AX100 ASM+Golay', 'unknown', 'CATSAT 60246 437.185 192'),
+    ('FSK 9600 FORESAIL-1', 'unknown', 'FORESAIL-1P 66778 437.125'),
+    ('FSK 9600 AX100 ASM+Golay', 'unknown', 'FRONTIERSAT 69015 436.15'),
+    ('AFSK 1143 AX.25, af_carrier: 1714, deviation: 571', 'ax25', 'GALAPAGOS-UTE-SWSU 67279 437.05'),
+    ('FSK 1250 MRC-100 RA, frame size: 126; FSK 2500 MRC-100 RA, frame size: 126; FSK 5000 MRC-100 RA, frame size: 126; FSK 12500 MRC-100 RA, frame size: 126', 'unknown', 'HUNITY 66670 437.39 96'),
+    ('FSK 2400 USP; FSK 4800 USP; FSK 9600 USP', 'ax25', 'HYPERVIEW-1G (RS66S) 61772 436.54; SAKHACUBE-CHOLBON (RS18S) 67290 437.35'),
+    ('FSK 9600 AX100 ASM+Golay', 'csp', 'INNOCUBE 62616 435.95'),
+    ('BPSK 9600 AX.25 G3RUH', 'ax25', 'JINJUSAT-1B 63210 435.185; TEVEL2 (1 to 9) 63217 436.4'),
+    ('FSK 1200 AX100 ASM+Golay; FSK 2400 AX100 ASM+Golay; FSK 4800 AX100 ASM+Golay', 'csp', 'NUSHSAT-1 63211 436.2'),
+    ('AFSK 1200 SALSAT, af_carrier: 1500, deviation: -300, fm_deviation: 10000', 'snet', 'OOV-Cube 60240 435.95'),
+    ('FSK 2400 USP; FSK 9600 USP', 'ax25', 'QMR-KWT-2 (RS95S) 67291 436.95'),
+    ('FSK 9600 AX.25', 'ax25', 'ROBUSTA-3A 60243 436.75'),
+    ('FSK 4800 AX100 ASM+Golay; FSK 9600 AX100 ASM+Golay', 'csp', 'UND ROADS (1 and 2) 64535 435.4'),
+)
+
+
+def _cubesats() -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """The list for the page, and for each: number, Hz, samples per second, and for a newer one its signals and content."""
+    out: list[tuple[str, tuple[str, ...]]] = []
+    for signals, content, names in (('', '', READY), *NEWER):
+        for one in ' '.join(names.split()).split('; '):
+            m = re.fullmatch(r'(.+) (\d+) (4\d\d(?:\.\d+)?|14\d\.\d+)(?: (\d+))?', one)
+            assert m, one
+            out.append(('%s, %s MHz' % (m[1], m[3]), (m[2], '%d' % round(float(m[3]) * 1e6), (m[4] or '48') + '000', signals, content)))
+    first = 'AO-73'                                 # the one to start with. Then the 145 MHz band, and then 435 MHz
+    return tuple(sorted(out, key=lambda x: (not x[0].startswith(first), x[1][1] > '2', x[0].casefold())))
+
+
+CUBESATS = _cubesats()
+ROOM = Option('room', 'Shift of the frequency', (('wide', 'Follow most of a pass', ('--deviation', '10000', '--fm-deviation', '10000')), ('narrow', 'Only the middle of a pass, for weaker signals', ())),
+              'The frequency of a satellite shifts while it passes. Narrow hears weaker signals, but loses them when they shift more than about 4 kHz.')
+
+
+def _cubesat(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    """gr_satellites can send what it hears to databases, together with a place. Its own default for that is yes, so it gets a home where it is no."""
+    who, hz, rate, signals, content = f
+    (tmp / '.gr_satellites').mkdir()
+    (tmp / '.gr_satellites' / 'config.ini').write_text('[Groundstation]\ncallsign =\nlatitude = 0\nlongitude = 0\nsubmit_tlm = no\n')
+    if signals:
+        about = ['name: Satellite', 'norad: ' + who, 'data:', '  &it Content:' + (' unknown' if content == 'unknown' else '\n    telemetry: ' + content), 'transmitters:']
+        for one in signals.split('; '):
+            (kind, speed, frame), *more = one.split(', ')[0].split(' ', 2), *one.split(', ')[1:]
+            about += ['  %s %s:' % (speed, kind), '    frequency: ' + hz, '    modulation: ' + kind, '    baudrate: ' + speed, '    framing: ' + frame, *('    ' + x for x in more), '    data:', '    - *it']
+        who = str(tmp / 'satellite.yml')
+        Path(who).write_text('\n'.join(about) + '\n')
+    return [_fm(d, s, ('-f', hz), rate, '-M', 'raw'),      # the last -M counts
+            ['env', 'HOME=%s' % tmp, 'GR_SATELLITES_SUBMIT_TLM=0', 'PYTHONUNBUFFERED=1', 'gr_satellites', who, '--rawint16', '/dev/stdin', '--iq', '--samp_rate', rate,
+             '--use_agc', '--ignore_unknown_args', *ROOM.args(s)]]
+
+
+def _sigfox(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    return [['rtl_sdr', '-d', str(d.index), '-f', '%.0f' % (float(f[0]) * 1e6), '-s', '250000', *_gain(s, '-g'), *_ppm(s), '-'],
+            [sys.executable, str(Path(__file__).with_name('sigfox.py')), *f]]
 
 
 def _satdump(d: Dongle, s: Settings, rate: str = '1024000') -> list[str]:
@@ -925,12 +1131,86 @@ def read_beacon(line: str) -> str:
     return '%s: %s' % ('TEST signal of a beacon' if test else 'Beacon', ', '.join(out) or 'no details')
 
 
+URGENT = ('Routine', 'Safety', 'Urgency', 'Distress')
+TO_SHIPS = {0x00: 'message to all ships', 0x04: 'warning for an area', 0x11: 'message about the service', 0x13: 'coastal warning', 0x14: 'distress alert',
+            0x24: 'warning for an area', 0x31: 'warning or forecast for a sea region', 0x34: 'search and rescue', 0x44: 'search and rescue', 0x73: 'chart correction'}
+OCEANS = ('Atlantic, west', 'Atlantic, east', 'Pacific', 'Indian Ocean')
+
+
+def read_safety(line: str) -> str:
+    d = _object(line)
+    if d is None:
+        return line.strip() if 'error' in line.lower() else ''
+    if 'more' in d:
+        return str(d['more'])
+    if 'text' not in d:
+        return safety_state(d)
+    return '%s: %s, number %d%s\n%s' % (URGENT[d['urgent']], TO_SHIPS[d['kind']], d['number'], '' if d['whole'] else ', not complete', d['text'])
+
+
+def safety_state(d: dict[str, Any]) -> str:
+    if d.get('state') == 'signal':
+        return 'Signal found, %d dB above the noise.' % d['db'] + (' That is weak: parts of messages can be missing.' if d['db'] < 6 else '')
+    if d.get('state') == 'reading':
+        here = 'Reading the satellite of this region: %s. ' % OCEANS[d['satellite']]
+        return here + ('This is a channel for single ships, and those messages do not show. Check the frequency correction of your dongle.' if d['channel'] == 2 else 'Messages show here when they are sent.')
+    return {'lost': 'The signal is gone. It goes on looking.',
+            'none': 'No signal yet. It goes on looking. You need an aerial for 1.5 GHz with an amplifier, pointed at the satellite.'}.get(str(d.get('state')), '')
+
+
 def read_voice(line: str) -> str:
     t = ' '.join(re.sub(r'\x1b\[[0-9;]*m', '', line).split())
     if 'no sync' in t or not any(w in t for w in ('Sync:', 'TGT', 'SRC', 'SLOT')):
         return _trouble(t)
     t = re.sub(r'^.*?Sync: [+-]?', '', t)
     return re.sub(r'\s*\|\s*VC\d*\*?.*$', '', t).strip(' |')       # the count of the voice parts, new in every line
+
+
+# what a Z-Wave message is about, by the number of its command class
+HOME = {0x00: 'checks the connection', 0x01: 'sets up the network', 0x20: 'on or off', 0x25: 'switch', 0x26: 'dimmer or blinds', 0x30: 'sensor', 0x31: 'sensor', 0x32: 'energy meter',
+        0x40: 'thermostat', 0x43: 'thermostat', 0x5b: 'button', 0x62: 'door lock', 0x70: 'settings', 0x71: 'alarm', 0x80: 'battery', 0x84: 'wakes up', 0x98: 'encrypted', 0x9f: 'encrypted'}
+SWITCHES = (0x20, 0x25, 0x26)
+
+
+def _whole_zwave(b: bytes) -> bytes:
+    """The message without its check number, b'' when it is damaged. waving-z itself knows only the check of the slow devices.
+    It also makes bytes out of noise, and about 1 in 256 of those passes that one. So the numbers in it must be possible too."""
+    b = b[:b[7]] if 10 <= len(b) and 10 <= b[7] <= len(b) else b''
+    if len(b) > 10 and not binascii.crc_hqx(b, 0x1d0f):       # the fast ones, such as 869.85 MHz
+        return b[:-2]
+    n = 0xff
+    for x in b:
+        n ^= x
+    return b[:-1] if b and not n and 1 <= b[4] <= 232 and b[5] & 15 in (1, 2, 3) else b''
+
+
+def _switched(said: bytes, dims: bool) -> str:
+    """What a message to or from a switch says: 1 sets it, 2 asks for it and 3 is the answer. A plain switch is on with any number but 0."""
+    if said[:1] == b'\x02':
+        return ', asks how it is set'
+    if len(said) < 2 or said[0] not in (1, 3) or 99 < said[1] < 255:
+        return ''
+    return ', %s %s' % ('set to' if said[0] == 1 else 'is', 'off' if not said[1] else '%d%%' % said[1] if dims and said[1] < 255 else 'on')
+
+
+def _zwave_about(b: bytes) -> str:
+    kind, body = b[5] & 15, b[9:]
+    if kind == 3:
+        return 'message received'
+    if kind != 1 or b[5] & 128 or not body:      # several devices, or passed on by others: the message starts later, so its kind is not known
+        return 'passed on by other devices' if b[5] & 128 else 'not known'
+    return HOME.get(body[0], 'not known (kind %02X)' % body[0]) + (_switched(body[1:], body[0] != 0x25) if body[0] in SWITCHES else '')
+
+
+def read_zwave(line: str) -> str:
+    """waving-z prints the bytes of each message, and then a line of its own about them, which is of no use for the fast devices."""
+    if not re.fullmatch(r'(?:[0-9a-f]{2} ?)+', line.strip()):
+        return _trouble(line)
+    b = _whole_zwave(bytes.fromhex(line))
+    if not b:
+        return ''
+    to = 'several devices' if b[5] & 15 == 2 else 'all devices' if b[8] == 255 else 'device %d' % b[8]
+    return 'Network %s, device %d to %s: %s' % (b[:4].hex().upper(), b[4], to, _zwave_about(b))
 
 
 METER_UNITS = {'m3': 'm³', 'm3h': 'm³ per hour', 'kwh': 'kWh', 'kw': 'kW', 'c': '°C', 'mj': 'MJ', 'gj': 'GJ', 'w': 'W', 'v': 'V', 'a': 'A', 'bar': 'bar',
@@ -1010,6 +1290,28 @@ def mast_round(d: dict[str, Any]) -> str:
     return out
 
 
+def sigfox_text(d: dict[str, Any]) -> str:
+    """What a Sigfox device sent: the codes as they came, because every maker uses a format of its own."""
+    return 'One bit: %d' % d['bit'] if 'bit' in d else d['data'] or 'Empty'
+
+
+def read_sigfox(line: str) -> str:
+    d = _object(line)
+    if d is None:
+        return _trouble(line)
+    if 'device' not in d:
+        return ''
+    return 'Device %s, number %d: %s, on %.3f MHz, %d dB' % (d['device'], d['number'], sigfox_text(d), d['mhz'], d['strength'])
+
+
+def sigfox_result(line: str, where: str) -> Result | None:
+    d = _object(line)
+    if not d or 'device' not in d:
+        return None
+    return Result((Cell('Device', d['device']), Cell('Message', sigfox_text(d), 'Number %d' % d['number']), Cell('Frequency', '%.3f MHz' % d['mhz'])),
+                  (('Strength', '%d dB above the noise' % d['strength']), ('Asks for an answer', 'Yes' if d['asks'] else 'No')))
+
+
 SCANNED = {'voice': 'voice, {db} dB', 'heard': 'the voice stopped after {seconds} seconds', 'short': 'a short call, about 1 second', 'lock': 'frequency locked',
            'free': 'lock off, scanning on', 'next': 'next. It comes back in the scan', 'skip': 'skipped, out of the scan'}
 
@@ -1024,6 +1326,19 @@ def read_scanner(line: str) -> str:
     for k, text in SCANNED.items():
         if k in d:
             return '%.10g MHz: %s' % (d[k], text.format(db=d.get('db'), seconds=max(1, round(d.get('seconds', 0)))))
+    return ''
+
+
+def read_channels(line: str) -> str:
+    """What stays in the log. The page gets the sound and who talks at once, see Air."""
+    d = _object(line) if not line.startswith('{"sound"') else {}
+    if d is None:
+        return line.strip()
+    if 'call' in d:
+        return '%s: call started' % d['call']
+    if 'ended' in d:
+        n = max(1, round(d['seconds']))
+        return '%s: call of %d second%s%s' % (d['ended'], n, 's' * (n > 1), ', saved' if d['saved'] else ', not saved' if d['record'] else '')
     return ''
 
 
@@ -1102,7 +1417,7 @@ def read_inmarsat(line: str) -> str:
     return ': '.join(x for x in (str(d.get('aircraft') or d.get('priority') or ''), ' '.join(str(d.get('text', '')).split())) if x)
 
 
-URGENT = {'Distress': 'fire', 'Urgency': 'care'}
+TONES = {'Distress': 'fire', 'Urgency': 'care'}
 
 
 def ship_result(line: str, where: str) -> Result | None:
@@ -1111,12 +1426,89 @@ def ship_result(line: str, where: str) -> Result | None:
         return None
     text, service, level = (str(d.get(k, '')) for k in ('text', 'service', 'priority'))
     about = service.partition(', ')[2] or service
-    return Result((Cell('Urgency', level, tone=URGENT.get(level, '')), Cell('About', about), Cell('Message', ' '.join(text.split()))), (('As received', text[:4000]),))
+    return Result((Cell('Urgency', level, tone=TONES.get(level, '')), Cell('About', about), Cell('Message', ' '.join(text.split()))), (('As received', text[:4000]),))
 
 
 def aero_result(line: str, where: str) -> Result | None:
     d = _object(line)
     return acars_result(json.dumps({**d, 'tail': d.get('aircraft')}), where) if d and 'aircraft' in d else None
+
+
+CUBESAT_BYTES = re.compile(r"""(.*?)(b(?:'.*'|".*"))(?: \(total \d+\))?""")
+
+
+def _bytes(text: str) -> str:
+    """b'..' as text when it is text, else as numbers, with the text that is in them."""
+    try:
+        plain = text[2:-1].encode('ascii').decode('unicode_escape')      # one character for each byte
+    except ValueError:
+        return text
+    if re.fullmatch(r'[ -~]*[\r\n\0]*', plain):
+        return plain.rstrip('\r\n\0')
+    words = '   as text: ' + re.sub('[^ -~]', '.', plain) if re.search('[ -~]{6}', plain) else ''
+    return ' '.join('%02x' % ord(x) for x in plain) + words
+
+
+def read_cubesat(line: str) -> str:
+    """One line of what gr_satellites prints. It gives a packet as a list of names and values, or as numbers when it does not know the content."""
+    line = line.rstrip()
+    m = re.fullmatch(r'-> Packet from (.*)|\(\(transmitter \. (.*)\)\)', line)
+    if m:
+        return 'Packet received: ' + (m[1] or m[2])
+    if re.search(r' :(?:warning|info|debug): |^Warning: unknown arguments|^\*+(?: VERBOSE PDU.*)?$|^pdu vector contents|^ *(?:List)?Container: *$|^ *(?:ch|extension|reserved) = ', line):
+        return ''
+    m = re.fullmatch(r'pdu length = +(\d+) bytes', line)
+    if m:
+        return '%s bytes, as numbers and as text:' % m[1]
+    m = re.fullmatch(r'([0-9a-f]{4}): ((?:[0-9a-f]{2} ?)+)', line)
+    if m:
+        return '%s  %-47s  %s' % (m[1], m[2].strip(), ''.join(chr(x) if 32 <= x < 127 else '.' for x in bytes.fromhex(m[2])))
+    line = re.sub(r" = (?:List)?Container: *$", ':', line)
+    line = re.sub(r"u'(.*)' \(total \d+\)$", r'\1', line)
+    m = CUBESAT_BYTES.fullmatch(line)
+    return m[1] + _bytes(m[2]) if m else line
+
+
+NAV_MESSAGE = re.compile(r'(?:New )?(GPS|Galileo) .*from satellite \w+ PRN (\w+).* with CN0=([\d.e+]+) dB-Hz')
+POSITION = re.compile(r'Position at .* using (\d+) observations is Lat = (-?[\d.]+) \[deg\], Long = (-?[\d.]+) \[deg\], Height = (-?[\d.]+) \[m\]')
+UNHEALTHY = re.compile(r'Satellite (GPS|Galileo) PRN (\w+).* not used for navigation')
+
+GNSS_SAYS = (('First position fix', 'Position found. It shows once a minute'), ('Wrong rtlsdr device', 'No dongle found.'),
+             ('Current receiver time: 3 min 0 s', 'Listening for 3 minutes now. Still no satellites? Then the aerial may not see the sky, or an active aerial gets no power.'))
+
+
+PLACED = 'Position: '                     # how a line with the place of the aerial starts. The page looks for it too
+
+
+def read_gnss(line: str) -> str:
+    """Only satellites that sent a message that came in whole. It also starts to follow many that are not there."""
+    line = re.sub(r'\x1b\[[\d;]*m', '', line).strip()
+    lost = re.match('O+(?!smo)', line)          # the driver prints an O, without a new line, for each part that came too fast
+    return gnss_line(line[lost.end():] if lost else line) or ('The computer is too slow: a part of the signal was lost.' if lost else '')
+
+
+def gnss_line(line: str) -> str:
+    if m := NAV_MESSAGE.fullmatch(line):
+        return '%s satellite %s: heard, %s signal' % (m[1], m[2], strength(float(m[3])))
+    if m := POSITION.fullmatch(line):
+        return PLACED + '%s, %s, height %.0f m, with %s satellites' % (m[2], m[3], float(m[4]), m[1])
+    if m := UNHEALTHY.fullmatch(line):
+        return '%s satellite %s: says that it is out of use, so it does not count' % (m[1], m[2])
+    return next((text for start, text in GNSS_SAYS if line.startswith(start)), '') or _trouble(line)
+
+
+def strength(db: float) -> str:
+    return 'strong' if db >= 43 else 'good' if db >= 36 else 'weak'
+
+
+def read_gnss_discreet(line: str) -> str:
+    """The same, without where you are."""
+    text = read_gnss(line)
+    if text.startswith(PLACED):
+        return 'Position known,' + text.rpartition(',')[2]
+    if text.startswith('Position found'):
+        return 'Position found. It stays hidden, until you choose Show it at Your position'
+    return '' if re.search('Lat|Long', line) else text           # a broken line can still hold it
 
 
 def watch_sondes(tmp: Path) -> list[tuple[str, str]]:
@@ -1154,6 +1546,75 @@ def read_aircraft(text: str) -> list[tuple[str, str]]:
             s.append('%.0f km/h' % (speed * 1.852))
         out.append((str(a.get('hex')), ', '.join(s)))
     return out
+
+
+EMERGENCIES = {'general': 'emergency', 'medical': 'medical emergency', 'nordo': 'radio failure', 'unlawful': 'unlawful interference', 'downed': 'aircraft down'}
+CALLED: dict[str, str] = {}         # the names of aircraft on 978 MHz. They send it only now and then
+UAT_KINDS = {'vehicle': 'Vehicle', 'fixed_beacon': 'Beacon'}
+
+
+def read_uat(line: str) -> str:
+    """A line of dump978: JSON for an aircraft, or a raw message. A raw one with a + comes from a station on the ground."""
+    d = _object(line)
+    if d is None:
+        if line.startswith('+'):
+            return 'A station on the ground sends weather and traffic. This tool does not show what is in it.'
+        return line.strip() if re.search('error|exception', line, re.I) else ''
+    name, where = uat_name(d), uat_where(d)
+    if 'address' not in d or not (name or where):
+        return ''
+    out = ['%s (%s)' % (name, d['address']) if name else '%s %s' % (UAT_KINDS.get(str(d.get('address_qualifier')), 'Aircraft'), d['address']), where]
+    if isinstance(d.get('ground_speed'), (int, float)):
+        out.append('%.0f km/h' % (d['ground_speed'] * 1.852))
+    out.append(EMERGENCIES.get(str(d.get('emergency')), ''))
+    return ', '.join(filter(None, out))
+
+
+def uat_name(d: dict[str, Any]) -> str:
+    """Also when it came with an earlier message."""
+    who, name = str(d.get('address')), str(d.get('callsign') or '').strip()
+    if len(CALLED) > 5000:
+        CALLED.clear()
+    if name:
+        CALLED[who] = name
+    return CALLED.get(who, '')
+
+
+def uat_where(d: dict[str, Any]) -> str:
+    height = d.get('pressure_altitude', d.get('geometric_altitude'))
+    if d.get('airground_state') == 'ground':
+        return 'on the ground'
+    return '{:,.0f} m high'.format(height * .3048) if isinstance(height, (int, float)) else ''
+
+
+def uat_about(line: str) -> str:
+    """An aircraft tells where it is every second. An emergency is news at once."""
+    d = _object(line)
+    return line[:1] if d is None else '%s %s' % (d.get('address'), EMERGENCIES.get(str(d.get('emergency')), ''))
+
+
+def read_radar(line: str) -> str:
+    """What radar.py tells."""
+    d = _object(line)
+    if d is None:
+        return line.strip() if 'error' in line.lower() else ''
+    if 'step' in d:
+        return RADAR_STEPS[d['step']].format(**d)
+    if 'aircraft' in d:
+        return 'Aircraft %s is asked by radar' % str(d['aircraft']).lower()
+    if 'modes' not in d:
+        return ''
+    if not d['modes']:
+        return 'No radar heard. It goes on listening.'
+    kinds = [text % '{:,}'.format(d['modes'][k]) for k, text in RADAR_KINDS if d['modes'].get(k)]
+    who = '. Number of the radar: ' + ', '.join(d['radars']) if d['radars'] else ''
+    return 'Radar heard: {:,} questions in {} seconds ({}){}'.format(sum(d['modes'].values()), d['seconds'], '; '.join(kinds), who)
+
+
+RADAR_STEPS = {'record': 'Recording {seconds} seconds of radar, to learn from', 'learn': 'Learning from the recording', 'ready': 'Ready. From now on it also shows which aircraft are asked.',
+               'broken': 'The learning did not work, so it only counts: {why}',
+               'weak': 'It did not hear a radar well enough to learn from, so it only counts. Try another place for the aerial, or another gain, and start again.'}
+RADAR_KINDS = (('s', '%s Mode S, to single aircraft or for their address'), ('a', '%s Mode A, for the code'), ('c', '%s Mode C, for the height'))
 
 
 def _hz(f: list[int]) -> tuple[str, ...]:
@@ -1233,11 +1694,15 @@ TOOLS = {t.id: t for t in (
         ('433.92 MHz', ('-f', '433.92M')), ('868.3 MHz', ('-f', '868.3M', '-s', '1024k')),
         ('433.92 and 868.3 MHz, in turn', ('-f', '433.92M', '-f', '868.3M', '-H', '60', '-s', '1024k')),
         ('315 MHz, North America and Japan', ('-f', '315M')), ('345 MHz, North America', ('-f', '345M')), ('915 MHz, North America', ('-f', '915M', '-s', '1024k'))), ('rtl_433',), _rtl433, read_sensor,
-         group='Sensors and meters', spots=((314.8, 315.2), (344.8, 345.2), (433.05, 434.79), (867.8, 868.8), (902, 928)), own=Own(_sensor_hz, 100), options=(DETECT,), result=sensor_result,
+         group='Sensors and meters', spots=((314.8, 315.2), (319.3, 319.7), (344.8, 345.2), (433.05, 434.79), (867.8, 868.8), (902, 928)), own=Own(_sensor_hz, 100), options=(DETECT,), result=sensor_result,
          advice=(('gain', 'auto', AUTO + ' A user of long standing found a fixed gain worse.'), ('detect', 'adapt', 'Users advise this when messages are missed.'))),
     Tool('aircraft', 'Aircraft', 'dump1090', 'Lists the aircraft near you, with height and speed.', 'dump1090', (
         ('1090 MHz', ()),), ('dump1090-fa',), _dump1090, watch=watch_aircraft, group='Aircraft', spots=((1088, 1092),),
          options=(ADAPT,), advice=(('adapt', 'on', 'Its makers turn this on in their own package. It sets the gain so that the noise stays low.'),)),
+    Tool('uat', 'Small aircraft', 'dump978', 'Lists small aircraft near you that use 978 MHz (UAT), with height and speed. This is in use in North America.', 'dump978', (
+        ('978 MHz', ()),), ('dump978-fa', 'rtl_sdr'), _uat, read_uat, group='Aircraft', spots=((977, 979),), power=False, once=True, about=uat_about),
+    Tool('radar', 'Questions of radar', 'dump1030', 'Hears the radar on the ground that asks aircraft who they are, and counts its questions. The answers of the aircraft are on 1090 MHz.', 'dump1030', (
+        ('1030 MHz', ()),), ('dump1030', 'dump1030-learn', 'rtl_sdr'), _radar, read_radar, group='Aircraft', spots=((1029, 1031),), power=False, options=(NAMES,)),
     Tool('ships', 'Ships', 'AIS-catcher', 'Shows ships and barges near you, with a map.', 'ais-catcher', (
         ('161.975 and 162.025 MHz', ()),), ('AIS-catcher',), _ais, read_ship, 8100, group='Ships and emergency beacons',
          spots=((161.95, 162.05),), options=(AGC, WIDTH), advice=tuple((k, v, 'Its makers advise to start with this.') for k, v in (('gain', 'auto'), ('agc', 'on'), ('width', '192')))),
@@ -1250,6 +1715,13 @@ TOOLS = {t.id: t for t in (
     Tool('satellites', 'Satellites', 'SatDump', 'Receives satellites. First choose the output that you want: pictures of the earth, which satellites pass, or messages for ships or '
          'aircraft. Then you see the frequencies for it.', 'satdump', tuple(f for o in SATELLITES for f in o.freqs), ('satdump', 'rtl_sdr'), group='Weather balloons and satellites',
          spots=tuple(x for o in SATELLITES for x in o.spots), options=tuple(x for o in SATELLITES for x in o.options), outputs=SATELLITES),
+    Tool('cubesats', 'Amateur satellites', 'gr-satellites', 'Reads the data of one small satellite of radio amateurs or a university: choose it under Configuration. It shows packets while that satellite '
+         'passes over, which takes about 10 minutes. Many satellites give readable values, others only numbers.', 'gr-satellites', CUBESATS, ('gr_satellites', 'rtl_fm'), _cubesat, read_cubesat,
+         group='Weather balloons and satellites', spots=((145.8, 146), (435, 438)), options=(ROOM,), keep=20000),     # one packet can take 200 lines, and a pass has many
+    Tool('gnss', 'GPS and Galileo', 'GNSS-SDR', 'Finds navigation satellites (GPS and Galileo), and works out from them where your aerial is. It needs an aerial for GPS that sees the sky. '
+         'The first position takes a minute or more.', 'gnss-sdr', (('1575.42 MHz', ('1575420000',)),), ('gnss-sdr',), _gnss, read_gnss, group='Weather balloons and satellites',
+         spots=((1574.4, 1576.45),), once=True, options=(SYSTEMS, PLACE), discreet=read_gnss_discreet,
+         advice=(('gain', '38.6', 'Its makers use 40 dB with a dongle.'),)),
     Tool('meters', 'Water and heat meters', 'wmbusmeters', 'Reads the meters that it hears. You can give a meter a name, or the '
          'key that it needs.', 'wmbusmeters', (
              ('868.95 MHz', ('868625000', '-s')),
@@ -1275,6 +1747,10 @@ TOOLS = {t.id: t for t in (
     Tool('beacons', 'Emergency beacons', 'dec406', 'Reads the beacons that ships, aircraft and hikers use in an emergency. They are rare: it can be '
          'silent for days.', 'dec406', (('406.0 to 406.1 MHz', ()),), ('dec406_scan',), _beacons, read_beacon,
          group='Ships and emergency beacons', spots=((406, 406.1),), power=False),
+    Tool('safety', 'Ship safety messages', 'stdcdec', 'Reads the weather, warnings and distress alerts that satellites send to all ships (Inmarsat-C). Needs an aerial for 1.5 GHz with an amplifier, '
+         'and a free view of the satellite. Messages to single ships do not show.', 'stdcdec', (
+             ('1537.1 MHz, Indian Ocean', ('-f', '1537.1M')), ('1537.7 MHz, Atlantic west', ('-f', '1537.7M')), ('1541.45 MHz, Atlantic east or Pacific', ('-f', '1541.45M'))),
+         ('stdc_decoder', 'stdc_parser', 'rtl_fm'), _safety, read_safety, group='Ships and emergency beacons', spots=((1537.09, 1537.11), (1537.69, 1537.71), (1541.44, 1541.46))),
     Tool('lora', 'LoRa packets', 'rxx_lora', 'Shows packets of LoRa devices, such as Meshtastic. Most are encrypted: you then see only their size and '
          'first bytes.', 'rxx-lora', (
              ('Meshtastic LongFast, 869.525 MHz', ('869.525', '--bw', '250k', '-s', '11', '-w', '0x2b')),
@@ -1283,6 +1759,20 @@ TOOLS = {t.id: t for t in (
              ('LoRaWAN, 868.1 MHz, long range (SF12)', ('868.1', '--bw', '125k', '-s', '12', '-w', '0x34')),
              ('APRS positions, 433.775 MHz', ('433.775', '--bw', '125k', '-s', '12', '-w', '0x12'))),
          ('rtl_lora',), _lora, read_lora, group='Sensors and meters', spots=((433.7, 433.85), (868, 868.2), (869.4, 869.65))),
+    Tool('zwave', 'Smart home devices', 'waving-z', 'Shows which smart home devices talk to each other (Z-Wave), such as switches, sensors and thermostats. Many messages are encrypted: '
+         'you then see only which devices sent them.', 'waving-z', (
+             ('868.4 MHz, Europe', ('868400000',)), ('869.85 MHz, Europe, newer devices', ('869850000',)), ('908.4 MHz, North America', ('908400000',)),
+             ('916 MHz, North America, newer devices', ('916000000',)), ('921.4 MHz, Australia and New Zealand', ('921400000',)),
+             ('919.8 MHz, Australia and New Zealand, newer devices', ('919800000',)), ('865.2 MHz, India', ('865200000',))),
+         ('wave-in', 'rtl_sdr'), _zwave, read_zwave, group='Sensors and meters', power=False,
+         spots=tuple((x - .1, x + .1) for x in (865.2, 868.4, 869.85, 908.4, 916, 919.8, 921.4))),
+    Tool('sigfox', 'Sigfox devices', 'Sigfox receiver', 'Reads the short messages of Sigfox devices, such as sensors and trackers: the number of the device and what it sent, as codes. '
+         'The receiver is part of this app. It takes the place of renard-phy, which only reads recordings.', '', (
+             ('868.13 MHz: Europe, Middle East and Africa', ('868.13', '100', '600')), ('902.2 MHz: North America and Brazil', ('902.2', '600')),
+             ('920.8 MHz: rest of Latin America, Asia and Pacific', ('920.8', '600')), ('923.2 MHz: Japan', ('923.2', '100', '600')),
+             ('923.3 MHz: South Korea', ('923.3', '100', '600')), ('865.2 MHz: India', ('865.2', '100', '600')), ('868.8 MHz: Russia', ('868.8', '100', '600'))),
+         ('rtl_sdr',), _sigfox, read_sigfox, group='Sensors and meters',
+         spots=((865.1, 865.3), (868.03, 868.23), (868.7, 868.9), (902.1, 902.3), (920.7, 920.9), (923.1, 923.4)), power=False, result=sigfox_result),
     Tool('voice', 'Digital voice', 'DSD-FME', 'Shows which digital voice signals are on the air (DMR and others), and their numbers. It plays no sound.',
          'dsd-fme', (('433.45 MHz, amateur radio', ('433.45M',)),
                      *(('%.5f MHz, walkie-talkies' % (446.00625 + i * .0125), ('%d' % (446006250 + i * 12500),)) for i in range(16))),
@@ -1296,6 +1786,8 @@ TOOLS = {t.id: t for t in (
         ('225 to 380 MHz, military aircraft', ('225000000:380000000:25000', 'am'))), ('rtl_test',), _scanner, read_scanner,
          group='Pagers, voice and amateur radio', spots=((26.965, 27.405), (118, 137), (144, 162), (225, 380), (430, 470)),
          own=Own(_span, 6.25, 2, 200, 'A wider range takes longer to go across.', ((24, 1766),), span=True), options=(MODE, PLAY, WAIT), bands=((1, 1800, 'mode', 'auto'),), live=True),
+    Tool('channels', 'Fixed channels', 'RTLSDR-Airband', 'Listens to a few fixed channels at the same time, plays them in your browser and records the calls. The channels must be close together.', 'channels', (),
+         ('rtl_airband',), _channels, read_channels, group='Pagers, voice and amateur radio', spots=((26.965, 27.405), (118, 137), (144, 162), (225, 380), (430, 470)), power=False, live=True),
     Tool('aprs', 'Amateur radio positions', 'Dire Wolf', 'Reads positions and short messages of radio amateurs (APRS).', 'direwolf', (
         ('144.8 MHz, Europe', ('-f', '144.8M')), ('144.39 MHz, North America', ('-f', '144.39M'))), ('direwolf', 'rtl_fm'), _aprs, read_aprs,
          group='Pagers, voice and amateur radio', spots=((144.38, 144.4), (144.79, 144.81)), sdrpp='sound over UDP, for example port 7355'),
@@ -1321,6 +1813,49 @@ def checked_meter(m: dict[str, Any], old: dict[str, str]) -> dict[str, str]:
     if not re.fullmatch(r'([0-9A-F]{32})?', key):
         raise ValueError('%s: the key must have 32 characters, 0 to 9 and A to F. Leave it empty if there is none.' % name)
     return {'name': name, 'id': number, 'key': key}
+
+
+def checked_channel(c: dict[str, Any]) -> dict[str, Any]:
+    name, mhz = ' '.join(str(c['name']).split()), c['mhz']
+    if not 0 < len(name) <= 30 or not name.isprintable():
+        raise ValueError('Give each channel a name of at most 30 characters.')
+    if type(mhz) not in (int, float) or not TUNER[0] <= mhz <= TUNER[1]:      # also refuses what is not a real number
+        raise ValueError('%s: fill in a frequency from %d to %d MHz.' % (name, *TUNER))
+    if c['mode'] not in ('am', 'fm') or type(c['squelch']) is not int or c['squelch'] not in SQUELCH or type(c['record']) is not bool:
+        raise ValueError('%s: choose one of the values in the list.' % name)
+    return {'name': name, 'mhz': round(float(mhz), 5), 'mode': c['mode'], 'squelch': c['squelch'], 'record': c['record']}
+
+
+def checked_channels(rows: object, seen: object, old: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """seen: the frequencies that the page showed, so that it never deletes a channel that it did not know."""
+    if seen != [c['mhz'] for c in old]:
+        raise ValueError('The channels were changed in another window. Close this one and open it again.')
+    if not isinstance(rows, list) or not all(isinstance(c, dict) for c in rows) or len(rows) > MOST:
+        raise ValueError('Fill in at most %d channels.' % MOST)
+    if not rows:
+        raise ValueError('Add at least one channel.')
+    out = [checked_channel(c) for c in rows]
+    check_together(out)
+    return out
+
+
+def check_together(out: list[dict[str, Any]]) -> None:
+    """Can it listen to all of these channels at the same time?"""
+    at = [c['mhz'] for c in out]
+    if len(set(at)) < len(at):
+        raise ValueError('Two channels have the same frequency.')
+    if len({c['name'].lower() for c in out}) < len(out):
+        raise ValueError('Two channels have the same name.')
+    if max(at) - min(at) > TOGETHER + 1e-9:
+        raise ValueError('The channels can be at most %g MHz apart, because the dongle hears them at the same time. Remove one that is too far away from the others.' % TOGETHER)
+
+
+def together(channels: list[dict[str, Any]]) -> str:
+    """What the fixed channels are, in a few words."""
+    at = [c['mhz'] for c in channels]
+    if len(at) < 2:
+        return '1 channel, %.10g MHz' % at[0] if at else ''
+    return '%d channels, %.10g to %.10g MHz' % (len(at), min(at), max(at))
 
 
 def checked_span(out: list[float], most: float) -> None:
@@ -1398,6 +1933,11 @@ def checked_gain(value: object, old: str, sure: object) -> str:
     return j['value']
 
 
+def as_wanted(t: Tool, s: Settings) -> Tool:
+    """The position stays out of the output, until someone chose to see it."""
+    return replace(t, read=t.discreet) if t.discreet and s['place'] != 'show' else t
+
+
 class Busy(ValueError):
     """A scan uses the dongle, and nobody said that it may stop."""
 
@@ -1445,7 +1985,7 @@ class Air:
         q: queue.Queue[str] = queue.Queue(60)
         with self.lock:
             if not self.open:
-                raise ValueError('The voice scanner is not running.')
+                raise ValueError('This tool is not running.')
             if len(self.pages) >= self.MOST:
                 raise ValueError('Too many pages are listening.')
             self.pages.append(q)
@@ -1558,6 +2098,9 @@ def fresh(t: Tool, line: str, where: str, heard: dict[str, float], shown: Result
     return None if found and repeats(found, heard, now) else found
 
 
+LONGEST = 7000                                      # characters in a line of the log. A large packet of a satellite fits
+
+
 class Tools:
     def __init__(self, conf: dict[str, Any], write: Callable[[], None], dongles: Dongles, scans: Scans, live: str, data: Path):
         self.conf, self.write, self.dongles, self.scans, self.live, self.data = conf, write, dongles, scans, live, data
@@ -1608,7 +2151,13 @@ class Tools:
         out['listens'] = listens(t, out)
         if t.id == 'meters':          # the page learns that there is a key, never the key itself
             out['meters'] = [{'name': m['name'], 'id': m['id'], 'key': bool(m['key'])} for m in self.meters()]
+        if t.id == 'channels':
+            out['channels'] = self.channels()
+            out['listens'] = together(out['channels'])
         return out
+
+    def channels(self) -> list[dict[str, Any]]:
+        return list(self.conf['tools'].get('channels', {}).get('channels', []))
 
     def meters(self) -> list[dict[str, str]]:
         return list(self.conf['tools'].get('meters', {}).get('meters', []))
@@ -1630,7 +2179,7 @@ class Tools:
         return out
 
     def set_config(self, q: dict[str, Any]) -> None:
-        """All or nothing. q: id, dongle, freq or mhz, gain, options, sure, and meters with seen. Without gain or options, the old ones stay."""
+        """All or nothing. q: id, dongle, freq or mhz, gain, options, sure, and meters or channels with seen. Without gain or options, the old ones stay."""
         t, dongle = self.find(str(q['id'])), str(q.get('dongle', ''))
         n = int(str(q.get('freq', 0)))
         if not 0 <= n < max(1, len(t.freqs)):
@@ -1640,10 +2189,20 @@ class Tools:
         old = self.config(t)
         mine = {'dongle': dongle, 'freq': n, 'mhz': checked_mhz(t.at(n), q['mhz']) if q.get('mhz') else [], 'options': checked_options(t, q.get('options'), old['chosen']),
                 'gain': checked_gain(q.get('gain'), old['gain'], q.get('sure'))}
-        if t.id == 'meters':
-            mine['meters'] = self.meters() if q.get('meters') is None else self.checked_meters(q['meters'], q.get('seen'))
+        mine.update(self.checked_rows(t, q))
         self.conf['tools'][t.id] = mine
         self.write()
+        if t.discreet and self.config(t)['chosen']['place'] != 'show':      # also what it said before
+            with self.lock:
+                self.logs[t.id] = deque((x for x in self.logs.get(t.id, ()) if not x[2].startswith(PLACED)), maxlen=500)
+
+    def checked_rows(self, t: Tool, q: dict[str, Any]) -> dict[str, Any]:
+        """The list that someone fills in on the page of some tools. Without one, the old list stays."""
+        if t.id == 'meters':
+            return {'meters': self.meters() if q.get('meters') is None else self.checked_meters(q['meters'], q.get('seen'))}
+        if t.id == 'channels':
+            return {'channels': self.channels() if q.get('channels') is None else checked_channels(q['channels'], q.get('seen'), self.channels())}
+        return {}
 
     @staticmethod
     def find(tool: str) -> Tool:
@@ -1661,7 +2220,7 @@ class Tools:
     def heard_as(self, t: Tool) -> str:
         """The kind of sound and the bandwidth that belong to the saved settings."""
         c = self.config(t)
-        return SOUNDS[sound_kind(c['chosen'], frequency(t, c))] if t.live else ''
+        return SOUNDS[sound_kind(c['chosen'], frequency(t, c))] if t.id == 'scanner' else ''
 
     def shown(self, t: Tool, now: Tool) -> list[dict[str, Any]] | None:
         """The pictures for the page. With another output, only the ones that are there already."""
@@ -1672,7 +2231,7 @@ class Tools:
     def describe(self, t: Tool) -> dict[str, Any]:
         now = t.at(self.config(t)['freq'])
         return {'id': t.id, 'title': t.title, 'program': t.program, 'what': t.what, 'flag': t.flag, 'freqs': [f[0] for f in t.freqs],
-                'port': t.port, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'bands': t.bands, 'results': bool(now.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': self.shown(t, now), 'waits': self.id == t.id and self.used != self.wanted(t),
+                'port': t.port, 'keep': t.keep, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'bands': t.bands, 'results': bool(now.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': self.shown(t, now), 'waits': self.id == t.id and self.used != self.wanted(t),
                 'own': about_own(now), 'outputs': [{'label': o.label, 'freqs': [i for i in range(len(t.freqs)) if t.outputs[t.output(i)] is o], 'options': [x.key for x in o.options], 'spots': o.spots,
                                                     'own': about_own(replace(t, spots=o.spots, own=o.own))} for o in t.outputs],
                 'options': [{'key': o.key, 'label': o.label, 'hint': o.hint, 'choices': [c[:2] for c in o.choices]} for o in t.options], **self.config(t)}
@@ -1682,7 +2241,7 @@ class Tools:
             with self.lock:
                 self.count += 1
                 now = time.strftime('%H:%M:%S')
-                self.logs[self.last].append((self.count, now, text[:500]))
+                self.logs[self.last].append((self.count, now, text if len(text) <= LONGEST else text[:LONGEST] + ' ... (cut off)'))
                 if found:
                     self.found[self.last].append((self.count, now, found))
 
@@ -1690,16 +2249,22 @@ class Tools:
         """What a tool needs, before a scan stops for it."""
         if t.id == 'sondes':
             tell_apart(d)
+        if t.id == 'channels' and not self.channels():
+            raise ValueError('Add a channel under Configuration first.')
         if t.id == 'beacons':
             check_beacons(d, self.dongles.seen)
         if t.id == 'hfdl':
             check_hfdl(self.dongles.settings(d.serial))
+        if t.id == 'radar':
+            check_radar(self.dongles.settings(d.serial))
         if t.id == 'navigation':
             check_navigation(d, self.dongles.seen)
         if t.id == 'voice':
             check_voice(d, self.dongles.seen)
         if t.id == 'satellites':
             check_satellites(d, self.dongles.seen)
+        if t.id == 'gnss':
+            check_gnss(d, self.dongles.seen)
 
     def start(self, tool: str, stop_scan: bool) -> None:
         with self.lock:
@@ -1721,7 +2286,7 @@ class Tools:
                 raise Busy('A scan is using the dongle.')
             self.id, self.last, self.resume, self.serial = t.id, t.id, True, d.serial
             self.used, self.kind = self.wanted(t), self.heard_as(t)
-            self.logs[t.id], self.found[t.id] = deque(maxlen=500), deque(maxlen=500)
+            self.logs[t.id], self.found[t.id] = deque(maxlen=t.keep), deque(maxlen=500)
             self.ending.clear()
             if self.holds:
                 self.scans.hold()
@@ -1784,8 +2349,7 @@ class Tools:
             tmp = self.data / 'tool'
             shutil.rmtree(tmp, ignore_errors=True)
             tmp.mkdir(mode=0o700)
-            if t.id == 'meters':
-                write_meters(self.meters(), tmp)
+            self.prepare(t, tmp)
             if s['bias'] == 'on' and not t.power:
                 self.say('This tool cannot put power on the aerial cable. It listens without.')
             command = t.command
@@ -1804,6 +2368,13 @@ class Tools:
                 holds, self.holds, self.id, self.using = self.holds, False, '', -1
                 if holds and not self.keep:
                     self.scans.release(self.resume)
+
+    def prepare(self, t: Tool, tmp: Path) -> None:
+        """The lists that someone filled in, for the program to read."""
+        if t.id == 'meters':
+            write_meters(self.meters(), tmp)
+        if t.id == 'channels':
+            write_channels(self.channels(), tmp)
 
     def still(self, t: Tool, d: Dongle, s: Settings) -> Settings:
         """Hours can go by between two passes. So look again at the dongle, and at the power on its cable."""
@@ -1851,7 +2422,7 @@ class Tools:
             threading.Thread(target=self.look_at, args=(t.watch, tmp), daemon=True).start()
         self.say('Listening' + (' on ' + where if where else ''))
         assert self.procs[-1].stdout
-        self.relay(t, self.procs[-1].stdout, where)
+        self.relay(as_wanted(t, s), self.procs[-1].stdout, where)
         if not self.ending.is_set() and not self.passed:
             self.say('%s stopped by itself. Is the dongle plugged in?' % t.program)
 
@@ -1903,9 +2474,10 @@ class Tools:
                 continue
             if t.once:
                 told = {k: v for k, v in told.items() if now - v < 60}
-                if text in told:
+                what = t.topic(line, text)
+                if what in told:
                     continue
-                told[text] = now
+                told[what] = now
             found = fresh(t, line, where, heard, shown, now)
             shown = found or shown
             self.say(text, found)
@@ -1989,7 +2561,7 @@ class Tools:
         return round(float(str(mhz)), 5)
 
     def tell(self, word: object, mhz: object = None) -> None:
-        """Lock, continue, next or skip: for a live tool that runs."""
+        """Lock, continue, next or skip: for the voice scanner."""
         if word not in BUTTONS:
             raise ValueError('Unknown request')
         with self.lock:
@@ -2006,7 +2578,7 @@ class Tools:
             back = list(self.conf['skipped']) if mhz == 'all' else [self.channel(mhz)]
             self.conf['skipped'] = [x for x in self.conf['skipped'] if x not in back]
             self.write()
-            if self.id and TOOLS[self.id].live and self.procs:
+            if self.id == 'scanner' and self.procs:
                 for x in back:
                     self.pass_on('back %.5f' % x)
 
@@ -2017,12 +2589,12 @@ class Tools:
         with self.lock:
             self.conf[what] = value
             self.write()
-            if self.id and TOOLS[self.id].live and self.procs:
+            if self.id == 'scanner' and self.procs:
                 self.pass_on('%s %d' % (what, value))
 
     def catch_up(self, t: Tool, s: Settings) -> None:
         """What someone changed while the live tool waited for the dongle."""
-        if not t.live:
+        if t.id != 'scanner':
             return
         with self.lock:
             late = ['%s %d' % (k, self.conf[k]) for k in LIVE if self.conf[k] != s[k]]
@@ -2033,10 +2605,10 @@ class Tools:
                 self.pass_on(word)
 
     def pass_on(self, word: str) -> None:
-        """To the live tool that runs."""
+        """To the voice scanner."""
         with self.lock:
             procs = self.procs            # another list takes its place when the tool stops
-            p = procs[-1] if self.id and TOOLS[self.id].live and procs else None
+            p = procs[-1] if self.id == 'scanner' and procs else None
             if not p or not p.stdin or p.poll() is not None:
                 raise ValueError('The voice scanner is not running.')
             try:

@@ -4,12 +4,36 @@ import json, os, shutil, signal, sys, time
 name, a = os.path.basename(sys.argv[0]), sys.argv[1:]
 log = os.environ['FAKE_LOG']
 open(log, 'a').write(name + ' ' + ' '.join(a) + '\n')
-if name in ('redsea', 'direwolf', 'dumphfdl'):     # these read sound, and print text of their own
-    text = {'redsea': '{"pi":"0x1201","group":"0A","ps":"TEST FM","prog_type":"Pop music","tp":false}', 'direwolf': 'N0CALL-9 audio level = 50(10/10)\n[0] N0CALL-9>APRS,WIDE1-1:Test position',
-            'dumphfdl': '{"hfdl":{"freq":8834000,"spdu":{"err":false,"src":{"type":"Ground station","id":8}}}}\n{"hfdl":{"freq":8834000,"lpdu":{"err":false,"src":{"type":"Aircraft","id":23},"type":{"id":13},"hfnpdu":{"err":false,"flight_id":"XX1234","pos":{"lat":-31.5,"lon":12.25}}}}}'}[name]
+if name in ('redsea', 'direwolf', 'dumphfdl', 'gr_satellites', 'wave-in'):     # these read sound, and print text of their own
+    text = {'wave-in': '92 90 46 \n[ ] \nd6 b2 62 08 01 41 03 0d 07 25 01 ff 63 \n[x] HomeId: d6b26208, SourceNodeId: 1', 'redsea': '{"pi":"0x1201","group":"0A","ps":"TEST FM","prog_type":"Pop music","tp":false}', 'direwolf': 'N0CALL-9 audio level = 50(10/10)\n[0] N0CALL-9>APRS,WIDE1-1:Test position',
+            'dumphfdl': '{"hfdl":{"freq":8834000,"spdu":{"err":false,"src":{"type":"Ground station","id":8}}}}\n{"hfdl":{"freq":8834000,"lpdu":{"err":false,"src":{"type":"Aircraft","id":23},"type":{"id":13},"hfnpdu":{"err":false,"flight_id":"XX1234","pos":{"lat":-31.5,"lon":12.25}}}}}'}.get(name, '')
+    if name == 'gr_satellites':            # what the app gave it: the satellite, and the settings that keep everything here
+        about = open(a[0]).read().replace('\n', ' | ') if a[0].endswith('.yml') else a[0]
+        home = os.environ['HOME']
+        open(log, 'a').write('CUBESAT %s ## %s ## %s\n' % (about, os.environ.get('GR_SATELLITES_SUBMIT_TLM'), open(home + '/.gr_satellites/config.ini').read().replace('\n', ' ')))
+        text = ("-> Packet from 9k6 FSK downlink\nContainer: \n    header = Container: \n        callsign = u'N0CALL' (total 6)\n    info = b'Battery 7.9 V' (total 13)")
     for line in sys.stdin:
         print(text, flush=True)
     sys.exit()
+if name == 'dump978-fa':
+    for line in sys.stdin:                         # the second time it is a bit further, as in reality
+        for feet in (1000, 1100):
+            print('+3514c952;rs=0;\n{"address":"abc123","address_qualifier":"adsb_icao","airground_state":"airborne",%s"ground_speed":118,"pressure_altitude":%d}' % ('"callsign":"TEST12","emergency":"none",' if feet == 1000 else '', feet), flush=True)
+    sys.exit()
+if name == 'dump1030-learn':
+    if os.environ.get('FAKE_NO_RADAR'):
+        print(os.environ['FAKE_NO_RADAR']); sys.exit(1)
+    open(a[a.index('--chan-out') + 1], 'w').write('DPSKCHAN2'); sys.exit()
+if name in ('stdc_decoder', 'stdc_parser'):        # they talk over ports. The parser says what it would after a good signal
+    import socket
+    def packet(half, kind, number, text, more='0', urgent='1'):
+        return {'packetDescriptor': half, 'payload': {'presentation': 0, 'data': text}, 'packetVars': {'messageType': str(kind), 'messageId': str(number), 'packetNo': '1', 'continuation': more, 'priority': urgent}}
+    out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    while True:
+        for x in (packet(0xB1, 0x31, 7, 'SECURITE\n\nTEST REGION '), packet(0xB2, 0x31, 7, 'GALE WARNING\n\nWIND 8'), packet(0xB1, 2, 8, 'FLEETNET '), packet(0xB2, 2, 8, 'PAID NEWS'),
+                  {'packetDescriptor': 0xAA, 'payload': {'presentation': 0, 'data': 'PRIVATE MAIL'}, 'packetVars': {'logicalChannelNo': '1', 'packetNo': '1'}}) if name == 'stdc_parser' else ():
+            out.sendto(json.dumps(x).encode(), (a[-2], int(a[-1])))
+        time.sleep(.5)
 if name in ('multimon-ng', 'rtl_wmbus', 'wmbusmeters'):
     if name == 'wmbusmeters':
         d = a[0].split('=')[1] + '/wmbusmeters.d/'
@@ -33,6 +57,15 @@ if name == 'dsd-fme':
 if name == 'voracious':                # it finds a dongle by its serial number
     sn = a[0].partition('serial=')[2].split('&')[0]
     i = str(os.environ.get('FAKE_DONGLES', '00000001').split(',').index(sn)) if sn else '0'
+if name == 'gnss-sdr':                 # so does this one, and otherwise by its count
+    conf = open(a[0].split('=')[1]).read()
+    try:                               # GNU Radio keeps a file in the home folder, and the real one does not start without it
+        os.makedirs(os.environ['HOME'] + '/.gnuradio', exist_ok=True)
+    except OSError:
+        print('Unable to connect flowgraph', flush=True); sys.exit()
+    open(log, 'a').write('GNSS ' + conf.replace('\n', ' ') + '\n')
+    sn, all_ = conf.partition('rtl=')[2].split(',')[0], os.environ.get('FAKE_DONGLES', '00000001').split(',')
+    i = str(all_.index(sn)) if sn in all_ else sn
 if name == 'radiosonde-auto-rx':       # like the real one: its receiver runs in a session of its own and stays behind when this one is killed
     import configparser, subprocess
     c = configparser.RawConfigParser(); c.read(a[1])
@@ -115,6 +148,8 @@ try:
             say('I', 'Progress 0%, Viterbi : SYNCED BER : 0.01, Deframer : ' + ('NOSYNC' if over else 'SYNCED') + (', Frames : 7' if 'hrpt' in a[1] else ''))
             time.sleep(.3)
     if os.environ.get('FAKE_CRASH'):
+        if name == 'dump1030':
+            print('Fehler: Keine RTL-SDR-Geraete gefunden', file=sys.stderr); sys.exit(1)
         print('usb_open error -3', flush=True); sys.exit(1)
     if name == 'CellSearch':           # like the real one: a table, and then it ends
         time.sleep(.2)
@@ -122,6 +157,17 @@ try:
         print('Examining center frequency %g MHz ... try 0' % mhz)
         print('Detected the following cells:\nDPX CID A      fc   freq-offset RXPWR C nRB P  PR CrystalCorrectionFactor\nFDD 301 2 %6.5gM         -3.1k   -15 N  50 N one 0.99999600001600' % mhz if mhz == 796 else 'No LTE cells were found...', flush=True)
         sys.exit()
+    if name == 'rtl_sdr' and '-n' in a:   # a recording, and then it ends
+        open(a[-1], 'w').write('data'); sys.exit()
+    if name == 'dump1030':
+        for _ in range(3):
+            print('Mode A                                 t=1.0 us dt=1.0 us P1/P2=90/2 (33.1 dB, MAIN)\nMode S                                 t=2.0 us dt=1.0 us P1/P2=90/90 (0.0 dB, MODE-S)')
+            if '--chan' in a:
+                print('  [P6] 56 Bit HEX=00 UF=11 PR=0 II=5 APx=000000\n  [P6] 56 Bit HEX=00 UF=4 AA=ABC123 * PC=0 RR=0 DI=0 SD=0x5000 II=5 APx=000000')
+        sys.stdout.flush(); signal.pause()
+    if name == 'rtl_sdr' and os.environ.get('FAKE_RADIO'):       # a recording, and then silence
+        sys.stdout.buffer.write(open(os.environ['FAKE_RADIO'], 'rb').read()); sys.stdout.flush()
+        signal.pause()
     if '--write-json' in a:
         d = a[a.index('--write-json') + 1]
         json.dump({'aircraft': [{'hex': 'abc123', 'flight': 'TEST123 ', 'alt_baro': 35000, 'gs': 450.0}, {'hex': 'def456'}]}, open(d + '/aircraft.json', 'w'))
@@ -132,7 +178,12 @@ try:
            'dec406_scan': '{"event":"frame","country_name":"Exampleland","beacon_type_name":"EPIRB","self_test":true,"position":{"lat":10.0,"lon":20.0}}',
            'dsd-fme': '\x1b[32m20:11:12 Sync: +DMR  [SLOT1]  slot2  | Color Code=01 | VC6 \x1b[0m',
            'voracious': '{"timestamp":1798762428.2,"radial_deg":115.06,"frequency_mhz":116.0,"signal_quality":{"clipping_ratio":"<1.85e-7","snr_30hz_db":65.15,"snr_9960hz_db":29.36,"lock_quality":"9.99e-1","radial_variance":"3.07e-8","level_dbfs":-16.23,"noise_floor_dbfs":-46.66},"ident":"ARL"}',
+           'gnss-sdr': 'Current receiver time: 1 min 0 s\nNew GPS NAV message received in channel 6: subframe 2 from satellite GPS PRN 20 (Block IIR) with CN0=46 dB-Hz\n'
+                       'First position fix at 2027-Jan-01 12:00:00.000000 UTC is Lat = 10.1234 [deg], Long = -30.1234 [deg], Height= 64.3 [m]\n'
+                       '\x1b[1m\x1b[32mPosition at 2027-Jan-01 12:00:04.000000 UTC using 5 observations is Lat = 10.123456 [deg], Long = -30.123456 [deg], Height = 73.52 [m]\x1b[0m',
            'rtl_sdr': '{"_":"telegram","media":"water","name":"Water","id":"12345678","total_m3":123.4,"flow_temperature_c":12,"rssi_dbm":-50}'}.get(name)
+    while name == 'rtl_fm' and 'raw' in a:      # the signal itself. Silence, with the end of a line for the fakes that read lines
+        sys.stdout.buffer.write(bytes(47998) + b'\n\0'); sys.stdout.flush(); time.sleep(.2)
     while True:
         if out: print(out, flush=True)
         time.sleep(.3)
