@@ -5,7 +5,7 @@ RADIO, AIR, SEA, SPACE, HAM = 'Radio and TV', 'Aircraft', 'Ships', 'Satellites',
 SMALL, PHONE, LAND, ALERT = 'Sensors and small devices', 'Phones and networks', 'Two-way radio', 'Pagers and emergency'
 ARMY, SCIENCE = 'Military and radar', 'Time and science'
 LISTEN = ('webrx',)                                 # OpenWebRX+
-VOICES = ('scanner', 'webrx')                       # people who talk, in AM or FM
+VOICES = ('scanner', 'channels', 'webrx')                       # people who talk, in AM or FM
 
 # Tools for what the app does not read itself: where each one runs, and its official page. The page only links to them
 CONSOLE, WEB, DESKTOP = 'console', 'web page', 'desktop'
@@ -38,7 +38,6 @@ SITES = {
     'QSSTV': (DESKTOP, 'https://www.qsl.net/on4qz/qsstv'),
     'Radio JOVE': (DESKTOP, 'https://radiojove.gsfc.nasa.gov'),
     'radiosonde_auto_rx': (CONSOLE, 'https://github.com/projecthorus/radiosonde_auto_rx'),
-    'RTLSDR-Airband': (CONSOLE, 'https://github.com/rtl-airband/RTLSDR-Airband'),
     'rtlamr': (CONSOLE, 'https://github.com/bemasher/rtlamr'),
     'rtlsdr-ft8d': (CONSOLE, 'https://github.com/Guenael/rtlsdr-ft8d'),
     'rtlsdr-wsprd': (CONSOLE, 'https://github.com/Guenael/rtlsdr-wsprd'),
@@ -146,7 +145,7 @@ INDEX = (
     Known('FM radio', RADIO, ((87.5, 108),), 'Radio stations. They send their name and text along (RDS).', ('rds', 'webrx')),
     Known('Runway guidance (ILS)', AIR, ((108.1, 111.95), (328.6, 335.4)), 'Two tones that keep an aircraft in line with the runway, and above 328 MHz at the right height.', LISTEN, links=('dumpils', 'OnAir')),
     Known('Navigation beacons (VOR)', AIR, ((108, 117.975),), 'Beacons that tell an aircraft in which direction it is. They also send a name in Morse code.', ('navigation', 'webrx')),
-    Known('Air traffic control, voice', AIR, ((117.975, 137),), 'Pilots, towers and weather for airports (ATIS), in AM.', VOICES, links=('RTLSDR-Airband',)),
+    Known('Air traffic control, voice', AIR, ((117.975, 137),), 'Pilots, towers and weather for airports (ATIS), in AM.', VOICES),
     Known('Aircraft emergency channel', ALERT, on(121.5, 243), 'The guard channel: pilots in trouble, and older emergency beacons, which sound like a falling siren. 243 MHz is the military one.', VOICES),
     Known('Aircraft messages (ACARS)', AIR, ((129.1, 131.9),), 'Short texts between aircraft and airlines. 131.55 MHz is used almost everywhere. Others differ: 131.525, 131.725 and 131.825 MHz in Europe, and 130.025, 130.425 and 130.45 MHz in North America.', ('acars', 'webrx')),
     Known('Aircraft data link (VDL2)', AIR, ((136.6, 137),), 'The newer kind of messages of aircraft. The main channel is 136.975 MHz.', ('vdl2', 'webrx')),
@@ -163,13 +162,13 @@ INDEX = (
     # ---- 137 to 174 MHz
     Known('Weather satellites, pictures (Meteor)', SPACE, ((137.04, 137.16), (137.84, 137.96)), 'Russian satellites that send a picture of the clouds while they pass, mostly on 137.9 MHz and sometimes on 137.1. The American NOAA satellites of this band have stopped.', ('satellites',)),
     Known('Orbcomm satellites', SPACE, ((137.2, 137.8),), 'Short data bursts for trackers on containers and machines.', links=('ORBCOMM-receiver', 'SatDump')),
-    Known('Military and land mobile, 138 to 144 MHz', ARMY, ((137, 144),), 'Mostly air forces, in AM, and some two-way radio.', ('scanner', 'voice', 'webrx')),
+    Known('Military and land mobile, 138 to 144 MHz', ARMY, ((137, 144),), 'Mostly air forces, in AM, and some two-way radio.', ('scanner', 'channels', 'voice', 'webrx')),
     Known('Space radar GRAVES', SCIENCE, on(143.05), 'A French radar that watches satellites. Meteors and the space station bounce it to you as short whistles. Use USB.', LISTEN),
-    Known('Amateur 2 m', HAM, ((144, 148),), 'Radio amateurs nearby, in FM and digital voice, and through repeaters. Above 146 MHz only in the Americas and in Asia.', ('scanner', 'webrx', 'voice')),
+    Known('Amateur 2 m', HAM, ((144, 148),), 'Radio amateurs nearby, in FM and digital voice, and through repeaters. Above 146 MHz only in the Americas and in Asia.', ('scanner', 'channels', 'webrx', 'voice')),
     Known('Amateur radio positions (APRS)', HAM, on(144.39, 144.8, 144.575, 144.64, 144.66, 144.93, 145.175, 145.57), 'Positions, weather and short messages. 144.8 MHz in Europe and Africa, 144.39 MHz in North America, and for example 144.64 MHz in China and Japan, 145.175 MHz in Australia and 145.57 MHz in Brazil.', ('aprs', 'webrx')),
     Known('Space station, amateur radio', SPACE, on(145.8, 145.825, 437.8), 'The ISS: voice and sometimes pictures (SSTV) on 145.8 MHz, and data on 145.825 MHz. 437.8 MHz repeats what radio amateurs send up.', VOICES),
-    Known('Amateur satellites', SPACE, ((145.8, 146), (435, 438)), 'Small satellites of radio amateurs and universities. They pass in about ten minutes.', ('cubesats', 'scanner', 'webrx'), links=('SatNOGS',)),
-    Known('Land mobile, 2 m band', LAND, ((146, 156), (162.05, 169.4), (169.8125, 174)), 'Two-way radio of companies and services, in FM and digital voice (DMR and others).', ('scanner', 'voice', 'webrx')),
+    Known('Amateur satellites', SPACE, ((145.8, 146), (435, 438)), 'Small satellites of radio amateurs and universities. They pass in about ten minutes.', ('cubesats', 'scanner', 'channels', 'webrx'), links=('SatNOGS',)),
+    Known('Land mobile, 2 m band', LAND, ((146, 156), (162.05, 169.4), (169.8125, 174)), 'Two-way radio of companies and services, in FM and digital voice (DMR and others).', ('scanner', 'channels', 'voice', 'webrx')),
     Known('Pagers, other channels', ALERT, ((148.3, 148.9), (152, 153.5), (157.7, 158.8), (454, 454.5), (465.9, 466.3), (929, 932)), 'The channel differs per country: 466.075 MHz in Germany, for example, and 152, 454 and 929 to 932 MHz in North America.', ('pagers', 'webrx')),
     Known('Ships and ports, voice', SEA, ((156, 162.05),), 'Ships, bridges, locks and ports, in FM. Channel 16 (156.8 MHz) is for calling and distress.', VOICES),
     Known('Distress calls nearby, data (DSC)', SEA, on(156.525), 'Channel 70: short digital calls between ships nearby.', LISTEN, links=('vhf-dsc-decoder',)),
@@ -182,7 +181,7 @@ INDEX = (
     Known('Animal trackers', SMALL, ((148, 152), (166.38, 166.38), (216, 220)), 'Small transmitters on birds and other wild animals. A short beep every few seconds.', LISTEN, links=('Motus',)),
     Known('Walkie-talkies, 150 MHz (MURS)', LAND, on(151.82, 151.88, 151.94, 154.57, 154.6), 'Five channels without a licence, in FM. Shops and farms use them too.', VOICES),
     Known('New data channels for ships (VDES)', SEA, ((157.1875, 157.3375), (161.7875, 162.0375)), 'The faster follow-up of AIS, for messages between ships, the coast and satellites. It is being introduced.'),
-    Known('Railway radio, North America', LAND, ((159.81, 161.565),), 'Train drivers and traffic control, in FM and partly digital (NXDN).', ('scanner', 'voice', 'webrx')),
+    Known('Railway radio, North America', LAND, ((159.81, 161.565),), 'Train drivers and traffic control, in FM and partly digital (NXDN).', ('scanner', 'channels', 'voice', 'webrx')),
     Known('Brake data of trains (EOT)', LAND, on(161.115, 452.9375, 457.9375), 'The last wagon of a goods train tells the driver the pressure of the brakes, in short bursts.', links=('PyEOT',)),
     # ---- 174 to 470 MHz
     Known('Digital radio (DAB+)', RADIO, ((174, 240),), 'Many stations together in blocks of 1.5 MHz. Choose DAB in OpenWebRX+.', LISTEN, links=('welle.io',)),
@@ -196,14 +195,14 @@ INDEX = (
     Known('Weather balloons', SCIENCE, ((400.05, 406),), 'Balloons of weather services send their place, temperature and wind. Most go up around 00:00 and 12:00 UTC.', ('sondes', 'webrx')),
     Known('Medical implants', SMALL, ((401, 406),), 'Pacemakers and similar devices. They are so weak that they reach only a few metres.'),
     Known('Emergency beacons (406 MHz)', ALERT, ((406, 406.1),), 'Beacons of ships, aircraft and hikers. Satellites pick them up.', ('beacons',)),
-    Known('Land mobile, 70 cm band', LAND, ((406.1, 430), (440, 446), (446.2, 470)), 'Two-way radio of companies, shops, events and security, in FM and digital voice.', ('scanner', 'voice', 'webrx')),
-    Known('Amateur 70 cm', HAM, ((420, 450),), 'Radio amateurs, in FM and digital voice, and through repeaters. From 430 to 440 MHz in most countries, and from 420 to 450 MHz in the United States.', ('scanner', 'webrx', 'voice')),
+    Known('Land mobile, 70 cm band', LAND, ((406.1, 430), (440, 446), (446.2, 470)), 'Two-way radio of companies, shops, events and security, in FM and digital voice.', ('scanner', 'channels', 'voice', 'webrx')),
+    Known('Amateur 70 cm', HAM, ((420, 450),), 'Radio amateurs, in FM and digital voice, and through repeaters. From 430 to 440 MHz in most countries, and from 420 to 450 MHz in the United States.', ('scanner', 'channels', 'webrx', 'voice')),
     Known('Sensors and remotes, 433 MHz', SMALL, ((433.05, 434.79),), 'Weather sensors, doorbells, car keys, tyre sensors and garage doors. Most are on 433.92 MHz.', ('rtl433', 'webrx')),
     Known('LoRa positions, 433 MHz', HAM, on(433.775), 'Radio amateurs send positions with LoRa, which reaches far with little power.', ('lora', 'webrx')),
     Known('Amateur pagers (DAPNET)', HAM, on(439.9875), 'A pager network of radio amateurs, with personal messages and news as text.', ('pagers', 'webrx')),
-    Known('Walkie-talkies (PMR446)', LAND, ((446, 446.2),), 'Walkie-talkies without a licence, in FM and digital voice. Children, shops and building sites.', ('scanner', 'voice', 'webrx')),
+    Known('Walkie-talkies (PMR446)', LAND, ((446, 446.2),), 'Walkie-talkies without a licence, in FM and digital voice. Children, shops and building sites.', ('scanner', 'channels', 'voice', 'webrx')),
     Known('Energy network, 450 MHz', PHONE, ((451, 456), (461, 466)), 'A network for smart meters and the power grid, in several countries. It is moving to 4G. Encrypted.'),
-    Known('Radios on board ships', SEA, ((457.5125, 457.5875), (467.5125, 467.5875)), 'Crews of large ships talk to each other.', ('scanner', 'voice', 'webrx')),
+    Known('Radios on board ships', SEA, ((457.5125, 457.5875), (467.5125, 467.5875)), 'Crews of large ships talk to each other.', ('scanner', 'channels', 'voice', 'webrx')),
     Known('Walkie-talkies, North America (FRS and GMRS)', LAND, ((462.55, 462.725), (467.55, 467.725)), 'Walkie-talkies in FM.', VOICES),
     Known('Digital TV, Japan and South America (ISDB-T)', RADIO, ((174, 216), (470, 710)), 'TV channels of 6 MHz wide, with a small part in each channel for phones.', links=('Tvheadend',)),
     Known('Digital TV, China (DTMB)', RADIO, ((174, 223), (470, 702)), 'TV channels of 8 MHz wide, in a system of its own.', links=('Tvheadend',)),
@@ -256,7 +255,7 @@ INDEX = (
     Known('Medical monitors in hospitals, North America', SMALL, ((608, 614), (1395, 1400), (1427, 1432)), 'Heart monitors that patients wear. They reach no further than the building.'),
     Known('700 MHz mobile, North America, phones', PHONE, ((698, 716), (777, 798)), 'Phones that send on 4G and 5G. Encrypted.'),
     Known('700 MHz mobile, North America, masts', PHONE, ((729, 768),), 'Masts with 4G and 5G. A tool can show which masts are there, not what is said.', ('masts',), links=('LTE-Cell-Scanner',)),
-    Known('Emergency services and companies, 700 to 900 MHz', ALERT, ((769, 775), (799, 824), (851, 869), (935, 941)), 'Two-way radio of the police, fire brigades and companies in North America, mostly digital (P25) and partly encrypted. Listen from 769, 851 and 935 MHz: those are the masts.', ('scanner', 'voice', 'webrx')),
+    Known('Emergency services and companies, 700 to 900 MHz', ALERT, ((769, 775), (799, 824), (851, 869), (935, 941)), 'Two-way radio of the police, fire brigades and companies in North America, mostly digital (P25) and partly encrypted. Listen from 769, 851 and 935 MHz: those are the masts.', ('scanner', 'channels', 'voice', 'webrx')),
     Known('850 MHz mobile, phones', PHONE, ((814, 849),), 'Phones that send on 4G and 5G. Encrypted.'),
     Known('850 MHz mobile, masts', PHONE, ((859, 894),), 'Masts with 4G and 5G. A tool can show which masts are there, not what is said.', links=('LTE-Cell-Scanner',)),
     Known('Warnings of trains, China (LBJ)', ALERT, on(821.2375), 'A train sends its number, speed and place to people who work on the track, as a pager message. Choose Page in the live receiver.', LISTEN),

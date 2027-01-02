@@ -59,26 +59,27 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | [dump1090-fa](https://github.com/flightaware/dump1090) | Aircraft | Aircraft near you, with height and speed (ADS-B) |
 | [acarsdec](https://github.com/f00b4r0/acarsdec) | Aircraft messages | Short texts between aircraft and airlines (ACARS) |
 | [AIS-catcher](https://github.com/jvde-github/AIS-catcher) | Ships | Ships and barges on a map (AIS) |
-| [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) | Ship safety messages | Weather, warnings and distress alerts that satellites send to all ships (Inmarsat-C). Needs an aerial for 1.5 GHz | [stdcdec](https://github.com/cropinghigh/stdcdec) |
-| Weather balloons | Balloons on a map (radiosondes) |
+| [stdcdec](https://github.com/cropinghigh/stdcdec) | Ship safety messages | Weather, warnings and distress alerts that satellites send to all ships (Inmarsat-C). Needs an aerial for 1.5 GHz |
+| [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) | Weather balloons | Balloons on a map (radiosondes) |
 | [SatDump](https://github.com/SatDump/SatDump) | Weather satellites | Pictures of the earth from the Meteor-M satellites, to download (LRPT) |
-| [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) | gr-satellites | What small satellites of radio amateurs and universities send: readable values or numbers | [gr-satellites](https://github.com/daniestevez/gr-satellites) |
-| GNSS-SDR | Which GPS and Galileo satellites you hear, and the place of your aerial, hidden until you ask for it | [GNSS-SDR](https://github.com/gnss-sdr/gnss-sdr) |
-| Water and heat meters | Meters nearby that send by radio (wireless M-Bus), on 868 or 169 MHz |
-| [multimon-ng](https://github.com/EliasOenal/multimon-ng) | Pagers | Pager messages (POCSAG and FLEX) |
+| [gr-satellites](https://github.com/daniestevez/gr-satellites) | Amateur satellites | What small satellites of radio amateurs and universities send: readable values or numbers |
+| [GNSS-SDR](https://github.com/gnss-sdr/gnss-sdr) | GPS and Galileo | Which satellites you hear, and the place of your aerial, hidden until you ask for it |
+| [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) | Water and heat meters | Meters nearby that send by radio (wireless M-Bus), on 868 or 169 MHz |
+| [multimon-ng](https://github.com/EliasOenal/multimon-ng) | Pagers and data | Pager messages (POCSAG and FLEX) |
 | [LTE-Cell-Scanner](https://github.com/JiaoXianjun/LTE-Cell-Scanner) and [gr-gsm](https://github.com/ptrkrysik/gr-gsm) | Mobile masts | The masts of 4G, 2G and the railways near you |
 | [redsea](https://github.com/windytan/redsea) | Radio station text | The name and text of FM stations (RDS) |
 | [dumpvdl2](https://github.com/szpajder/dumpvdl2) | Aircraft data link | The newer aircraft messages (VDL2) |
 | [dumphfdl](https://github.com/szpajder/dumphfdl) | Long-range aircraft | Messages and positions of aircraft far away, on shortwave (HFDL). Needs an RTL-SDR Blog V3 |
 | [voracious](https://github.com/xoolive/desperado) | Navigation beacons | The name of a beacon (VOR), and in which direction from it you are |
-| [Dire Wolf](https://github.com/wb2osz/direwolf) | dump978 | Small aircraft near you on 978 MHz, in North America (UAT) | [dump978](https://github.com/flightaware/dump978) |
-| dump1030 | The radar that asks aircraft who they are, on 1030 MHz | [dump1030](https://github.com/davidkirberich/dump1030) |
-| Amateur radio positions | Positions and short messages (APRS) |
-| [rxx_lora](https://github.com/xdab/rxx_lora) | Smart home devices | Which switches, sensors and thermostats talk to each other (Z-Wave) | [waving-z](https://github.com/baol/waving-z) |
-| LoRa packets | Packets of Meshtastic, LoRaWAN and others |
-| [dec406](https://github.com/moricef/dec406) | Sigfox receiver | Short messages of sensors and trackers, as codes | Part of this app |
-| Emergency beacons | Beacons on 406 MHz (COSPAS-SARSAT) |
+| [dump978](https://github.com/flightaware/dump978) | Small aircraft | Small aircraft near you on 978 MHz, in North America (UAT) |
+| [dump1030](https://github.com/davidkirberich/dump1030) | Questions of radar | The radar that asks aircraft who they are, on 1030 MHz |
+| [Dire Wolf](https://github.com/wb2osz/direwolf) | Amateur radio positions | Positions and short messages (APRS) |
+| [waving-z](https://github.com/baol/waving-z) | Smart home devices | Which switches, sensors and thermostats talk to each other (Z-Wave) |
+| [rxx_lora](https://github.com/xdab/rxx_lora) | LoRa packets | Packets of Meshtastic, LoRaWAN and others |
+| Sigfox receiver, part of this app | Sigfox devices | Short messages of sensors and trackers, as codes |
+| [dec406](https://github.com/moricef/dec406) | Emergency beacons | Beacons on 406 MHz (COSPAS-SARSAT) |
 | Voice scanner | Listening to voices | Goes across a range such as aircraft voice, and plays who talks in your browser |
+| [RTLSDR-Airband](https://github.com/rtl-airband/RTLSDR-Airband) | Fixed channels | Listens to a few fixed channels at the same time, plays them in your browser and records the calls |
 | [DSD-FME](https://github.com/lwvmobile/dsd-fme) | Digital voice | Which signals are on the air (DMR and others), without sound |
 
 <img src="docs/images/tools.png" alt="The Tools page of SDR WebHeat, with rtl_433, dump1090, AIS-catcher and more" width="900">

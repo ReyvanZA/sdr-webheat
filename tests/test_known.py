@@ -33,7 +33,7 @@ class Index(unittest.TestCase):
         for k in known.INDEX:
             for t in k.tools:
                 self.assertIn(t, tools.TOOLS.keys() | COMING, k.name)
-                spots = tools.TOOLS[t].spots + tools.TOOLS[t].ranges() if t in tools.TOOLS else ()   # also where you can choose a frequency of your own
+                spots = tools.TOOLS[t].spots + tools.TOOLS[t].ranges() + ((tools.TUNER,) if t == 'channels' else ()) if t in tools.TOOLS else ()   # also where you can choose a frequency of your own
                 self.assertTrue(not spots or any(a <= hi and lo <= b for lo, hi in k.at for a, b in spots), (k.name, t))
 
     def test_the_voice_scanner_is_only_at_signals_that_can_be_a_voice(self):

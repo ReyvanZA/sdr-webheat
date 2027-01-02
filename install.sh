@@ -25,7 +25,7 @@ declare -A PROGRAM=([rtl433]=rtl_433 [dump1090]=dump1090-fa [ais-catcher]=AIS-ca
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [direwolf]=direwolf [rxx-lora]=rtl_lora [dec406]=dec406_scan [dsd-fme]=dsd-fme
     [dumphfdl]=dumphfdl [satdump]=satdump [masts]=CellSearch [voracious]=voracious
     [gr-satellites]=gr_satellites [waving-z]=wave-in [dump978]=dump978-fa [dump1030]=dump1030
-    [stdcdec]=stdc_parser [gnss-sdr]=gnss-sdr)
+    [stdcdec]=stdc_parser [gnss-sdr]=gnss-sdr [channels]=rtl_airband)
 declare -A PACKAGE=([rtl433]=rtl-433 [dump1090]=dump1090-fa-minimal [multimon-ng]=multimon-ng [acarsdec]=acarsdec
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [dumphfdl]=dumphfdl [direwolf]=direwolf [satdump]=satdump
     [gr-satellites]=gr-satellites [gnss-sdr]=gnss-sdr)
@@ -45,9 +45,10 @@ DUMP978=flightaware/dump978/archive/f40aa9a0d2d0a0067c0c628b44ba316f7049b8ce    
 DUMP1030=davidkirberich/dump1030/archive/88fe98b972f79093ce8cfa1dbd73530b4a2027b1
 STDCDEC=cropinghigh/stdcdec/archive/4b4ef4a1a6f11d45d44eef82f754598d21f9a525
 INMARSATC=cropinghigh/inmarsatc/archive/cda1242e79981d71cd8608e971c8dbc691942b10   # its library
+RTLSDR_AIRBAND=rtl-airband/RTLSDR-Airband/archive/4a10fc3090ac4dd75fd8d6b39835638120ded2a7   # 7.0.2
 # What each tool is built from. Raise a version above, and the next run of this script replaces the tool.
 # The page reads the lines above too, to see if an update is ready: keep each on a line of its own (see sdr-scan/updates.py)
-declare -A BUILT_FROM=([wmbusmeters]="$WMBUSMETERS $RTL_WMBUS" [radiosonde]=$RADIOSONDE [rxx-lora]=$RXX_LORA [dec406]=$DEC406 [dsd-fme]="$DSD_FME $MBELIB" [masts]=$LTE_SCANNER [voracious]=$VORACIOUS [waving-z]=$WAVING_Z [dump978]=$DUMP978 [dump1030]=$DUMP1030 [stdcdec]="$STDCDEC $INMARSATC")
+declare -A BUILT_FROM=([wmbusmeters]="$WMBUSMETERS $RTL_WMBUS" [radiosonde]=$RADIOSONDE [rxx-lora]=$RXX_LORA [dec406]=$DEC406 [dsd-fme]="$DSD_FME $MBELIB" [masts]=$LTE_SCANNER [voracious]=$VORACIOUS [waving-z]=$WAVING_Z [dump978]=$DUMP978 [dump1030]=$DUMP1030 [stdcdec]="$STDCDEC $INMARSATC" [channels]=$RTLSDR_AIRBAND)
 # Until January 2027 nothing was written down. These are the only versions that were ever used before that. Never change them
 declare -A FIRST=(
     [wmbusmeters]='wmbusmeters/wmbusmeters/archive/80ea82184569412d53060037ed8e9bd3af1b6b05 xaelsouth/rtl-wmbus/archive/05eeda0447f2a9b0a31da4194179a244c4b3ba75'
@@ -83,10 +84,11 @@ declare -A QUESTION=(
     [dump978]='Add dump978, for small aircraft in North America? It is built on this computer. That takes a few minutes.'
     [dump1030]='Add dump1030, for the radar that asks aircraft who they are? It is built on this computer. That takes a few minutes.'
     [stdcdec]='Add stdcdec, for safety messages to ships by satellite? It is built on this computer, in about a minute. It needs an aerial for 1.5 GHz.'
+    [channels]='Add RTLSDR-Airband, to listen to a few fixed channels at the same time and record them? It is built on this computer. That takes a few minutes.'
     [masts]='Add Mobile masts, for the masts of 4G, 2G and the railways? It needs about 1 GB, and a part is built on this computer.'
 )
 # the ones that are built come last
-TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump gr-satellites gnss-sdr radiosonde wmbusmeters rxx-lora dec406 waving-z dsd-fme masts voracious dump978 dump1030 stdcdec)
+TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump gr-satellites gnss-sdr radiosonde wmbusmeters rxx-lora dec406 waving-z dsd-fme masts voracious dump978 dump1030 stdcdec channels)
 
 LOG=/var/log/sdr-webheat-install.log
 HELP="https://github.com/$REPO/blob/main/docs/install.md"
@@ -144,6 +146,7 @@ Usage: sudo ./install.sh [options]
   --with-dump978        add dump978, for small aircraft in North America
   --with-dump1030       add dump1030, for the radar that asks aircraft who they are
   --with-stdcdec        add stdcdec, for safety messages to ships by satellite
+  --with-channels       add RTLSDR-Airband, to listen to a few fixed channels at once and record them
   --with-masts          add LTE-Cell-Scanner and gr-gsm, for mobile masts (about 1 GB)
   --port N              port of the web page (default 80)
   --keep-days N         days to keep the raw logs (default 180)
@@ -279,7 +282,7 @@ compiler_off() {
     local new needed=()
     # what the built programs need to run stays, also when the system tidies up later
     local p built=()
-    for p in wmbusmeters rtl_lora dec406_scan dsd-fme CellSearch voracious wave-in dump978-fa dump1030 stdc_decoder stdc_parser; do [[ ! -x /usr/local/bin/$p ]] || built+=("/usr/local/bin/$p"); done
+    for p in wmbusmeters rtl_lora dec406_scan dsd-fme CellSearch voracious wave-in dump978-fa dump1030 stdc_decoder stdc_parser rtl_airband; do [[ ! -x /usr/local/bin/$p ]] || built+=("/usr/local/bin/$p"); done
     if (( ${#built[@]} )); then
         mapfile -t needed < <(ldd "${built[@]}" | awk '/=>/ {print $3}' | xargs -r readlink -f | xargs -r dpkg -S 2>/dev/null | cut -d: -f1 | sort -u)
     fi
@@ -358,6 +361,15 @@ build_waving-z() {
     fetch "$WAVING_Z" "$TMP/waving" && quiet g++ -O3 -DNDEBUG -std=c++11 -o "$TMP/waving/wave-in" "$TMP/waving/wave-in.cpp" "$TMP/waving/wavingz.cpp" \
         -l:libboost_program_options.a || return 1
     put "$TMP/waving/wave-in"
+}
+
+build_channels() {
+    compiler_on cmake libmp3lame-dev libshout3-dev libconfig++-dev libfftw3-dev || return 1
+    # it reads its version from the name of its folder
+    local src="$TMP/RTLSDR-Airband-7.0.2"
+    fetch "$RTLSDR_AIRBAND" "$src" && quiet cmake -S "$src" -B "$TMP/airband" -DCMAKE_BUILD_TYPE=Release -DNFM=ON -DPLATFORM=generic -DSOAPYSDR=OFF -DMIRISDR=OFF -DPULSEAUDIO=OFF || return 1
+    quiet make -C "$TMP/airband" -j"$(jobs_at_once)" rtl_airband || return 1
+    put "$TMP/airband/src/rtl_airband"
 }
 
 build_dsd-fme() {
@@ -511,7 +523,7 @@ main() {
         case $arg in
             --with-openwebrx)    owrx=yes only=1 ;;
             --with-rtl433|--with-dump1090|--with-ais-catcher|--with-multimon-ng|--with-radiosonde|--with-wmbusmeters|--with-acarsdec|\
-            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-gr-satellites|--with-gnss-sdr|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious|--with-waving-z|--with-dump978|--with-dump1030|--with-stdcdec) want[${arg#--with-}]=yes only=1 ;;
+            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-gr-satellites|--with-gnss-sdr|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious|--with-waving-z|--with-dump978|--with-dump1030|--with-stdcdec|--with-channels) want[${arg#--with-}]=yes only=1 ;;
             --without-openwebrx) owrx=no ;;
             --port|--keep-days|--live-url)
                 (( $# )) || die "$arg needs a value."

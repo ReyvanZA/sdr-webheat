@@ -135,6 +135,20 @@ The page can start and stop tools, but it cannot install them. See [Add a tool l
 
 It plays AM and FM. It cannot play digital voice or the sideband of radio amateurs. The sound is half a second to two seconds behind, and goes on when you open another page of the app. After you load the page again, press **Turn the sound on**.
 
+**RTLSDR-Airband.** It listens to a few fixed channels at the same time, such as the tower and the approach of an airport. You hear them in the browser, and it can record the calls.
+
+- Give each channel a name, a frequency and a mode. The page chooses AM for aircraft and FM for the rest when you fill in the frequency, and you can change it. At most 16 channels, and at most 2.3 MHz between the lowest and the highest, because the dongle hears them all at once. The page shows if they fit.
+- In the voice scanner, **Add to RTLSDR-Airband** puts the frequency of a voice in this list. Open the page of RTLSDR-Airband to save it.
+- **Squelch** sets how strong a signal must be, in dB above the noise. Choose **Always open** for a channel that never stops, such as a weather report.
+- It opens for every signal, not only for a voice. The voice scanner is better at telling those apart.
+- **Volume**, **Mute** and **Only this one** work at once, and only in your browser. Recording goes on for a channel that is muted, and when no page is open.
+- With **Record**, each call becomes an MP3 file. On the page you can play, download and delete them. A channel that is always open gets a new file each hour. You see a recording in the list when it is finished.
+- **Recordings** stay 1 day. You can choose more days in **Settings**, at **Days to keep output files**. They are also deleted when the disk is almost full, the oldest first. Download what you want to keep.
+- Channels of aircraft in Europe have names that look like a frequency, such as 118.005. Fill in the name: in AM, the tool tunes to the real frequency.
+- **Apply** starts the tool again, so all channels are silent for a few seconds.
+
+It does not turn on power on the aerial cable, and it has no automatic gain: it then uses 29.7 dB. The daily scan waits while it runs, unless you have a second dongle and give one to the scans and one to the tools in **Settings**.
+
 **dumphfdl, long-range aircraft.** Aircraft above the oceans report through ground stations on shortwave (HFDL). You need an RTL-SDR Blog V3 with **Direct sampling** set to **On, RTL-SDR Blog V3**, and an aerial for [below 24 MHz](#below-24-mhz). Start with 8.825 to 8.977 MHz. In general, the lower ranges work better at night and the higher ones by day. A line such as "Ground station Shannon, Ireland: heard" means that the reception works. Seven channels that lie far from the others are not in the list. Each ground station sends such a signal every 32 seconds, and the output shows it at most once a minute. Positions are latitude, longitude. The tool sends nothing to other computers.
 
 **dump978: small aircraft.** In North America, many small aircraft send their position on 978 MHz instead of 1090 MHz. The list shows each aircraft at most once a minute, with its name or else its number. It also says when a station on the ground sends weather and traffic, but not what is in it. Messages are short, so a fixed gain works better than an automatic one.

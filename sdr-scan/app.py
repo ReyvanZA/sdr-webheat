@@ -16,10 +16,11 @@ from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import IO, Any
-from urllib.parse import unquote
+from urllib.parse import parse_qsl, quote, unquote
 from dongles import Dongles, NotSure, judge
 from guide import guide
 from known import index
+from recordings import Recordings
 from outputs import Outputs
 from regions import where
 from tools import Busy, Tools
@@ -717,13 +718,51 @@ class Web(BaseHTTPRequestHandler):
                 self.end_headers()
                 shutil.copyfileobj(f, self.wfile)
             return
-        self.stream(path)
+        self.stream(path, query)
 
-    def stream(self, path: str) -> None:
-        return self.sound() if path == '/tool/sound' else self.picture(path)
+    def stream(self, path: str, query: str) -> None:
+        if path == '/tool/sound':
+            return self.sound()
+        if path == '/recordings':
+            return self.recordings(query)
+        if path.startswith('/recordings/'):
+            return self.recording(path[12:])
+        self.picture(path)
+
+    def recordings(self, query: str) -> None:
+        """The newest calls. most: how many. name: only of this channel."""
+        q = dict(parse_qsl(query))
+        most = q.get('most', '100')
+        if not re.fullmatch(r'\d{1,5}', most):
+            return self.reply(400, {'error': 'Unknown request'})
+        self.reply(200, RECORDINGS.describe(int(most), q.get('name', '')))
+
+    def recording(self, file: str) -> None:
+        """An MP3 file, whole or a part of it: some browsers only play what they can ask for in parts."""
+        there = RECORDINGS.find(file)
+        try:
+            body = there[0].read_bytes() if there else b''
+        except OSError:                   # deleted just now
+            body = b''
+        if not there or not body:
+            return self.reply(404, {'error': 'not found'})
+        part = re.fullmatch(r'bytes=(\d{1,12})-(\d{0,12})', self.headers.get('Range', ''))
+        lo, hi = (int(part[1]), min(int(part[2] or len(body)), len(body) - 1)) if part else (0, len(body) - 1)
+        if lo > hi:
+            lo, hi, part = 0, len(body) - 1, None
+        self.send_response(206 if part else 200)
+        if part:
+            self.send_header('Content-Range', 'bytes %d-%d/%d' % (lo, hi, len(body)))
+        self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Content-Type', 'audio/mpeg')
+        self.send_header('Content-Length', str(hi - lo + 1))
+        self.send_header('Content-Disposition', "inline; filename*=UTF-8''" + quote(there[1].download()))
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.end_headers()
+        self.wfile.write(body[lo:hi + 1])
 
     def sound(self) -> None:
-        """What the voice scanner hears, line by line, until it stops or the page goes away."""
+        """What a live tool hears, line by line, until it stops or the page goes away."""
         try:
             heard = TOOLS.air.join()
         except ValueError as e:
@@ -804,6 +843,9 @@ class Web(BaseHTTPRequestHandler):
                 SCAN.stop()
             elif self.path.startswith('/tool/'):
                 return self.reply(*self.tool(q))
+            elif self.path == '/recordings/delete':
+                RECORDINGS.delete(str(q['file']))
+                return self.reply(200, {})
             elif self.path == '/settings/check':
                 return self.reply(200, judge(str(q['key']), q['value']))
             elif self.path == '/settings':
@@ -894,11 +936,13 @@ if __name__ == '__main__':
         (VIEWS / v).mkdir(parents=True, exist_ok=True)
     SCAN = Scanner()
     TOOLS = Tools(SCAN.conf, SCAN.save, SCAN.dongles, SCAN, LIVE, DATA)
+    RECORDINGS = Recordings(DATA / 'recordings')
     SCAN.taken = lambda: TOOLS.using
     UPDATES = Updates(SCAN.conf, SCAN.save)
     OUTPUTS = Outputs(DATA, lambda: SCAN.dongles.outputs, lambda: TOOLS.now)
     SCAN.dongles.older = OUTPUTS.older
     SCAN.start()
     UPDATES.start()
+    RECORDINGS.start()
     OUTPUTS.start()
     ThreadingHTTPServer(('', PORT), Web).serve_forever()

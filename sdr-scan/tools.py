@@ -30,6 +30,7 @@ GAP = float(os.environ.get('SDR_PASS_GAP', '180'))     # seconds without picture
 SILENT = float(os.environ.get('SDR_SILENT', '180'))    # seconds without a word. The start can take a while on a slow connection
 SONDE = Path(os.environ.get('SDR_SONDE', '/opt/radiosonde_auto_rx/auto_rx'))   # where install.sh puts the balloon tracker
 LISTEN = os.environ.get('SDR_LISTEN', str(Path(__file__).with_name('listen.py')))   # the voice scanner
+CHANNELS = str(Path(__file__).with_name('channels.py'))    # the fixed channels
 
 
 class Scans(Protocol):
@@ -114,7 +115,7 @@ class Tool:
 
     keep: int = 500                                 # lines of the log
     discreet: Callable[[str], str] | None = None    # reads in place of `read` until someone chooses to see where they are
-    live: bool = False                              # it sends sound to the page, and listens to the words in BUTTONS
+    live: bool = False                              # it sends sound to the page
 
     def ranges(self) -> tuple[tuple[float, float], ...]:
         """Where a frequency of your own may be."""
@@ -161,7 +162,9 @@ PLACE = Option('place', 'Your position', (('hide', 'Hide it, and only say that i
                'It is the exact place of your aerial. Hidden, it is also not in a picture that you take of this page. Your choice stays until you change it.')
 LIVE = {'squelch': range(6, 41), 'clean': range(3)}      # what the page can change while the scanner runs: dB above the noise, and noise reduction
 WAIT = Option('wait', 'When the voice stops', (('1', 'Wait 1 second, then go on', ('-w', '1')), ('0', 'Go on at once', ('-w', '0.2')), ('4', 'Wait 4 seconds for an answer', ('-w', '4'))))
-BUTTONS = ('hold', 'go', 'next', 'skip')             # all that the page can tell a tool that runs
+BUTTONS = ('hold', 'go', 'next', 'skip')             # all that the page can tell the voice scanner while it runs
+SQUELCH = (6, 10, 20, 0)                             # dB above the noise, for a fixed channel. 0 = always open
+MOST, TOGETHER, TUNER = 16, 2.3, (24, 1766)          # fixed channels at the same time, and MHz: between the lowest and the highest, and where each can be
 
 
 def _gain(s: Settings, flag: str, auto: tuple[str, ...] = ()) -> list[str]:
@@ -474,6 +477,15 @@ def _safety(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[
     bias = ['-T'] if s['bias'] == 'on' else []
     return [['rtl_fm', '-d', str(d.index), *f, '-M', 'raw', '-s', '48000', '-F', '9', *_gain(s, '-g'), *_ppm(s), *bias, '-'],
             [sys.executable, str(Path(__file__).with_name('inmarsat.py'))]]
+
+
+def _channels(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    # the recordings are beside tmp, because tmp is emptied at each start
+    return [[sys.executable, CHANNELS, '-d', str(d.index), '-g', s['gain'], *_ppm(s), str(tmp / 'channels.json'), str(tmp.with_name('recordings'))]]
+
+
+def write_channels(channels: list[dict[str, Any]], tmp: Path) -> None:
+    (tmp / 'channels.json').write_text(json.dumps([{**c, 'hz': round(c['mhz'] * 1e6)} for c in channels]))
 
 
 def _masts(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
@@ -1268,6 +1280,19 @@ def read_scanner(line: str) -> str:
     return ''
 
 
+def read_channels(line: str) -> str:
+    """What stays in the log. The page gets the sound and who talks at once, see Air."""
+    d = _object(line) if not line.startswith('{"sound"') else {}
+    if d is None:
+        return line.strip()
+    if 'call' in d:
+        return '%s: call started' % d['call']
+    if 'ended' in d:
+        n = max(1, round(d['seconds']))
+        return '%s: call of %d second%s%s' % (d['ended'], n, 's' * (n > 1), ', saved' if d['saved'] else ', not saved' if d['record'] else '')
+    return ''
+
+
 def read_sonde(line: str) -> str:
     m = re.match(r'\S+ \S+ (INFO|WARNING|ERROR|CRITICAL):(.*)', line)
     if not m:
@@ -1623,6 +1648,8 @@ TOOLS = {t.id: t for t in (
         ('225 to 380 MHz, military aircraft', ('225000000:380000000:25000', 'am'))), ('rtl_test',), _scanner, read_scanner,
          group='Pagers, voice and amateur radio', spots=((26.965, 27.405), (118, 137), (144, 162), (225, 380), (430, 470)),
          own=Own(_span, 6.25, 2, 200, 'A wider range takes longer to go across.', ((24, 1766),), span=True), options=(MODE, PLAY, WAIT), bands=((1, 1800, 'mode', 'auto'),), live=True),
+    Tool('channels', 'Fixed channels', 'RTLSDR-Airband', 'Listens to a few fixed channels at the same time, plays them in your browser and records the calls. The channels must be close together.', 'channels', (),
+         ('rtl_airband',), _channels, read_channels, group='Pagers, voice and amateur radio', spots=((26.965, 27.405), (118, 137), (144, 162), (225, 380), (430, 470)), power=False, live=True),
     Tool('aprs', 'Amateur radio positions', 'Dire Wolf', 'Reads positions and short messages of radio amateurs (APRS).', 'direwolf', (
         ('144.8 MHz, Europe', ('-f', '144.8M')), ('144.39 MHz, North America', ('-f', '144.39M'))), ('direwolf', 'rtl_fm'), _aprs, read_aprs,
          group='Pagers, voice and amateur radio', spots=((144.38, 144.4), (144.79, 144.81)), sdrpp='sound over UDP, for example port 7355'),
@@ -1648,6 +1675,49 @@ def checked_meter(m: dict[str, Any], old: dict[str, str]) -> dict[str, str]:
     if not re.fullmatch(r'([0-9A-F]{32})?', key):
         raise ValueError('%s: the key must have 32 characters, 0 to 9 and A to F. Leave it empty if there is none.' % name)
     return {'name': name, 'id': number, 'key': key}
+
+
+def checked_channel(c: dict[str, Any]) -> dict[str, Any]:
+    name, mhz = ' '.join(str(c['name']).split()), c['mhz']
+    if not 0 < len(name) <= 30 or not name.isprintable():
+        raise ValueError('Give each channel a name of at most 30 characters.')
+    if type(mhz) not in (int, float) or not TUNER[0] <= mhz <= TUNER[1]:      # also refuses what is not a real number
+        raise ValueError('%s: fill in a frequency from %d to %d MHz.' % (name, *TUNER))
+    if c['mode'] not in ('am', 'fm') or type(c['squelch']) is not int or c['squelch'] not in SQUELCH or type(c['record']) is not bool:
+        raise ValueError('%s: choose one of the values in the list.' % name)
+    return {'name': name, 'mhz': round(float(mhz), 5), 'mode': c['mode'], 'squelch': c['squelch'], 'record': c['record']}
+
+
+def checked_channels(rows: object, seen: object, old: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """seen: the frequencies that the page showed, so that it never deletes a channel that it did not know."""
+    if seen != [c['mhz'] for c in old]:
+        raise ValueError('The channels were changed in another window. Close this one and open it again.')
+    if not isinstance(rows, list) or not all(isinstance(c, dict) for c in rows) or len(rows) > MOST:
+        raise ValueError('Fill in at most %d channels.' % MOST)
+    if not rows:
+        raise ValueError('Add at least one channel.')
+    out = [checked_channel(c) for c in rows]
+    check_together(out)
+    return out
+
+
+def check_together(out: list[dict[str, Any]]) -> None:
+    """Can it listen to all of these channels at the same time?"""
+    at = [c['mhz'] for c in out]
+    if len(set(at)) < len(at):
+        raise ValueError('Two channels have the same frequency.')
+    if len({c['name'].lower() for c in out}) < len(out):
+        raise ValueError('Two channels have the same name.')
+    if max(at) - min(at) > TOGETHER + 1e-9:
+        raise ValueError('The channels can be at most %g MHz apart, because the dongle hears them at the same time. Remove one that is too far away from the others.' % TOGETHER)
+
+
+def together(channels: list[dict[str, Any]]) -> str:
+    """What the fixed channels are, in a few words."""
+    at = [c['mhz'] for c in channels]
+    if len(at) < 2:
+        return '1 channel, %.10g MHz' % at[0] if at else ''
+    return '%d channels, %.10g to %.10g MHz' % (len(at), min(at), max(at))
 
 
 def checked_span(out: list[float], most: float) -> None:
@@ -1770,7 +1840,7 @@ class Air:
         q: queue.Queue[str] = queue.Queue(60)
         with self.lock:
             if not self.open:
-                raise ValueError('The voice scanner is not running.')
+                raise ValueError('This tool is not running.')
             if len(self.pages) >= self.MOST:
                 raise ValueError('Too many pages are listening.')
             self.pages.append(q)
@@ -1934,7 +2004,13 @@ class Tools:
         out['listens'] = listens(t, out)
         if t.id == 'meters':          # the page learns that there is a key, never the key itself
             out['meters'] = [{'name': m['name'], 'id': m['id'], 'key': bool(m['key'])} for m in self.meters()]
+        if t.id == 'channels':
+            out['channels'] = self.channels()
+            out['listens'] = together(out['channels'])
         return out
+
+    def channels(self) -> list[dict[str, Any]]:
+        return list(self.conf['tools'].get('channels', {}).get('channels', []))
 
     def meters(self) -> list[dict[str, str]]:
         return list(self.conf['tools'].get('meters', {}).get('meters', []))
@@ -1956,7 +2032,7 @@ class Tools:
         return out
 
     def set_config(self, q: dict[str, Any]) -> None:
-        """All or nothing. q: id, dongle, freq or mhz, gain, options, sure, and meters with seen. Without gain or options, the old ones stay."""
+        """All or nothing. q: id, dongle, freq or mhz, gain, options, sure, and meters or channels with seen. Without gain or options, the old ones stay."""
         t, dongle = self.find(str(q['id'])), str(q.get('dongle', ''))
         n = int(str(q.get('freq', 0)))
         if not 0 <= n < max(1, len(t.freqs)):
@@ -1968,6 +2044,8 @@ class Tools:
                 'gain': checked_gain(q.get('gain'), old['gain'], q.get('sure'))}
         if t.id == 'meters':
             mine['meters'] = self.meters() if q.get('meters') is None else self.checked_meters(q['meters'], q.get('seen'))
+        if t.id == 'channels':
+            mine['channels'] = self.channels() if q.get('channels') is None else checked_channels(q['channels'], q.get('seen'), self.channels())
         self.conf['tools'][t.id] = mine
         self.write()
         if t.discreet and self.config(t)['chosen']['place'] != 'show':      # also what it said before
@@ -1990,7 +2068,7 @@ class Tools:
     def heard_as(self, t: Tool) -> str:
         """The kind of sound and the bandwidth that belong to the saved settings."""
         c = self.config(t)
-        return SOUNDS[sound_kind(c['chosen'], frequency(t, c))] if t.live else ''
+        return SOUNDS[sound_kind(c['chosen'], frequency(t, c))] if t.id == 'scanner' else ''
 
     def describe(self, t: Tool) -> dict[str, Any]:
         return {'id': t.id, 'title': t.title, 'program': t.program, 'what': t.what, 'flag': t.flag, 'freqs': [f[0] for f in t.freqs],
@@ -2011,6 +2089,8 @@ class Tools:
         """What a tool needs, before a scan stops for it."""
         if t.id == 'sondes':
             tell_apart(d)
+        if t.id == 'channels' and not self.channels():
+            raise ValueError('Add a channel under Configuration first.')
         if t.id == 'beacons':
             check_beacons(d, self.dongles.seen)
         if t.id == 'hfdl':
@@ -2109,8 +2189,7 @@ class Tools:
             tmp = self.data / 'tool'
             shutil.rmtree(tmp, ignore_errors=True)
             tmp.mkdir(mode=0o700)
-            if t.id == 'meters':
-                write_meters(self.meters(), tmp)
+            self.prepare(t, tmp)
             if s['bias'] == 'on' and not t.power:
                 self.say('This tool cannot put power on the aerial cable. It listens without.')
             command = t.command
@@ -2129,6 +2208,13 @@ class Tools:
                 holds, self.holds, self.id, self.using = self.holds, False, '', -1
                 if holds and not self.keep:
                     self.scans.release(self.resume)
+
+    def prepare(self, t: Tool, tmp: Path) -> None:
+        """The lists that someone filled in, for the program to read."""
+        if t.id == 'meters':
+            write_meters(self.meters(), tmp)
+        if t.id == 'channels':
+            write_channels(self.channels(), tmp)
 
     def still(self, t: Tool, d: Dongle, s: Settings) -> Settings:
         """Hours can go by between two passes. So look again at the dongle, and at the power on its cable."""
@@ -2284,7 +2370,7 @@ class Tools:
         return round(float(str(mhz)), 5)
 
     def tell(self, word: object, mhz: object = None) -> None:
-        """Lock, continue, next or skip: for a live tool that runs."""
+        """Lock, continue, next or skip: for the voice scanner."""
         if word not in BUTTONS:
             raise ValueError('Unknown request')
         with self.lock:
@@ -2301,7 +2387,7 @@ class Tools:
             back = list(self.conf['skipped']) if mhz == 'all' else [self.channel(mhz)]
             self.conf['skipped'] = [x for x in self.conf['skipped'] if x not in back]
             self.write()
-            if self.id and TOOLS[self.id].live and self.procs:
+            if self.id == 'scanner' and self.procs:
                 for x in back:
                     self.pass_on('back %.5f' % x)
 
@@ -2312,12 +2398,12 @@ class Tools:
         with self.lock:
             self.conf[what] = value
             self.write()
-            if self.id and TOOLS[self.id].live and self.procs:
+            if self.id == 'scanner' and self.procs:
                 self.pass_on('%s %d' % (what, value))
 
     def catch_up(self, t: Tool, s: Settings) -> None:
         """What someone changed while the live tool waited for the dongle."""
-        if not t.live:
+        if t.id != 'scanner':
             return
         with self.lock:
             late = ['%s %d' % (k, self.conf[k]) for k in LIVE if self.conf[k] != s[k]]
@@ -2328,10 +2414,10 @@ class Tools:
                 self.pass_on(word)
 
     def pass_on(self, word: str) -> None:
-        """To the live tool that runs."""
+        """To the voice scanner."""
         with self.lock:
             procs = self.procs            # another list takes its place when the tool stops
-            p = procs[-1] if self.id and TOOLS[self.id].live and procs else None
+            p = procs[-1] if self.id == 'scanner' and procs else None
             if not p or not p.stdin or p.poll() is not None:
                 raise ValueError('The voice scanner is not running.')
             try:

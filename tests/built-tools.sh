@@ -3,7 +3,7 @@
 set -eu
 apt=apt-get; [ "$(id -u)" = 0 ] || apt='sudo apt-get'
 $apt autoremove -y >/dev/null
-for p in wmbusmeters rtl_wmbus rtl_lora dec406_scan dsd-fme CellSearch voracious wave-in dump978-fa dump1030 stdc_decoder stdc_parser; do
+for p in wmbusmeters rtl_wmbus rtl_lora dec406_scan dsd-fme CellSearch voracious wave-in dump978-fa dump1030 stdc_decoder stdc_parser rtl_airband; do
     if ldd "$(command -v $p)" | grep 'not found'; then echo "$p misses a library"; exit 1; fi
 done
 
@@ -47,6 +47,8 @@ tools.TOOLS['gnss'].command(tools.Dongle(0, ''), s, ('1575420000',), Path('/tmp'
 PYTHON
     wants 'Wrong rtlsdr device index given' timeout 20 gnss-sdr --config_file=/tmp/gnss-sdr.conf --log_dir=/tmp --minloglevel=3
 done
+# the settings that the page makes, with simulated radio instead of a dongle
+wants '^fine$' python3 tests/airband-tool.py
 # the parts of gr-gsm that the page uses. Silence holds no mast, and that is no error
 head -c 4000000 /dev/zero | tr '\0' '\200' >/tmp/silence
 wants '^done$' sh -c '/usr/bin/python3 sdr-scan/masts.py read /tmp/silence 937.0 && echo done'

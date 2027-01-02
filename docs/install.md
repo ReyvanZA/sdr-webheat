@@ -80,30 +80,31 @@ curl -fsSL https://raw.githubusercontent.com/ReyvanZA/sdr-webheat/main/install.s
 
 | Option | Adds | Good to know |
 | --- | --- | --- |
-| `--with-openwebrx` | Live receiver | The biggest one. It has its own page, on port 8073 |
-| `--with-rtl433` | Sensors and remotes | |
-| `--with-dump1090` | Aircraft | |
-| `--with-acarsdec` | Aircraft messages | |
-| `--with-ais-catcher` | Ships | Comes from its makers, not from your system |
-| `--with-multimon-ng` | Pagers | |
-| `--with-radiosonde` | Weather balloons | Is built on your computer, in a few minutes |
-| `--with-wmbusmeters` | Water and heat meters | Is built on your computer. This can take 15 minutes |
-| `--with-redsea` | Radio station text | |
-| `--with-dumpvdl2` | Aircraft data link | |
-| `--with-dumphfdl` | Long-range aircraft | Needs an RTL-SDR Blog V3 and an aerial for shortwave |
-| `--with-direwolf` | Amateur radio positions | |
-| `--with-satdump` | Weather satellites | About 350 MB. Not on Ubuntu 24.04, which does not have it |
-| `--with-gr-satellites` | gr-satellites, for amateur satellites | Needs up to 1 GB of disk space, and at least 4 GB free before you start. Much of it is shared with Mobile masts |
-| `--with-gnss-sdr` | GNSS-SDR, for GPS and Galileo | Needs an aerial for GPS that sees the sky |
-| `--with-rxx-lora` | LoRa packets | Is built on your computer |
-| `--with-waving-z` | Smart home devices | Is built on your computer |
-| `--with-dec406` | Emergency beacons | Is built on your computer. Works with one dongle only |
-| `--with-dsd-fme` | Digital voice | Is built on your computer. Read the [patent notice](https://github.com/lwvmobile/mbelib#readme) of its makers first |
-| `--with-voracious` | Navigation beacons | Is built on your computer. Needs 1 GB of free disk space while it builds. Not for 32-bit computers |
-| `--with-dump978` | dump978, for small aircraft | Is built on your computer. For North America, where small aircraft use 978 MHz |
-| `--with-dump1030` | dump1030, for the radar that asks aircraft who they are | Is built on your computer |
-| `--with-stdcdec` | Ship safety messages | Is built on your computer, in about a minute. Needs an aerial for 1.5 GHz with an amplifier |
-| `--with-masts` | Mobile masts | Needs about 1 GB of disk space, far more than the other tools, and at least 4 GB free before you start. A part is built on your computer |
+| `--with-openwebrx` | OpenWebRX+, live receiver | The biggest one. It has its own page, on port 8073 |
+| `--with-rtl433` | rtl_433, sensors and remotes | |
+| `--with-dump1090` | dump1090, aircraft | |
+| `--with-acarsdec` | acarsdec, aircraft messages | |
+| `--with-ais-catcher` | AIS-catcher, ships | Comes from its makers, not from your system |
+| `--with-multimon-ng` | multimon-ng, pagers and data | |
+| `--with-radiosonde` | radiosonde_auto_rx, weather balloons | Is built on your computer, in a few minutes |
+| `--with-wmbusmeters` | wmbusmeters, water and heat meters | Is built on your computer. This can take 15 minutes |
+| `--with-redsea` | redsea, radio station text | |
+| `--with-dumpvdl2` | dumpvdl2, aircraft data link | |
+| `--with-dumphfdl` | dumphfdl, long-range aircraft | Needs an RTL-SDR Blog V3 and an aerial for shortwave |
+| `--with-direwolf` | Dire Wolf, amateur radio positions | |
+| `--with-satdump` | SatDump, weather satellites | About 350 MB. Not on Ubuntu 24.04, which does not have it |
+| `--with-gr-satellites` | gr-satellites, amateur satellites | Needs up to 1 GB of disk space, and at least 4 GB free before you start. Much of it is shared with Mobile masts |
+| `--with-gnss-sdr` | GNSS-SDR, GPS and Galileo | Needs an aerial for GPS that sees the sky |
+| `--with-rxx-lora` | rxx_lora, LoRa packets | Is built on your computer |
+| `--with-waving-z` | waving-z, smart home devices | Is built on your computer |
+| `--with-dec406` | dec406, emergency beacons | Is built on your computer. Works with one dongle only |
+| `--with-dsd-fme` | DSD-FME, digital voice | Is built on your computer. Read the [patent notice](https://github.com/lwvmobile/mbelib#readme) of its makers first |
+| `--with-voracious` | voracious, navigation beacons | Is built on your computer. Needs 1 GB of free disk space while it builds. Not for 32-bit computers |
+| `--with-dump978` | dump978, small aircraft | Is built on your computer. For North America, where small aircraft use 978 MHz |
+| `--with-dump1030` | dump1030, questions of radar | Is built on your computer |
+| `--with-stdcdec` | stdcdec, ship safety messages | Is built on your computer, in about a minute. Needs an aerial for 1.5 GHz with an amplifier |
+| `--with-channels` | RTLSDR-Airband, fixed channels | Is built on your computer |
+| `--with-masts` | LTE-Cell-Scanner and gr-gsm, mobile masts | Needs about 1 GB of disk space, far more than the other tools, and at least 4 GB free before you start. A part is built on your computer |
 
 What is only needed for building is removed again.
 

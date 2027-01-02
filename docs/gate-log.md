@@ -88,3 +88,6 @@
 | 2027-01-02 | Reviewer and acceptance tester | GPS: after Show, Stop and Hide, the position was still in the output. On a slow computer, good lines disappeared, because the driver puts a letter in front of them |
 | 2027-01-02 | Real GNSS-SDR, as a user without a home folder | It did not start at all. Tests as an administrator did not show this |
 | 2027-01-02 | Reviewer | Sigfox receiver: an empty message showed as the value 0, and a strong message of a device whose frequency moves while it sends was lost. A second message with the same number did not show either (acceptance tester) |
+| 2027-01-02 | Reviewer | Fixed channels: recordings went at once on a disk that the raw logs keep between 2 and 3 GB |
+| 2027-01-02 | Acceptance tester | Fixed channels: the list of recordings moved under the mouse when a call ended, and a frequency that came from the voice scanner was lost after a reload |
+| 2027-01-02 | Browser test | The map page had an error when the list of signals of a map was not there yet |

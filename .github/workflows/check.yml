@@ -18,10 +18,10 @@ jobs:
       - uses: actions/checkout@v5
       - run: sudo ./install.sh --yes --port 8088
       - run: sudo touch /var/lib/sdr-scan/keep-me
-      - run: sudo ./install.sh --with-rtl433 --with-dump1090 --with-ais-catcher --with-multimon-ng --with-radiosonde --with-wmbusmeters --with-acarsdec --with-redsea --with-dumpvdl2 --with-direwolf --with-gnss-sdr --with-rxx-lora --with-dec406 --with-dsd-fme --with-dumphfdl --with-masts --with-voracious --with-gr-satellites --with-waving-z --with-dump978 --with-dump1030 --with-stdcdec
+      - run: sudo ./install.sh --with-rtl433 --with-dump1090 --with-ais-catcher --with-multimon-ng --with-radiosonde --with-wmbusmeters --with-acarsdec --with-redsea --with-dumpvdl2 --with-direwolf --with-gnss-sdr --with-rxx-lora --with-dec406 --with-dsd-fme --with-dumphfdl --with-masts --with-voracious --with-gr-satellites --with-waving-z --with-dump978 --with-dump1030 --with-stdcdec --with-channels
       - name: the page sees the tools, and no tool runs by itself
         run: |
-          curl -fsS localhost:8088/tool | python3 -c 'import json,sys; d={t["id"]: t["installed"] for t in json.load(sys.stdin)["tools"]}; print(d); assert d == {"webrx": False, "rtl433": True, "aircraft": True, "ships": True, "pagers": True, "sondes": True, "meters": True, "acars": True, "rds": True, "vdl2": True, "aprs": True, "lora": True, "beacons": True, "voice": True, "scanner": True, "satellites": False, "cubesats": True, "masts": True, "hfdl": True, "navigation": True, "zwave": True, "uat": True, "radar": True, "safety": True, "gnss": True, "sigfox": True}'
+          curl -fsS localhost:8088/tool | python3 -c 'import json,sys; d={t["id"]: t["installed"] for t in json.load(sys.stdin)["tools"]}; print(d); assert d == {"webrx": False, "rtl433": True, "aircraft": True, "ships": True, "pagers": True, "sondes": True, "meters": True, "acars": True, "rds": True, "vdl2": True, "aprs": True, "lora": True, "beacons": True, "voice": True, "scanner": True, "channels": True, "satellites": False, "cubesats": True, "masts": True, "hfdl": True, "navigation": True, "zwave": True, "uat": True, "radar": True, "safety": True, "gnss": True, "sigfox": True}'
           ! systemctl is-active dump1090-fa direwolf
           ! pgrep -a 'AIS-catcher|dump1090|auto_rx|direwolf'
           test -e /var/lib/sdr-scan/keep-me
@@ -84,7 +84,7 @@ jobs:
       - run: df -k --output=used / | tail -1 > /tmp/before
       - name: the tools that are built, and what they weigh
         run: |
-          for t in wmbusmeters radiosonde rxx-lora dec406 dsd-fme masts voracious waving-z dump978 dump1030 stdcdec; do
+          for t in wmbusmeters radiosonde rxx-lora dec406 dsd-fme masts voracious waving-z dump978 dump1030 stdcdec channels; do
               ./install.sh --with-$t; apt-get clean
               echo "SIZE $t: $(( ($(df -k --output=used / | tail -1) - $(cat /tmp/before)) / 1024 )) MB"
               df -k --output=used / | tail -1 > /tmp/before
