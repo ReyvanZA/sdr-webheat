@@ -36,8 +36,8 @@ if command -v satdump >/dev/null; then       # Ubuntu 24.04 does not have it
         --samplerate 1024000 --frequency 137900000 --gain 29.7 --ppm_correction -5 --bias false --fill_missing true --finish_processing true
     wants 'Could not find a handler for source type : rtlsdr' env HOME="$(mktemp -d)" timeout 60 python3 sdr-scan/orbcomm.py "$(mktemp -d)" --source rtlsdr --source_id 00000001 \
         --samplerate 1024000 --frequency 137500000 --gain 29.7 --ppm_correction -5 --bias false
-    for p in meteor_m2-x_lrpt meteor_m2-x_lrpt_80k orbcomm_stx_auto_plotter inmarsat_std_c inmarsat_aero_6 inmarsat_aero_12 inmarsat_aero_105 meteor_hrpt metop_ahrpt; do grep -rq "\"$p\"" /usr/share/satdump/pipelines || { echo "SatDump does not know $p"; exit 1; }; done
-    for p in rtlsdr_sdr_support meteor_support orbcomm_support inmarsat_support noaa_metop_support; do find /usr/lib -name "lib$p.so" | grep -q . || { echo "SatDump misses $p"; exit 1; }; done
+    for p in meteor_m2-x_lrpt meteor_m2-x_lrpt_80k orbcomm_stx_auto_plotter inmarsat_std_c inmarsat_aero_6 inmarsat_aero_12 inmarsat_aero_105 meteor_hrpt metop_ahrpt goes_hrit elektro_lrit; do grep -rq "\"$p\"" /usr/share/satdump/pipelines || { echo "SatDump does not know $p"; exit 1; }; done
+    for p in rtlsdr_sdr_support meteor_support orbcomm_support inmarsat_support noaa_metop_support goes_support elektro_arktika_support; do find /usr/lib -name "lib$p.so" | grep -q . || { echo "SatDump misses $p"; exit 1; }; done
 fi
 
 # a meter that nobody gave a name must show. The telegram comes from the tests of the makers

@@ -152,6 +152,12 @@ class Passes(unittest.TestCase):
         self.assertTrue(r.gone(1211))
         self.assertFalse(tools.Reception().gone(1e9), 'nothing was heard yet')
 
+    def test_a_satellite_that_stays_gives_pictures_every_hour(self):
+        r = tools.Reception()
+        for now in range(1000, 4700, 10):
+            r.worth(tools.NO_DATA if now < 1100 else tools.DATA, now)
+            self.assertEqual(r.gone(now), now > 1100 + 3600, now)
+
 
 class AfterReview(unittest.TestCase):
     def test_a_daily_scan_turned_on_during_the_pictures_stays_on(self):

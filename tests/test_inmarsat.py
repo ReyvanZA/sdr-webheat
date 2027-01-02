@@ -43,7 +43,7 @@ class Outputs(unittest.TestCase):
         with App() as a:
             t = tool(a)
             self.assertEqual(sorted(i for o in t['outputs'] for i in o['freqs']), list(range(len(t['freqs']))), 'every frequency belongs to one output')
-            self.assertEqual([(len(o['freqs']), o['options'], bool(o['own'])) for o in t['outputs'][:3]], [(4, ['passes', 'signal', 'gaps'], False), (1, [], False), (4, [], False)])
+            self.assertEqual([(len(o['freqs']), o['options'], bool(o['own'])) for o in t['outputs'][:3]], [(6, ['passes', 'signal', 'gaps'], False), (1, [], False), (4, [], False)])
             self.assertEqual((t['outputs'][3]['options'], t['outputs'][3]['own']['ranges']), (['speed'], [[1545, 1547]]))
 
     def test_the_old_settings_still_mean_the_same(self):
@@ -65,7 +65,8 @@ class Outputs(unittest.TestCase):
 
     def test_dish_frequencies_get_their_own_kind_of_signal_and_speed(self):
         with App() as a:
-            for freq, parts in ((2, ('live meteor_hrpt ', '--samplerate 2400000', '--frequency 1700000000')), (3, ('live metop_ahrpt ', '--samplerate 2560000', '--frequency 1701300000'))):
+            for freq, parts in ((2, ('live meteor_hrpt ', '--samplerate 2400000', '--frequency 1700000000')), (3, ('live metop_ahrpt ', '--samplerate 2560000', '--frequency 1701300000')),
+                                (4, ('live goes_hrit ', '--samplerate 2400000', '--frequency 1694100000')), (5, ('live elektro_lrit ', '--samplerate 1024000', '--frequency 1691000000'))):
                 a.ask('tool/config', {'id': 'satellites', 'freq': freq})
                 a.ask('tool/start', {'id': 'satellites'})
                 a.until(lambda: 'Receiving picture data' in log(a), 'the signal')

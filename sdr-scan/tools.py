@@ -31,6 +31,7 @@ from dongles import Dongle, Dongles, NotSure, judge
 
 Settings = dict[str, str]
 GAP = float(os.environ.get('SDR_PASS_GAP', '180'))     # seconds without picture data after which a satellite is gone. It can fade for a minute or two
+LONG = 3600                                            # seconds of one satellite after which the pictures are made anyway. Some never go away
 SILENT = float(os.environ.get('SDR_SILENT', '180'))    # seconds without a word. The start can take a while on a slow connection
 SONDE = Path(os.environ.get('SDR_SONDE', '/opt/radiosonde_auto_rx/auto_rx'))   # where install.sh puts the balloon tracker
 LISTEN = os.environ.get('SDR_LISTEN', str(Path(__file__).with_name('listen.py')))   # the voice scanner
@@ -170,7 +171,7 @@ SIGNAL = Option('signal', 'Kind of signal', (('72k', 'Standard (72k)', ('meteor_
 SPEEDS = {'600': 'inmarsat_aero_6', '1200': 'inmarsat_aero_12', '10500': 'inmarsat_aero_105'}
 SPEED = Option('speed', 'Speed of the messages', (('auto', 'As usual for this frequency', ()), *((k, k + ' bit/s', (v,)) for k, v in SPEEDS.items())), 'Change it only for a frequency of your own.')
 PASSES = Option('passes', 'When a satellite has passed', (('next', 'Make the pictures, and listen for the next one', ()), ('stop', 'Wait until I choose Stop', ())),
-                'With pictures after each pass, you can leave it on all day. The daily scan waits then.')
+                'With pictures after each pass, you can leave it on all day. The daily scan waits then. Of a satellite that stays, the pictures come every hour.')
 GAPS = Option('gaps', 'Black lines in the picture', (('keep', 'Leave them', ()), ('fill', 'Also make a picture with them filled in', ('--fill_missing', 'true'))),
               'They appear where the signal was lost for a moment.')
 
@@ -1209,10 +1210,11 @@ def _own_aero(f: list[int]) -> tuple[str, ...]:
 
 
 SATELLITES = (
-    Output('Weather pictures (Meteor and MetOp)', (
+    Output('Weather pictures', (
         ('137.9 MHz, Meteor', ('137900000', '1024000')), ('137.1 MHz, Meteor', ('137100000', '1024000')),
-        ('1700 MHz, Meteor, sharper, with a dish', ('1700000000', '2400000', 'meteor_hrpt')), ('1701.3 MHz, MetOp, sharper, with a dish', ('1701300000', '2560000', 'metop_ahrpt'))),
-           ((137.04, 137.16), (137.84, 137.96), (1698.8, 1702.6)), _satellites, read_satellite, options=(PASSES, SIGNAL, GAPS), finish=900),
+        ('1700 MHz, Meteor, sharper, with a dish', ('1700000000', '2400000', 'meteor_hrpt')), ('1701.3 MHz, MetOp, sharper, with a dish', ('1701300000', '2560000', 'metop_ahrpt')),
+        ('1694.1 MHz, GOES, all day, with a dish', ('1694100000', '2400000', 'goes_hrit')), ('1691 MHz, Elektro-L, all day, with a dish', ('1691000000', '1024000', 'elektro_lrit'))),
+           ((137.04, 137.16), (137.84, 137.96), (1690.8, 1691.2), (1693.5, 1694.7), (1698.8, 1702.6)), _satellites, read_satellite, options=(PASSES, SIGNAL, GAPS), finish=900),
     Output('Which Orbcomm satellites pass', (('137.2 to 137.8 MHz, all channels', ('137500000',)),), ((137.2, 137.8),), _orbcomm, read_orbcomm, orbcomm_result),
     Output('Safety messages for ships (Inmarsat-C)', (
         ('1537.7 MHz, western Atlantic, satellite at 98° W', ('1537700000', 'inmarsat_std_c')), ('1541.45 MHz, eastern Atlantic, satellite at 54° W', ('1541450000', 'inmarsat_std_c')),
@@ -1456,13 +1458,14 @@ class Reception:
     """What SatDump says every 10 seconds, all day. Keeps the log short, and knows when a satellite is gone."""
 
     def __init__(self) -> None:
-        self.state, self.heard, self.told = '', 0.0, 0.0
+        self.state, self.first, self.heard, self.told = '', 0.0, 0.0, 0.0
         self.line = time.time()           # when it last said something
 
     def worth(self, text: str, now: float) -> bool:
         """Is this line news?"""
         if text in (DATA, NO_DATA):
             self.heard = now if text == DATA else self.heard
+            self.first = self.first or self.heard
             fresh, self.state = text != self.state, text
             return fresh
         if text.startswith(NOISE):        # means nothing without a satellite
@@ -1472,7 +1475,7 @@ class Reception:
         return True
 
     def gone(self, now: float) -> bool:
-        return 0 < self.heard < now - GAP
+        return 0 < self.heard < now - GAP or 0 < self.first < now - LONG
 
 
 class Pictures:

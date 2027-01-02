@@ -54,6 +54,8 @@
 - **For Orbcomm, the app throws away the raw data that SatDump saves.** It is of no use here, and can grow by 100 MB or more a day.
 - **SatDump is one tool, and the output comes first.** The owner chose this. SatDump can do many things, and each has its own frequencies and settings.
 - **For Inmarsat, the app first looks where the signal really is.** SatDump only reads these signals when it is tuned within 300 Hz, and a dongle is often 1500 Hz off at these frequencies. The app records 3 seconds with rtl_sdr, tunes SatDump to what it finds, and looks again after a minute without a signal.
+- **A weather satellite that stays in one place gives its pictures every hour.** SatDump saves them while it runs, but the app only shows them when a run ends.
+- **GK-2A is left out.** Its pictures need a key that does not come with SatDump.
 - **Messages for paying groups of ships are left out.** The rest is for everyone at sea.
 - **The channels for aircraft messages come from the public list of a listener** (thebaldgeek.github.io). They change now and then, so a frequency of your own is possible.
 - **For Orbcomm and Inmarsat, SatDump gets no way to the internet.** It wants the orbits of satellites at the start, which are of no use there, and waits for ever when that website does not answer. For pictures the app first checks that the website answers.

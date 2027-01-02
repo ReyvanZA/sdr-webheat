@@ -14,7 +14,7 @@ import known  # noqa: E402
 import orbcomm  # noqa: E402
 import tools  # noqa: E402
 
-ORBCOMM = {'id': 'satellites', 'freq': 4}
+ORBCOMM = {'id': 'satellites', 'freq': 6}
 LINE = 'Satellite FM114: above 45.0° N, 116.0° W, 715 km high, heard on '
 
 
