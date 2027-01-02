@@ -61,6 +61,7 @@ New requests go here first. They are planned at the start of the next round.
 | Navigation satellites (GPS and Galileo), with GNSS-SDR | Built, waits for the owner |
 | A noise floor for each band on the Analysis page. Above 24 MHz, noise that is higher in one part of a scan does not count as a signal. Example: in a scan of 70 to 230 MHz the noise is 9 dB higher from 134 MHz on, and Weather satellites is not on air all night because of it | Built, waits for the owner |
 | Two settings for what counts as a signal: how far above the noise floor for one that is always there (6 dB), and how far above its usual level for one that comes and goes (7 dB). Example: a weak station that is 5 dB above the noise shows after you choose 4, also in an old scan | Built, waits for the owner |
+| Constant signals in a band, such as DAB, show as always on in Time on air, and no longer as 0%. Example: DAB+ radio says "Constant signals: Always on", and next to it how much other signals were heard | Built, waits for the owner |
 | The new noise floor below 24 MHz, with smaller pieces and one for each hour. Needs a real shortwave scan first | Idea |
 | More for that page: a repeating pattern, the shape, a comparison with other days | Idea |
 | Less memory for finding signals in scans with very small steps. Now up to 700 MB for 160 MHz in 5 kHz steps | Idea |

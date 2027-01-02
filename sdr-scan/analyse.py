@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """analyse.py scan.csv.gz[,scan2...] low high [steady short]   (MHz, dB) What one band or signal did during the day, as JSON.
-blocks: per quarter of an hour of the day: [seconds scanned, seconds heard, average dB, peak dB].
+blocks: per quarter of an hour of the day: [seconds scanned, seconds heard, average dB, peak dB, seconds that the steady signals in a band were there].
 floor:  the noise floor of the selection in dB: its quietest tenth, without the steady signals. When those fill most of it, the quiet level near it.
 times:  each time that it was heard: [start, end, seconds, dB, seconds of silence before it or null, on at the start or end of the scan].
 Heard means the same as in the list of signals, see detect.py. A line of the map is the smallest piece of time."""
@@ -21,20 +21,20 @@ def lengths(times: list[datetime]) -> tuple[list[float], list[bool]]:
     fine = [0 < g <= 2.5 * usual for g in gaps]
     return [usual] + [g if ok else usual for g, ok in zip(gaps, fine)], [True] + [not ok for ok in fine]
 
-def heard(f: Any, m: Any, at: Any, limits: Any) -> tuple[Any, Any, bool, float, float]:
-    """Per line: is there a signal at these steps, and how strong? Then: is it steady, which share is, and the noise floor.
+def heard(f: Any, m: Any, at: Any, limits: Any) -> tuple[Any, Any, bool, float, float, Any]:
+    """Per line: is there a signal at these steps, and how strong? Then: is it steady, which share is, the noise floor, and per line: is a steady signal there that was left out?
     A steady signal counts when it is most of the selection, as in detect.py. Otherwise it would hide everything that comes and goes, so it is left out and its share is given."""
     usual = np.percentile(m[:, at], 30, axis=0)     # as in loud(), which changes m
     over, always, m, hit = loud(f, m, limits)
     share = float(always[at].mean())
     steady = share > .5
     floor = float(np.median(usual - over[at]) if steady else np.percentile(usual[~always[at]], 10))
+    high = m[:, at[always[at]]] + over[at[always[at]]]
+    there = (high >= limits[0]).any(1)
     if steady:
-        at = at[always[at]]
-        high = m[:, at] + over[at]
-        return (high >= limits[0]).any(1), high.max(1), True, share, floor
+        return there, high.max(1), True, share, floor, there & False
     at = at[~always[at]]
-    return hit[:, at].any(1), m[:, at].max(1), False, share, floor
+    return hit[:, at].any(1), m[:, at].max(1), False, share, floor, there
 
 def one(src: str, lo: float, hi: float, limits: Any) -> Any:
     """One scan: None when it does not cover the selection, 'short' when it has too few lines to know what is usual."""
@@ -52,9 +52,9 @@ def one(src: str, lo: float, hi: float, limits: Any) -> Any:
     if len(stamps) < 5:
         return 'short'
     levels = m[:, at].copy()
-    on, high, steady, share, floor = heard(f, m, at, limits)
+    on, high, steady, share, floor, there = heard(f, m, at, limits)
     times = [datetime.strptime(t, '%Y-%m-%d %H:%M:%S') for t in stamps]
-    return times, on, high, levels.mean(1), levels.max(1), steady, share, step, floor
+    return times, on, high, levels.mean(1), levels.max(1), steady, share, step, floor, there
 
 def spells(times: list[datetime], secs: list[float], broken: list[bool], on: Any, high: Any) -> list[list[Any]]:
     """The stretches of lines in which it was heard."""
@@ -80,7 +80,7 @@ def spells(times: list[datetime], secs: list[float], broken: list[bool], on: Any
     return out
 
 def analyse(sources: list[str], lo: float, hi: float, limits: Any = LIMITS) -> dict[str, Any]:
-    total = [[0., 0., 0., -999.] for _ in range(86400 // QUARTER)]
+    total = [[0., 0., 0., -999., 0.] for _ in range(86400 // QUARTER)]
     found: list[list[Any]] = []
     floors: list[float] = []
     scans, short, line, steps, steady, share = 0, 0, 0., 0., False, 0.
@@ -89,7 +89,7 @@ def analyse(sources: list[str], lo: float, hi: float, limits: Any = LIMITS) -> d
         if r is None or r == 'short':
             short += r is not None
             continue
-        times, on, high, mean, peak, always, part, step, floor = r
+        times, on, high, mean, peak, always, part, step, floor, there = r
         floors.append(floor)
         scans, steady, share, steps = scans + 1, steady or always, max(share, part), max(steps, step)
         secs, broken = lengths(times)
@@ -101,11 +101,12 @@ def analyse(sources: list[str], lo: float, hi: float, limits: Any = LIMITS) -> d
             b[1] += secs[i] * bool(on[i])
             b[2] += secs[i] * float(mean[i])
             b[3] = max(b[3], float(peak[i]))
+            b[4] += secs[i] * bool(there[i])
         found += spells(times, secs, broken, on, high)
     found.sort(key=lambda s: str(s[0]))
     return {'scans': scans, 'short': short, 'line': round(line), 'step': round(steps / 1e3, 1), 'steady': steady, 'share': round(share, 3),
             'floor': round(float(np.median(floors)), 1) if floors else None,
-            'blocks': [[round(n), round(h), round(s / n, 1), round(p, 1)] if n else None for n, h, s, p in total],
+            'blocks': [[round(n), round(h), round(s / n, 1), round(p, 1), round(c)] if n else None for n, h, s, p, c in total],
             'count': len(found), 'times': [[a, b, round(n), round(d, 1), None if q is None else round(q), cut] for a, b, n, d, q, cut in found[-MOST:]]}
 
 if __name__ == '__main__':
