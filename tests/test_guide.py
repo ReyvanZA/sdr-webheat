@@ -56,14 +56,16 @@ class Guide(unittest.TestCase):
         for name, h in guide.GUIDE.items():
             many = {x for x in SIGNALS[name].tools if len(tools.TOOLS[x].freqs) > 1 or tools.TOOLS[x].own or tools.TOOLS[x].advice and x != 'webrx'}
             self.assertEqual(set(h.pick), many, name)
-            for x, want in h.pick.items():
+            for x, text in h.pick.items():
                 t = tools.TOOLS[x]
-                if want == guide.OWN_MHZ:
-                    self.assertIsNotNone(t.own, (name, x))
-                elif want != guide.KEEP:
-                    label = next((label for label, _ in t.freqs if label.startswith(want)), '')
-                    self.assertTrue(label, (name, x))
-                    mhz = [float(n) for n in re.findall(r'\d+(?:\.\d+)?', label) if float(n) > 24]      # the rest is SF7 and 4G
+                want, *more = text.split('; ')
+                for key, value in (m.split('=') for m in more):
+                    self.assertIn(value, [v for o in t.options if o.key == key for v, _, _ in o.choices], (name, x))
+                label = want if want.startswith(guide.OWN_MHZ) else next((label for label, _ in t.freqs if label.startswith(want)), '')
+                mhz = [float(n) for n in re.findall(r'\d+(?:\.\d+)?', label) if float(n) > 24]      # the rest is SF7 and 4G
+                if want.startswith(guide.OWN_MHZ):
+                    self.assertTrue(t.own if not mhz else tools.checked_mhz(t, mhz), (name, x))
+                if want not in (guide.OWN_MHZ, guide.KEEP):
                     near = 1 if x == 'masts' else .05
                     hit = any(lo - near <= n <= hi + near for n in mhz for lo, hi in SIGNALS[name].at) or len(mhz) == 2 and any(mhz[0] <= lo <= mhz[1] for lo, _ in SIGNALS[name].at)
                     self.assertTrue(hit, (name, x, label))

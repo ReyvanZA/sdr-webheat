@@ -26,6 +26,7 @@ SITES = {
     'JS8Call': (DESKTOP, 'https://github.com/JS8Call-improved/JS8Call-improved'),
     'LTE-Cell-Scanner': (CONSOLE, 'https://github.com/JiaoXianjun/LTE-Cell-Scanner'),
     'Motus': (WEB, 'https://motus.org'),
+    'multimon-ng': (CONSOLE, 'https://github.com/EliasOenal/multimon-ng'),
     'NFC Laboratory': (DESKTOP, 'https://github.com/josevcm/nfc-laboratory'),
     'nrsc5': (CONSOLE, 'https://github.com/theori-io/nrsc5'),
     'OnAir': (DESKTOP, 'https://on-air.dev'),

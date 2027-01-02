@@ -755,8 +755,9 @@ function suit(t, all) {   // fills them in. all: someone chose another band. Els
   const set = belongs(t); for (const [k, v] of Object.entries(set)) if (all || suited[k] !== v) { if (k !== 'gain') $('copts').querySelector('[data-o=' + k + ']').value = v; else if (filled === t.id) $('cg').value = v; else wantGain = v; } suited = set;
 }
 function choose(t, pick) {   // a signal of the index: its frequency and settings. Start or Save keeps them
-  const own = pick === 'own', typed = dirty && !light; $('cf').value = own ? 'own' : t.freqs.findIndex(f => f.startsWith(pick)); if (own) $('co').value = ''; suit(t, true); $('wform').dispatchEvent(new Event('input')); light = !typed;
-  const q = readTool(); if (!typed && q && JSON.stringify([q.freq, q.mhz, q.gain, q.options]) === JSON.stringify([t.freq, t.mhz, t.gain, t.chosen])) { dirty = false; drawTool(); } if (own) $('co').focus();
+  const [where, ...more] = pick.split('; '), own = /^own\b/.test(where), typed = dirty && !light; $('cf').value = own ? 'own' : t.freqs.findIndex(f => f.startsWith(where)); if (own) $('co').value = where.slice(4); suit(t, true);
+  for (const x of more) { const [k, v] = x.split('='); $('copts').querySelector('[data-o=' + k + ']').value = v; } $('wform').dispatchEvent(new Event('input')); light = !typed;
+  const q = readTool(); if (!typed && q && JSON.stringify([q.freq, q.mhz, q.gain, q.options]) === JSON.stringify([t.freq, t.mhz, t.gain, t.chosen])) { dirty = false; drawTool(); } if (own && !$('co').value) $('co').focus();
 }
 async function fillDongles(t) {
   const show = d => { const mine = dirty && filled === t.id, had = mine ? $('cd').value : t.dongle, g = mine ? $('cg').value : wantGain ?? t.gain; filled = t.id; $('cd').replaceChildren(new Option('Automatic', ''), ...d.dongles.filter(x => x.serial).map(x => new Option(x.name + ', serial ' + x.serial, x.serial))); $('cd').value = had; if (!$('cd').value) $('cd').value = '';
