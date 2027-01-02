@@ -10,13 +10,13 @@ Frequency runs from left to right and time from top to bottom. Bright means stro
 | Evened out | See weak signals next to strong ones |
 | Only changes | See what comes and goes. Everything that is always there turns dark |
 
-Click a scan in the list above the map to see only that one. Click it again for the whole day. **Past maps** has the older ones, and finds them by frequency, band or comment. It shows when each scan started and stopped, and a day plan has a line for each of its scans. A scan that was paused in between shows its first start and its last stop. After a power cut, the stop is the last time that it measured something. **Current map** in the menu brings back the map that you had open, with the band or signal that you selected. For the newest scan, choose **Back to the current map** above a past map.
+Click a scan in the list above the map to see only that one. Click it again for the whole day. **Select map**, at the top of the map page, opens a list with the older ones, and finds them by frequency, band or comment. Click a map to open it. The list shows when each scan started and stopped, and a day plan has a line for each of its scans. A scan that was paused in between shows its first start and its last stop. After a power cut, the stop is the last time that it measured something. When you were on another page, **Map** in the menu brings back the map that you had open, with the band or signal that you selected. For the newest scan, choose **Back to the current map**, next to **Select map**.
 
 A dark spot does not prove that nothing was sent. The dongle hears about 2 MHz at a time and hops across the range, so a short burst is easily missed. A narrower range catches more.
 
 ## Analysis
 
-Click a band or a signal in the table on the map page, and then **Analyse**. You can also open **Analysis** in the menu, and choose a scan and a band there. The list has the same scans as **Past maps**, and the current one, newest first. When you choose another scan, the band stays the same if that scan has it, so you can compare days. A scan whose raw log is deleted is grey.
+Click a band or a signal in the table on the map page, and then **Analyse**. You can also open **Analysis** in the menu, and choose a scan and a band there. The list has the same scans as **Select map**, newest first. When you choose another scan, the band stays the same if that scan has it, so you can compare days. A scan whose raw log is deleted is grey.
 
 | Part | What it shows |
 | --- | --- |
@@ -37,7 +37,7 @@ Below each signal are its mode, such as USB or NFM, its bandwidth, and what to s
 
 **Where** says in which part of the world a signal is used: in Europe, Africa and the Middle East, in the Americas, in Asia and the Pacific, or worldwide. Those are the three regions that the radio world uses. A smaller place is below it when that matters. Choose a region at **Where in the world** to leave out what is only used elsewhere.
 
-The list shows what a frequency is known to be used for, and not what your dongle heard. Your scans are under **Current map** and **Past maps**.
+The list shows what a frequency is known to be used for, and not what your dongle heard. Your scans are under **Map**.
 
 ## Scans
 
@@ -56,7 +56,7 @@ The list shows what a frequency is known to be used for, and not what your dongl
 | Randomize | Runs the same scans, in a different order than the day before |
 | Rotate | Runs one range for the whole day, and the next one the day after. After the last range it begins again. **Scans per day** is not used |
 
-With **Rotate**, each day is a scan of its own in **Past maps**. With the other two, the scans of a day are one day plan. The days count on when the dongle is off or used for something else, so a range can miss its turn. **Start today** and **Start tomorrow** begin with the first range in the list. Click a question mark for an explanation.
+With **Rotate**, each day is a scan of its own in **Select map**. With the other two, the scans of a day are one day plan. The days count on when the dongle is off or used for something else, so a range can miss its turn. **Start today** and **Start tomorrow** begin with the first range in the list. Click a question mark for an explanation.
 
 **Stop and free the dongle** stops the daily scan for today only. To stop it for good, open **Daily scan** and choose **Turn off**. Your plan is kept.
 

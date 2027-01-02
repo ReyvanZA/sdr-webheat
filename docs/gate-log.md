@@ -74,3 +74,4 @@
 | 2027-01-02 | Reviewer | A button of the signal index could make the page forget a meter key or dongle that was filled in but not saved yet |
 | 2027-01-02 | Reviewer | Amateur pagers: a line break in the news glued two words together, German letters came out as brackets, and a part for the other spelling of the decoder never ran and was wrong |
 | 2027-01-02 | Reviewer | Signal index: the region filter hid signals in countries that the text itself named, the names made one region the normal one, and some signals that the live receiver can play said that there was no tool |
+| 2027-01-02 | Reviewer | Select map: from one scan of today to the whole day, the selected band and the place in the picture stayed. And a long comment came between Bands and Signals and what belongs right below them |
