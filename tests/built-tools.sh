@@ -24,6 +24,18 @@ wants 'RTL-SDR' timeout 20 voracious 'rtlsdr://0?gain=auto&bias_tee=false' --vor
 wants 'No supported devices' timeout 20 dsd-fme -ft -i rtl:0:446006250:30:0:12 -o null
 
 wants 'No LTE cells were found\|no RTL-SDR USB devices found' timeout 20 CellSearch -i 0 -s 796000000 -n 2 -g 30
+# GNSS-SDR with the settings that the page writes, for both choices
+for systems in gps both; do
+    /usr/bin/python3 - "$systems" <<'PYTHON'
+import sys
+from pathlib import Path
+sys.path.insert(0, 'sdr-scan')
+import tools
+s = {'gain': '38.6', 'ppm': '0', 'bias': 'off', 'systems': sys.argv[1]}
+tools.TOOLS['gnss'].command(tools.Dongle(0, ''), s, ('1575420000',), Path('/tmp'))
+PYTHON
+    wants 'Wrong rtlsdr device index given' timeout 20 gnss-sdr --config_file=/tmp/gnss-sdr.conf --log_dir=/tmp --minloglevel=3
+done
 # the parts of gr-gsm that the page uses. Silence holds no mast, and that is no error
 head -c 4000000 /dev/zero | tr '\0' '\200' >/tmp/silence
 wants '^done$' sh -c '/usr/bin/python3 sdr-scan/masts.py read /tmp/silence 937.0 && echo done'

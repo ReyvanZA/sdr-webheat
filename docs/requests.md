@@ -45,6 +45,7 @@ New requests go here first. They are planned at the start of the next round.
 | The menu stays on the screen when you scroll, on every page | Built, waits for the owner |
 | How to listen, on the page of each tool: mode (USB, LSB, NFM and others), bandwidth and what to set for each signal. All of it is in the signal index too, for every signal | Built, waits for the owner |
 | A voice scanner: go quickly across a range such as aircraft voice, stop and play when someone talks, go on when it ends, and hold to stay on a frequency. The sound plays in the browser | Built, waits for the owner |
+| Navigation satellites (GPS and Galileo), with GNSS-SDR | Built, waits for the owner |
 | More for that page: a repeating pattern, the shape, a comparison with other days | Idea |
 | Less memory for finding signals in scans with very small steps. Now up to 700 MB for 160 MHz in 5 kHz steps | Idea |
 | A scan order for aerial scanning: sequential, randomize, or rotate with one range per day, where each day is a scan of its own in Past maps. The explanations in the planner are behind question marks | Built, waits for the owner |

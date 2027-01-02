@@ -70,3 +70,4 @@
 | 2027-01-01 | Reviewer | Voice scanner: after Next, the page could show the previous frequency again for a moment, so Skip could hit the wrong channel. And a squelch that was changed while the tool waited for the dongle was lost |
 | 2027-01-01 | Reviewer | Voice scanner: after Stop, the last second of a call stayed in the browser and played at the next Start |
 | 2027-01-01 | Acceptance tester | Voice scanner: on a locked frequency, a call after a silence started with a loud bang |
+| 2027-01-02 | Reviewer and acceptance tester | GPS: after Show, Stop and Hide, the position was still in the output. On a slow computer, good lines disappeared, because the driver puts a letter in front of them |

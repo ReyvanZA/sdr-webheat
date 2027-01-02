@@ -210,7 +210,7 @@ INDEX = (
     Known('Satellite phones and internet, down', SPACE, ((1518, 1559),), 'Inmarsat and Thuraya, from satellites that stay in one place. You need an aerial for this band, with a free view to the south.', links=('osmo-gmr', 'OnAir')),
     Known('Safety messages for ships (Inmarsat-C)', SPACE, ((1537, 1542),), 'Weather and warnings for ships at sea, as text.', links=('stdcdec', 'SatDump', 'OnAir')),
     Known('Aircraft messages by satellite (Inmarsat Aero)', SPACE, ((1545, 1547),), 'Messages from the ground to aircraft over the ocean.', links=('SatDump', 'JAERO', 'OnAir')),
-    Known('GPS, Galileo, GLONASS and BeiDou', SPACE, ((1559, 1610),), 'The main signals for navigation. GPS and Galileo are on 1575.42 MHz. They are weaker than the noise, so a heat map does not show them.', links=('GNSS-SDR', 'OnAir')),
+    Known('GPS, Galileo, GLONASS and BeiDou', SPACE, ((1559, 1610),), 'The main signals for navigation. GPS and Galileo are on 1575.42 MHz. They are weaker than the noise, so a heat map does not show them.', ('gnss',), links=('OnAir',)),
     Known('Iridium satellites', SPACE, ((1616, 1626.5),), 'Phones, pagers and trackers that work everywhere. Short bursts all day.', links=('gr-iridium', 'OnAir')),
     Known('Satellite phones, up', SPACE, ((1610, 1616), (1626.5, 1675)), 'Phones and ships that send to a satellite. You only hear them nearby.'),
     Known('Radio astronomy, 1660 MHz', SCIENCE, ((1660, 1670),), 'Kept quiet for radio telescopes, which look at gas clouds here.', links=('Virgo',)),

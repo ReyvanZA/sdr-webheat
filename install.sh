@@ -23,9 +23,9 @@ PATH=/usr/local/sbin:/usr/local/bin:$PATH  # where the built tools are. "pct exe
 declare -A PROGRAM=([rtl433]=rtl_433 [dump1090]=dump1090-fa [ais-catcher]=AIS-catcher [multimon-ng]=multimon-ng
     [radiosonde]=radiosonde-auto-rx [wmbusmeters]=wmbusmeters [acarsdec]=acarsdec
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [direwolf]=direwolf [rxx-lora]=rtl_lora [dec406]=dec406_scan [dsd-fme]=dsd-fme
-    [dumphfdl]=dumphfdl [satdump]=satdump [masts]=CellSearch [voracious]=voracious)
+    [dumphfdl]=dumphfdl [satdump]=satdump [masts]=CellSearch [voracious]=voracious [gnss-sdr]=gnss-sdr)
 declare -A PACKAGE=([rtl433]=rtl-433 [dump1090]=dump1090-fa-minimal [multimon-ng]=multimon-ng [acarsdec]=acarsdec
-    [redsea]=redsea [dumpvdl2]=dumpvdl2 [dumphfdl]=dumphfdl [direwolf]=direwolf [satdump]=satdump)
+    [redsea]=redsea [dumpvdl2]=dumpvdl2 [dumphfdl]=dumphfdl [direwolf]=direwolf [satdump]=satdump [gnss-sdr]=gnss-sdr)
 # exact versions, so that everybody builds the same: owner/name and the commit
 WMBUSMETERS=wmbusmeters/wmbusmeters/archive/80ea82184569412d53060037ed8e9bd3af1b6b05   # 3.1.1
 RTL_WMBUS=xaelsouth/rtl-wmbus/archive/05eeda0447f2a9b0a31da4194179a244c4b3ba75         # 1.3.1
@@ -65,6 +65,7 @@ declare -A QUESTION=(
     [dumphfdl]='Add dumphfdl, for messages of aircraft far away, on shortwave? It needs an RTL-SDR Blog V3.'
     [direwolf]='Add Dire Wolf, for positions of radio amateurs?'
     [satdump]='Add SatDump, for pictures from weather satellites? It takes about 350 MB of disk space. Ubuntu 24.04 does not have it.'
+    [gnss-sdr]='Add GNSS-SDR, for GPS and Galileo satellites? It works out where your aerial is, and sends that nowhere.'
     [rxx-lora]='Add rxx_lora, for LoRa packets? It is built on this computer. That takes a few minutes.'
     [dec406]='Add dec406, for emergency beacons? It is built on this computer. That takes a few minutes.'
     [dsd-fme]="Add DSD-FME, for digital voice signals? It is built on this computer. That takes a few minutes. $PATENTS"
@@ -72,7 +73,7 @@ declare -A QUESTION=(
     [masts]='Add Mobile masts, for the masts of 4G, 2G and the railways? It needs about 1 GB, and a part is built on this computer.'
 )
 # the ones that are built come last
-TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump radiosonde wmbusmeters rxx-lora dec406 dsd-fme masts voracious)
+TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump gnss-sdr radiosonde wmbusmeters rxx-lora dec406 dsd-fme masts voracious)
 
 LOG=/var/log/sdr-webheat-install.log
 HELP="https://github.com/$REPO/blob/main/docs/install.md"
@@ -120,6 +121,7 @@ Usage: sudo ./install.sh [options]
   --with-dumphfdl       add dumphfdl, for messages of aircraft far away, on shortwave
   --with-direwolf       add Dire Wolf, for positions of radio amateurs
   --with-satdump        add SatDump, for pictures from weather satellites (not on Ubuntu 24.04)
+  --with-gnss-sdr       add GNSS-SDR, for GPS and Galileo satellites
   --with-rxx-lora       add rxx_lora, for LoRa packets
   --with-dec406         add dec406, for emergency beacons
   --with-dsd-fme        add DSD-FME, for digital voice signals
@@ -413,8 +415,8 @@ install_tool() {
     if [[ $t == dump1090 || $t == acarsdec || $t == redsea || $t == dumpvdl2 || $t == dumphfdl ]]; then
         apt-cache show "${PACKAGE[$t]}" >/dev/null 2>&1 || add_source || true   # with OpenWebRX+, the source is already there
     fi
-    # what SatDump only recommends is for its own window, which the page does not use
-    local less=(); [[ $t != satdump ]] || less=(--no-install-recommends)
+    # what these two only recommend is for a window of their own, or for other receivers. The page does not use it
+    local less=(); [[ $t != satdump && $t != gnss-sdr ]] || less=(--no-install-recommends)
     apt install -y "${less[@]}" "${PACKAGE[$t]}" || warn "${PROGRAM[$t]} could not be installed. Your system may not have it. The rest works without it."
     # no service of its own: that would keep the dongle for itself, or the sound card
     [[ $t != direwolf ]] || quiet systemctl disable --now direwolf || true
@@ -446,7 +448,7 @@ main() {
         case $arg in
             --with-openwebrx)    owrx=yes only=1 ;;
             --with-rtl433|--with-dump1090|--with-ais-catcher|--with-multimon-ng|--with-radiosonde|--with-wmbusmeters|--with-acarsdec|\
-            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious) want[${arg#--with-}]=yes only=1 ;;
+            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-gnss-sdr|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious) want[${arg#--with-}]=yes only=1 ;;
             --without-openwebrx) owrx=no ;;
             --port|--keep-days|--live-url)
                 (( $# )) || die "$arg needs a value."

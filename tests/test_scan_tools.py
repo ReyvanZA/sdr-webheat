@@ -10,7 +10,7 @@ from helper import ROOT, App
 sys.path.insert(0, str(ROOT / 'sdr-scan'))
 import tools  # noqa: E402
 
-NEW = {'rds': 'redsea', 'vdl2': 'dumpvdl2', 'aprs': 'direwolf', 'lora': 'rtl_lora', 'beacons': 'dec406_scan', 'voice': 'dsd-fme', 'navigation': 'voracious'}
+NEW = {'rds': 'redsea', 'vdl2': 'dumpvdl2', 'aprs': 'direwolf', 'lora': 'rtl_lora', 'beacons': 'dec406_scan', 'voice': 'dsd-fme', 'navigation': 'voracious', 'gnss': 'gnss-sdr'}
 
 
 def lines(a):
@@ -22,6 +22,7 @@ class NewTools(unittest.TestCase):
         expect = {'rds': 'Station: TEST FM, Pop music', 'vdl2': 'flight XX1234, XX-TST: TEST MESSAGE', 'aprs': 'N0CALL-9: Test position',
                   'lora': 'Text, 12.5 dB: Hello', 'beacons': 'TEST signal of a beacon: Exampleland, EPIRB, at 10.00000, 20.00000',
                   'navigation': 'Beacon ARL: direction 115° from the beacon, good signal',
+                  'gnss': 'GPS satellite 20: heard, strong signal',
                   'voice': 'DMR [SLOT1] slot2 | Color Code=01'}
         with App() as a:
             for tool, text in expect.items():
@@ -36,7 +37,8 @@ class NewTools(unittest.TestCase):
         want = {'rds': ('rtl_fm', '-g 19.7', '-p 5', '-T'), 'vdl2': ('dumpvdl2', '--gain 19.7', '--correction 5', '--bias 1'),
                 'aprs': ('rtl_fm', '-g 19.7', '-p 5', '-T'), 'lora': ('rtl_lora', '-g 19.7', '--center-freq 869520652 ', '-T'),
                 'beacons': ('dec406_scan', '406.1M 20 5'), 'voice': ('dsd-fme', ':20:5:12'),
-                'navigation': ('voracious', 'rtlsdr://?serial=00000001&gain=19.7&bias_tee=false --vor-freq 107.999460')}
+                'navigation': ('voracious', 'rtlsdr://?serial=00000001&gain=19.7&bias_tee=false --vor-freq 107.999460'),
+                'gnss': ('GNSS', 'SignalSource.freq=1575412123 ', 'AGC_enabled=false SignalSource.gain=19.7 ', 'rtl=00000001,bias=1 ')}
         with App() as a:
             a.ask('settings', {'serial': '00000001', 'values': {'gain': '19.7', 'ppm': '5', 'bias': 'on'}, 'sure': ['bias']})
             for tool, (program, *parts) in want.items():
@@ -102,6 +104,51 @@ class NewTools(unittest.TestCase):
             for x in ('AGWPORT 0', 'KISSPORT 0', 'ADEVICE stdin null'):
                 self.assertIn(x, conf)
 
+    def test_the_place_of_the_aerial_shows_only_when_someone_asks_for_it(self):
+        with App() as a:
+            a.ask('tool/start', {'id': 'gnss'})
+            a.until(lambda: 'Position known, with 5 satellites' in lines(a), 'the position')
+            self.assertIn('Position found. It stays hidden, until you choose Show it at Your position', lines(a))
+            everything = json.dumps(a.ask('tool')[1]) + json.dumps(a.state()) + (a.data / 'app.log').read_text()
+            for part in ('10.1', '30.1', '73.5', '74 m', '64.3'):
+                self.assertNotIn(part, everything)
+            a.ask('tool/stop', {})
+            self.assertEqual(a.ask('tool/config', {'id': 'gnss', 'options': {'place': 'show'}})[0], 200)
+            a.ask('tool/start', {'id': 'gnss'})
+            a.until(lambda: 'Position: 10.123456, -30.123456, height 74 m, with 5 satellites' in lines(a), 'the position in full')
+            a.ask('tool/stop', {})
+            # hidden again after it was shown: what is there already goes too
+            self.assertEqual(a.ask('tool/config', {'id': 'gnss', 'options': {'place': 'hide'}})[0], 200)
+            self.assertNotIn('10.1', json.dumps(a.ask('tool')[1]))
+            self.assertIn('GPS satellite 20: heard, strong signal', lines(a))
+            for f in a.data.rglob('*'):
+                self.assertFalse(f.is_file() and '10.123' in f.read_text(errors='replace'), f)
+
+    def test_the_satellite_tool_writes_and_sends_no_position(self):
+        with App() as a:
+            a.ask('tool/start', {'id': 'gnss'})
+            c = a.until(lambda: [c for c in a.commands() if c.startswith('GNSS ')], 'its settings')[0]
+            for x in ('PVT.output_enabled=false', 'flag_rtcm_server=false', 'enable_monitor=false', 'SUPL_gps_enabled=false', 'telecommand_enabled=false', 'rtl=00000001,bias=0 '):
+                self.assertIn(x, c)
+            self.assertNotIn('1B', c)
+            self.assertIn('--minloglevel=3', next(c for c in a.commands() if c.startswith('gnss-sdr ')))
+            a.ask('tool/stop', {})
+            a.ask('tool/config', {'id': 'gnss', 'gain': 'auto', 'options': {'systems': 'both'}})
+            a.ask('tool/start', {'id': 'gnss'})
+            c = a.until(lambda: [c for c in a.commands() if c.startswith('GNSS ')][1:], 'the second start')[0]
+            self.assertIn('Channels_1B.count=8', c)
+            self.assertIn('AGC_enabled=true', c)
+
+    def test_the_satellite_tool_takes_the_right_dongle_or_refuses(self):
+        # a serial number that it cannot use becomes a count, and it takes that for a serial number when there is one
+        for dongles, chosen, code, want in (('A,B', 'B', 200, 'rtl=B,'), ('A,x&y', 'x&y', 200, 'rtl=1,'), ('1,x&y', 'x&y', 400, ''), ('A,A', 'A (2)', 200, 'rtl=1,')):
+            with App(FAKE_DONGLES=dongles) as a:
+                a.ask('settings?look')
+                self.assertEqual(a.ask('tool/config', {'id': 'gnss', 'dongle': chosen})[0], 200)
+                self.assertEqual(a.ask('tool/start', {'id': 'gnss'})[0], code, (dongles, chosen))
+                if want:
+                    self.assertIn(want, a.until(lambda a=a: [c for c in a.commands() if c.startswith('GNSS ')], 'the tool')[0])
+
     def test_a_line_that_repeats_all_the_time_does_not_fill_the_log(self):
         with App() as a:
             a.ask('tool/start', {'id': 'voice'})
@@ -121,6 +168,25 @@ class Reading(unittest.TestCase):
         self.assertEqual(tools.read_vdl2('{"vdl2":{"avlc":{"src":{"addr":"4845F2","type":"Aircraft"},"frame_type":"S"}}}'), 'Aircraft 4845F2: heard, without a message')
         self.assertEqual(tools.read_vdl2('{"vdl2":{"avlc":{"src":{"addr":"10AB12","type":"Ground station"}}}}'), '')
         self.assertEqual(tools.read_vdl2('[]'), '')
+
+    def test_navigation_satellites(self):
+        # lines of the real program, with another place
+        for line, text in (
+                ('New GPS NAV message received in channel 0: subframe 2 from satellite GPS PRN 01 (Block IIF) with CN0=50 dB-Hz', 'GPS satellite 01: heard, strong signal'),
+                ('New Galileo E1 I/NAV message received in channel 10: ephemeris from satellite Galileo PRN E19 (Block IOV-FM3) with CN0=40 dB-Hz', 'Galileo satellite E19: heard, good signal'),
+                ('New Galileo E1 I/NAV reduced CED message received in channel 9 from satellite Galileo PRN E12 (Block IOV-FM2) with CN0=31 dB-Hz', 'Galileo satellite E12: heard, weak signal'),
+                ('\x1b[31mSatellite Galileo PRN E19 (Block IOV-FM3) reports an unhealthy status, not used for navigation\x1b[0m', 'Galileo satellite E19: says that it is out of use, so it does not count'),
+                ('Wrong rtlsdr device index given.', 'No dongle found.'),
+                ('Tracking of GPS L1 C/A signal started on channel 4 for satellite GPS PRN 30 (Block IIF)', ''), ('Loss of lock in channel 4!', ''), ('Current receiver time: 1 h 3 min 0 s', ''),
+                ('Velocity: East: 0.05 [m/s], North: -0.02 [m/s], Up = 0.11 [m/s]', '')):
+            self.assertEqual(tools.read_gnss(line), text)
+        place = 'Position at 2027-Jan-01 12:00:04.000000 UTC using 5 observations is Lat = 10.123456 [deg], Long = -30.123456 [deg], Height = 73.52 [m]'
+        self.assertEqual(tools.read_gnss('OO' + place), 'Position: 10.123456, -30.123456, height 74 m, with 5 satellites')
+        self.assertEqual(tools.read_gnss_discreet('O' + place), 'Position known, with 5 satellites')
+        self.assertEqual(tools.read_gnss_discreet(place + 'rtlsdr_read_async error'), '')
+        self.assertIn('too slow', tools.read_gnss('OOOCurrent receiver time: 12 s'))
+        self.assertEqual(tools.read_gnss('OsmoSdr arguments: rtl=0,bias=0'), '')
+        self.assertIn('no power', tools.read_gnss('Current receiver time: 3 min 0 s'))
 
     def test_lora(self):
         def packet(b):

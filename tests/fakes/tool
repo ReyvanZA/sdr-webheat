@@ -27,6 +27,11 @@ if name == 'dsd-fme':
 if name == 'voracious':                # it finds a dongle by its serial number
     sn = a[0].partition('serial=')[2].split('&')[0]
     i = str(os.environ.get('FAKE_DONGLES', '00000001').split(',').index(sn)) if sn else '0'
+if name == 'gnss-sdr':                 # so does this one, and otherwise by its count
+    conf = open(a[0].split('=')[1]).read()
+    open(log, 'a').write('GNSS ' + conf.replace('\n', ' ') + '\n')
+    sn, all_ = conf.partition('rtl=')[2].split(',')[0], os.environ.get('FAKE_DONGLES', '00000001').split(',')
+    i = str(all_.index(sn)) if sn in all_ else sn
 if name == 'radiosonde-auto-rx':       # like the real one: its receiver runs in a session of its own and stays behind when this one is killed
     import configparser, subprocess
     c = configparser.RawConfigParser(); c.read(a[1])
@@ -94,6 +99,9 @@ try:
            'dec406_scan': '{"event":"frame","country_name":"Exampleland","beacon_type_name":"EPIRB","self_test":true,"position":{"lat":10.0,"lon":20.0}}',
            'dsd-fme': '\x1b[32m20:11:12 Sync: +DMR  [SLOT1]  slot2  | Color Code=01 | VC6 \x1b[0m',
            'voracious': '{"timestamp":1798762428.2,"radial_deg":115.06,"frequency_mhz":116.0,"signal_quality":{"clipping_ratio":"<1.85e-7","snr_30hz_db":65.15,"snr_9960hz_db":29.36,"lock_quality":"9.99e-1","radial_variance":"3.07e-8","level_dbfs":-16.23,"noise_floor_dbfs":-46.66},"ident":"ARL"}',
+           'gnss-sdr': 'Current receiver time: 1 min 0 s\nNew GPS NAV message received in channel 6: subframe 2 from satellite GPS PRN 20 (Block IIR) with CN0=46 dB-Hz\n'
+                       'First position fix at 2027-Jan-01 12:00:00.000000 UTC is Lat = 10.1234 [deg], Long = -30.1234 [deg], Height= 64.3 [m]\n'
+                       '\x1b[1m\x1b[32mPosition at 2027-Jan-01 12:00:04.000000 UTC using 5 observations is Lat = 10.123456 [deg], Long = -30.123456 [deg], Height = 73.52 [m]\x1b[0m',
            'rtl_sdr': '{"_":"telegram","media":"water","name":"Water","id":"12345678","total_m3":123.4,"flow_temperature_c":12,"rssi_dbm":-50}'}.get(name)
     while True:
         if out: print(out, flush=True)

@@ -19,7 +19,7 @@ import time
 import uuid
 import zipfile
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import IO, Any, Callable, Iterable, NamedTuple, Protocol
 
@@ -110,6 +110,7 @@ class Tool:
     change: Callable[[Result, Result | None], Result | None] | None = None   # for a tool that tells how things are now: what is new since the last result
     advice: tuple[tuple[str, str, str], ...] = ()   # what its makers or users advise: 'gain' or the key of an option, the value, and why
 
+    discreet: Callable[[str], str] | None = None    # reads in place of `read` until someone chooses to see where they are
     live: bool = False                              # it sends sound to the page, and listens to the words in BUTTONS
 
     def ranges(self) -> tuple[tuple[float, float], ...]:
@@ -146,6 +147,9 @@ MODE = Option('mode', 'Kind of sound', (('auto', 'As usual for these frequencies
               'Aircraft use AM, and ships FM with wide channels. Most others use narrow FM.')
 PLAY = Option('play', 'What to play', (('voice', 'Only voices', ()), ('all', 'Every signal', ('-a',))),
               'Only voices: it stays silent until it hears that someone talks, which takes about a second. Then it plays the call from the start.')
+SYSTEMS = Option('systems', 'Satellites', (('gps', 'GPS', ()), ('both', 'GPS and Galileo', ('1B',))), 'With Galileo it can use more satellites, but the computer has about three times as much work.')
+PLACE = Option('place', 'Your position', (('hide', 'Hide it, and only say that it was found', ()), ('show', 'Show it', ())),
+               'It is the exact place of your aerial. Hidden, it is also not in a picture that you take of this page. Your choice stays until you change it.')
 LIVE = {'squelch': range(6, 41), 'clean': range(3)}      # what the page can change while the scanner runs: dB above the noise, and noise reduction
 WAIT = Option('wait', 'When the voice stops', (('1', 'Wait 1 second, then go on', ('-w', '1')), ('0', 'Go on at once', ('-w', '0.2')), ('4', 'Wait 4 seconds for an answer', ('-w', '4'))))
 BUTTONS = ('hold', 'go', 'next', 'skip')             # all that the page can tell a tool that runs
@@ -233,6 +237,16 @@ def check_navigation(d: Dongle, seen: list[Dongle]) -> None:
     """voracious counts the dongles in an order of its own, so only the serial number tells it which one. With one dongle, nothing can go wrong."""
     if len(seen) != 1 and (d.twin or not PLAIN.fullmatch(d.serial)):
         raise ValueError('This tool finds a dongle by its serial number, and that does not tell yours apart. Give each dongle a number of its own first, such as SDR1.')
+
+
+def check_gnss(d: Dongle, seen: list[Dongle]) -> None:
+    # without a usable serial number it gets the count, and it looks for a dongle with that as its serial number first
+    if not _by_serial(d) and any(x.index != d.index and x.serial.split(' (')[0] == str(d.index) for x in seen):
+        raise ValueError('This tool cannot tell your dongles apart, because another one has the serial number %d. Give that one a name such as SDR1.' % d.index)
+
+
+def _by_serial(d: Dongle) -> bool:
+    return not d.twin and bool(PLAIN.fullmatch(d.serial))
 
 
 def check_satellites(d: Dongle, seen: list[Dongle]) -> None:
@@ -327,6 +341,73 @@ def _navigation(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[l
     who = '?serial=%s&' % d.serial if PLAIN.fullmatch(d.serial) else '0?'
     # a beacon sends its name about every 10 seconds, so then nearly every line has it
     return [['voracious', 'rtlsdr://%sgain=%s&bias_tee=false' % (who, s['gain']), '--vor-freq', mhz, '--window', '10']]
+
+
+# GPS and Galileo on 1575.42 MHz. The numbers are those of its makers, for 2 million samples a second. It can also write files with
+# the position, answer on a port and ask a server for help: here it does none of that
+GNSS = '''[GNSS-SDR]
+GNSS-SDR.internal_fs_sps=2000000
+GNSS-SDR.SUPL_gps_enabled=false
+GNSS-SDR.telecommand_enabled=false
+SignalSource.implementation=Osmosdr_Signal_Source
+SignalSource.item_type=gr_complex
+SignalSource.sampling_frequency=2000000
+SignalSource.freq=%d
+SignalSource.AGC_enabled=%s
+SignalSource.gain=%s
+SignalSource.osmosdr_args=rtl=%s,bias=%d
+SignalConditioner.implementation=Pass_Through
+SignalConditioner.item_type=gr_complex
+Channels.in_acquisition=1
+TelemetryDecoder_1C.implementation=GPS_L1_CA_Telemetry_Decoder
+Observables.implementation=Hybrid_Observables
+PVT.implementation=RTKLIB_PVT
+PVT.positioning_mode=Single
+PVT.iono_model=Broadcast
+PVT.trop_model=Saastamoinen
+PVT.output_rate_ms=1000
+PVT.display_rate_ms=60000
+PVT.output_enabled=false
+PVT.flag_rtcm_server=false
+PVT.flag_nmea_tty_port=false
+PVT.flag_rtcm_tty_port=false
+PVT.enable_monitor=false
+Channels_1C.count=8
+Acquisition_1C.implementation=GPS_L1_CA_PCPS_Acquisition
+Acquisition_1C.item_type=gr_complex
+Acquisition_1C.pfa=0.01
+Acquisition_1C.doppler_max=10000
+Acquisition_1C.doppler_step=250
+Acquisition_1C.blocking=false
+Tracking_1C.implementation=GPS_L1_CA_DLL_PLL_Tracking
+Tracking_1C.item_type=gr_complex
+Tracking_1C.pll_bw_hz=40
+Tracking_1C.dll_bw_hz=4
+'''
+GALILEO = '''Channels_1B.count=8
+Acquisition_1B.implementation=Galileo_E1_PCPS_Ambiguous_Acquisition
+Acquisition_1B.item_type=gr_complex
+Acquisition_1B.pfa=0.0000002
+Acquisition_1B.doppler_max=10000
+Acquisition_1B.doppler_step=125
+Acquisition_1B.blocking=false
+Tracking_1B.implementation=Galileo_E1_DLL_PLL_VEML_Tracking
+Tracking_1B.item_type=gr_complex
+Tracking_1B.pll_bw_hz=15
+Tracking_1B.dll_bw_hz=0.75
+TelemetryDecoder_1B.implementation=Galileo_E1B_Telemetry_Decoder
+'''
+
+
+def _gnss(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    # it has no setting for a frequency correction. So ask for the frequency at which this dongle really hears the satellites
+    hz = round(int(f[0]) / (1 + int(s['ppm']) / 1e6))
+    auto = s['gain'] == 'auto'
+    conf = tmp / 'gnss-sdr.conf'
+    conf.write_text(GNSS % (hz, str(auto).lower(), '0' if auto else s['gain'], d.serial if _by_serial(d) else d.index, s['bias'] == 'on')
+                    + (GALILEO if SYSTEMS.args(s) else ''))
+    # its own log would hold the position. 3: only what makes it stop
+    return [['gnss-sdr', '--config_file=%s' % conf, '--log_dir=%s' % tmp, '--minloglevel=3']]
 
 
 GRID = {'am': 25e3 / 3, 'fm': 6250, 'wfm': 12500}      # Hz from one channel to the next, in a range of your own
@@ -994,6 +1075,48 @@ def read_satellite(line: str) -> str:
     return 'Making the pictures' if text.startswith('Writing images') else ''
 
 
+NAV_MESSAGE = re.compile(r'(?:New )?(GPS|Galileo) .*from satellite \w+ PRN (\w+).* with CN0=([\d.e+]+) dB-Hz')
+POSITION = re.compile(r'Position at .* using (\d+) observations is Lat = (-?[\d.]+) \[deg\], Long = (-?[\d.]+) \[deg\], Height = (-?[\d.]+) \[m\]')
+UNHEALTHY = re.compile(r'Satellite (GPS|Galileo) PRN (\w+).* not used for navigation')
+
+GNSS_SAYS = (('First position fix', 'Position found. It shows once a minute'), ('Wrong rtlsdr device', 'No dongle found.'),
+             ('Current receiver time: 3 min 0 s', 'Listening for 3 minutes now. Still no satellites? Then the aerial may not see the sky, or an active aerial gets no power.'))
+
+
+PLACED = 'Position: '                     # how a line with the place of the aerial starts. The page looks for it too
+
+
+def read_gnss(line: str) -> str:
+    """Only satellites that sent a message that came in whole. It also starts to follow many that are not there."""
+    line = re.sub(r'\x1b\[[\d;]*m', '', line).strip()
+    lost = re.match('O+(?!smo)', line)          # the driver prints an O, without a new line, for each part that came too fast
+    return gnss_line(line[lost.end():] if lost else line) or ('The computer is too slow: a part of the signal was lost.' if lost else '')
+
+
+def gnss_line(line: str) -> str:
+    if m := NAV_MESSAGE.fullmatch(line):
+        return '%s satellite %s: heard, %s signal' % (m[1], m[2], strength(float(m[3])))
+    if m := POSITION.fullmatch(line):
+        return PLACED + '%s, %s, height %.0f m, with %s satellites' % (m[2], m[3], float(m[4]), m[1])
+    if m := UNHEALTHY.fullmatch(line):
+        return '%s satellite %s: says that it is out of use, so it does not count' % (m[1], m[2])
+    return next((text for start, text in GNSS_SAYS if line.startswith(start)), '') or _trouble(line)
+
+
+def strength(db: float) -> str:
+    return 'strong' if db >= 43 else 'good' if db >= 36 else 'weak'
+
+
+def read_gnss_discreet(line: str) -> str:
+    """The same, without where you are."""
+    text = read_gnss(line)
+    if text.startswith(PLACED):
+        return 'Position known,' + text.rpartition(',')[2]
+    if text.startswith('Position found'):
+        return 'Position found. It stays hidden, until you choose Show it at Your position'
+    return '' if re.search('Lat|Long', line) else text           # a broken line can still hold it
+
+
 def watch_sondes(tmp: Path) -> list[tuple[str, str]]:
     """The last position of each balloon, from the file that the tracker keeps for it."""
     out = []
@@ -1088,6 +1211,10 @@ TOOLS = {t.id: t for t in (
          'After that, the pictures show below.', 'satdump', (('137.9 MHz', ('--frequency', '137900000')), ('137.1 MHz', ('--frequency', '137100000'))),
          ('satdump',), _satellites, read_satellite, group='Weather balloons and satellites', spots=((137.04, 137.16), (137.84, 137.96)), finish=300,
          options=(PASSES, SIGNAL, GAPS)),
+    Tool('gnss', 'GPS and Galileo', 'GNSS-SDR', 'Finds navigation satellites, and works out from them where your aerial is. It needs an aerial for GPS that sees the sky. '
+         'The first position takes a minute or more.', 'gnss-sdr', (('1575.42 MHz', ('1575420000',)),), ('gnss-sdr',), _gnss, read_gnss, group='Weather balloons and satellites',
+         spots=((1574.4, 1576.45),), once=True, options=(SYSTEMS, PLACE), discreet=read_gnss_discreet,
+         advice=(('gain', '38.6', 'Its makers use 40 dB with a dongle.'),)),
     Tool('meters', 'Water and heat meters', 'wmbusmeters', 'Reads the meters that it hears. You can give a meter a name, or the '
          'key that it needs.', 'wmbusmeters', (('868.95 MHz', ('-f', '868625000')),), ('wmbusmeters', 'rtl_wmbus', 'rtl_sdr'), _meters, read_meter,
          group='Sensors and meters', spots=((868.9, 869),), power=False, advice=(('gain', 'auto', AUTO),)),
@@ -1224,6 +1351,11 @@ def checked_gain(value: object, old: str, sure: object) -> str:
     if j['why'] and j['value'] != old and not (isinstance(sure, list) and 'gain' in sure):
         raise NotSure({'gain': j})
     return j['value']
+
+
+def as_wanted(t: Tool, s: Settings) -> Tool:
+    """The position stays out of the output, until someone chose to see it."""
+    return replace(t, read=t.discreet) if t.discreet and s['place'] != 'show' else t
 
 
 class Busy(ValueError):
@@ -1466,6 +1598,9 @@ class Tools:
             mine['meters'] = self.meters() if q.get('meters') is None else self.checked_meters(q['meters'], q.get('seen'))
         self.conf['tools'][t.id] = mine
         self.write()
+        if t.discreet and mine['options']['place'] != 'show':      # also what it said before
+            with self.lock:
+                self.logs[t.id] = deque((x for x in self.logs.get(t.id, ()) if not x[2].startswith(PLACED)), maxlen=500)
 
     @staticmethod
     def find(tool: str) -> Tool:
@@ -1514,6 +1649,8 @@ class Tools:
             check_voice(d, self.dongles.seen)
         if t.id == 'satellites':
             check_satellites(d, self.dongles.seen)
+        if t.id == 'gnss':
+            check_gnss(d, self.dongles.seen)
 
     def start(self, tool: str, stop_scan: bool) -> None:
         with self.lock:
@@ -1670,7 +1807,7 @@ class Tools:
             threading.Thread(target=self.look_at, args=(t.watch, tmp), daemon=True).start()
         self.say('Listening' + (' on ' + where if where else ''))
         assert self.procs[-1].stdout
-        self.relay(t, self.procs[-1].stdout, where)
+        self.relay(as_wanted(t, s), self.procs[-1].stdout, where)
         if not self.ending.is_set() and not self.passed:
             self.say('%s stopped by itself. Is the dongle plugged in?' % t.program)
 
