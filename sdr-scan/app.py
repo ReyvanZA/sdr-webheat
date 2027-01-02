@@ -101,6 +101,7 @@ NAMED = re.compile(r'^daily-([\d.]+)-to-([\d.]+)-MHz_')   # the range of a scan 
 def slug(t: Any) -> Any: return re.sub(r'[^A-Za-z0-9.]+', '-', t).strip('-')
 RUNS = ('sequential', 'random', 'rotate')   # the ranges of an aerial plan: as listed, in another order each day, or one range per day
 MINUTES = (2, 10, 60, 180, 720, 1440)
+LARGEST = {'/tool/list': 8_000_000}                 # bytes of a request. All others are small
 now = datetime.now
 
 def midnight() -> Any:
@@ -851,7 +852,7 @@ class Web(BaseHTTPRequestHandler):
     def do_POST(self) -> Any:
         # JSON only: a form on another site cannot send this
         size = int(self.headers.get('Content-Length') or 0)
-        if self.headers.get('Content-Type') != 'application/json' or size > 4000:
+        if self.headers.get('Content-Type') != 'application/json' or size > LARGEST.get(self.path, 4000):
             return self.reply(415, {'error': 'JSON only'})
         try:
             q = json.loads(self.rfile.read(size) or b'{}')
@@ -916,6 +917,8 @@ class Web(BaseHTTPRequestHandler):
             TOOLS.set_live(q['what'], q['value'])
         elif self.path == '/tool/config':
             TOOLS.set_config(q)
+        elif self.path == '/tool/list':
+            TOOLS.set_list(q['text'])
         else:
             return 404, {'error': 'not found'}
         return 200, TOOLS.state()
