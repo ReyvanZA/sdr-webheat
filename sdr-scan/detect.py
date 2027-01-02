@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """detect.py scan.csv.gz [--clip=lo:hi]   Lists the signals in a rtl_power log as JSON.
-always:  the usual level of a frequency is clearly above the quiet level around it.
+always:  the usual level of a frequency is clearly above the noise floor around it.
 burst:   now and then clearly above its own usual level. started/stopped: one such stretch at the end or the start.
 changes: always there, with a varying level. A rise over a wide stretch at once is taken out first,
          so a moved aerial or a passing burst of interference does not fill the list."""
@@ -34,7 +34,7 @@ def load(src: Any, clip: Any, only: Any = None) -> Any:
             f0 = f
         if len(f) < .9 * len(f0):       # sweep cut short by a stop
             continue
-        wait.append(((z if len(f) == len(f0) else np.interp(f0, f, z)).astype(np.float32), t))
+        wait.append(((z if np.array_equal(f, f0) else np.interp(f0, f, z)).astype(np.float32), t))
         if len(wait) == group:
             rows.append(np.maximum.reduce([w[0] for w in wait])); times.append(wait[0][1]); wait = []
         if len(rows) * len(f0) > MOST:
@@ -53,11 +53,12 @@ def around(z: Any, n: Any, p: Any) -> Any:
     return np.stack([np.interp(np.arange(W), at, r) for r in b]).astype(np.float32)
 
 def quiet(z: Any, n: Any) -> Any:
-    """Quiet level near each frequency. Looks up to 5 blocks of n steps away, so that a wide block of masts still stands out."""
+    """Noise floor near each frequency. Looks up to 5 blocks of n steps away, so that a wide block of masts still stands out.
+    The noise of a receiver can rise and stay high. So only what is above both sides is a signal: the highest of the two sides counts."""
     k = max(1, len(z) // n)
     cut = np.linspace(0, len(z), k + 1).astype(int)
-    b = np.pad([np.percentile(z[i:j], 10) for i, j in zip(cut, cut[1:])], 5, mode='reflect' if k > 5 else 'edge')
-    b = np.percentile(np.lib.stride_tricks.sliding_window_view(b, 11), 30, axis=1)
+    b = [np.percentile(z[i:j], 10) for i, j in zip(cut, cut[1:])]
+    b = [max(min(b[max(0, i - 5):i + 1]), min(b[i:i + 6])) for i in range(k)]
     return np.interp(np.arange(len(z)), (cut[:-1] + cut[1:]) / 2, b).astype(np.float32)
 
 def runs(on: Any, gap: Any) -> Any:
@@ -65,7 +66,7 @@ def runs(on: Any, gap: Any) -> Any:
     return [(int(p[0]), int(p[-1]) + 1) for p in np.split(i, np.flatnonzero(np.diff(i) > gap + 1) + 1)] if len(i) else []
 
 def loud(f: Any, m: Any) -> Any:
-    """Where there is a signal: (height of the usual level above the quiet level, always there, m without the usual level, comes and goes).
+    """Where there is a signal: (height of the usual level above the noise floor, always there, m without the usual level, comes and goes).
     m is changed. With fewer than 5 sweeps the last one is None."""
     step = float(np.median(np.diff(f)))
     base = np.percentile(m, 30, axis=0).astype(np.float32)

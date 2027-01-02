@@ -21,7 +21,7 @@ Click a band or a signal in the table on the map page, and then **Analyse**. You
 | Part | What it shows |
 | --- | --- |
 | Time on air | How much of the scanned time a signal was heard, for each 15 or 30 minutes, 1, 3 or 6 hours of the day |
-| Strength | The average and peak level for the same parts of the day |
+| Strength | The average and peak level for the same parts of the day, with a line for the noise floor: the quiet level in and near this band |
 | On and off | Each time that it was heard, how long it lasted and how long it was silent before |
 | Likely match | What this part of the spectrum is mostly used for, and the tools that may fit |
 

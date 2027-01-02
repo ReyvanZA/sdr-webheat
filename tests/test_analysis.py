@@ -11,8 +11,8 @@ DAY = datetime.datetime(2026, 5, 4)
 CARRIER, BURST, NEAR = 445.05, 446.05, 460.05     # MHz: always there, comes and goes, and one in another band
 
 
-def log(path, start, lines, on, sec=60, lo=430, hi=470, skip=(), dip=0):
-    """Steps of 100 kHz, one line per sec seconds. on(i): is BURST on the air during line i?"""
+def log(path, start, lines, on, sec=60, lo=430, hi=470, skip=(), dip=0, extra=lambda mhz: 0):
+    """Steps of 100 kHz, one line per sec seconds. on(i): is BURST on the air during line i? extra(mhz): dB more, such as noise that is higher there"""
     rnd = random.Random(2)
     with gzip.open(path, 'wt') as g:
         for i in range(lines):
@@ -20,7 +20,7 @@ def log(path, start, lines, on, sec=60, lo=430, hi=470, skip=(), dip=0):
                 continue
             t = (start + datetime.timedelta(seconds=sec * (i + 1))).strftime('%Y-%m-%d, %H:%M:%S')     # written at the end of the line
             for a in range(lo, hi, 2):
-                v = [-20 + rnd.random() - (dip if k in (0, 19) else 0) + (15 if abs(a + (k + .5) / 10 - CARRIER) < .01 else 0)
+                v = [-20 + rnd.random() + extra(a + (k + .5) / 10) - (dip if k in (0, 19) else 0) + (15 if abs(a + (k + .5) / 10 - CARRIER) < .01 else 0)
                      + (20 if on(i) and abs(a + (k + .5) / 10 - BURST) < .01 else 0)
                      + (20 if i % 2 and abs(a + (k + .5) / 10 - NEAR) < .01 else 0) for k in range(20)]
                 g.write(', '.join([t, str(a * 10**6), str((a + 2) * 10**6), '100000', '10', *('%.2f' % x for x in v)]) + '\n')
@@ -58,6 +58,20 @@ class Analysis(unittest.TestCase):
             self.assertEqual((sum(b[1] for b in alone['blocks'] if b), alone['steady'], alone['count'], alone['times'][0][5]), (3600, True, 1, True))
             empty = self.ask(a, 'Test_1', 440, 442)
             self.assertEqual((empty['count'], empty['times']), (0, []))
+
+    def test_each_band_has_its_own_noise_floor(self):
+        with App() as a:    # the noise is 9 dB higher from 430 MHz on, and a block of masts is 15 dB above that
+            self.put(a, 'Test_1', DAY, 60, lambda i: 10 <= i < 20, lo=330, hi=530, extra=lambda mhz: 9 * (mhz > 430) + 15 * (480 < mhz < 505))
+            low, high = self.ask(a, 'Test_1', 350, 352), self.ask(a, 'Test_1', 450, 452)
+            self.assertAlmostEqual(low['floor'], -19.8, delta=.5)
+            self.assertAlmostEqual(high['floor'], -10.8, delta=.5)
+            for r in (low, high):                           # only noise
+                self.assertEqual((r['steady'], r['share'], r['count']), (False, 0, 0))
+            self.assertEqual(self.ask(a, 'Test_1', 446, 446.2)['times'][0][2], 600)     # what comes and goes is still heard
+            self.assertTrue(self.ask(a, 'Test_1', 445, 445.1)['steady'])                # and so is a steady signal in the higher noise
+            masts = self.ask(a, 'Test_1', 482, 503)
+            self.assertTrue(masts['steady'])
+            self.assertAlmostEqual(masts['floor'], -10.8, delta=.5)                     # not the level of the masts
 
     def test_an_interrupted_scan_does_not_count_the_gap(self):
         with App() as a:    # lines 20 to 39 are missing, and it was on just before and after
