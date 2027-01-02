@@ -660,6 +660,7 @@ function menu() {   // a tab with the name of a tool. Its list has the tools tha
 $('tdrop').addEventListener('beforetoggle', e => { if (e.newState !== 'open') return; const b = $('tmenu').getBoundingClientRect(), d = $('tdrop'); d.style.minWidth = b.width + 'px'; d.style.top = b.bottom + 4 + 'px'; d.style.left = Math.max(8, Math.min(b.left, innerWidth - Math.max(b.width, 290) - 8)) + 'px'; });
 async function openTool(id, pick) {   // the fields hold one tool, so ask before another one takes them. pick: what to choose there, see How in guide.py
   if (dirty && !light && form !== id) { if (await ask('Leave without saving?', ['You changed the configuration of ' + toolOf(form).program + '.'], 'Leave without saving', 'Go back') !== 'yes') { go('tool=' + form); return; } dirty = false; }
+  else if (dirty && !light && pick && await ask('Replace what you filled in?', ['You changed the configuration of ' + toolOf(id).program + ', and did not save it yet.'], 'Use the settings for this signal', 'Keep mine') !== 'yes') pick = '';
   picking = pick ? {id, pick} : null; go('tool=' + id); if (at() === id && !$('vtool').hidden) drawTool();
 }
 function card({t, f}) {
