@@ -104,3 +104,5 @@
 | 2027-01-02 | The owner, on the real server | The Analysis page said that Weather satellites was on air all night. It was noise, which is higher from about 134 MHz on. The tests only had noise that is the same everywhere |
 | 2027-01-02 | Reviewer | The new noise floor still took the first 3 MHz after a sudden rise of the noise for a signal, and lost mobile masts near the edge of a scan. The test had a slow rise, and did not look there |
 | 2027-01-02 | Acceptance tester | Close on a SatDump that runs: it stops slowly, so it came back in the list of tools in the menu |
+| 2027-01-02 | Browser test of the map sliders | The question marks outside a window opened nothing. Those of the voice scanner, Squelch and Noise reduction, never worked: no test had clicked them |
+| 2027-01-02 | Acceptance tester | On a phone, a tap on a question mark could open the explanation and close it at once, in every window. The tests only used a mouse |

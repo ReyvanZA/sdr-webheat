@@ -85,7 +85,7 @@ def save(blocks: Any, out: Any, view: Any) -> Any:
     d, y, place = ImageDraw.Draw(im), 0, []
     for (g, times, lo, hi), h in zip(blocks, tall):
         if many:
-            d.rectangle((0, y, W + L, y + 2), fill=190)
+            d.rectangle((0, y, W + L, y + 2), fill=255)
             for x in range(L, W + L, 1800):     # repeated, so the full-detail picture keeps its headers
                 d.text((x, y + 9), '%g to %g MHz,  %s to %s' % (round(lo / 1e6), round(hi / 1e6), times[0][11:16], times[-1][11:16]), fill=255, font=ImageFont.load_default(17))
         y += head
