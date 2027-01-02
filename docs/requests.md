@@ -42,6 +42,8 @@ New requests go here first. They are planned at the start of the next round.
 | On that page: how busy it is, when it was on and off, and what it may be | Built. Recommended to the owner, who said to go on |
 | A signal index: all known signals from 500 kHz to 1.8 GHz, each with its tool | Built, waits for the owner |
 | In the signal index: links to web, console and desktop tools for the signals that have no tool in the app, as blue buttons. The page is last in the menu, before Settings | Built, waits for the owner |
+| In the signal index: the signals that were missing, each tool at every signal that it can receive, and where in the world each signal is used, with a choice of region at the top | Built, waits for the owner |
+| The name at the top left links to the page on GitHub, with a small green radar screen behind it | Built, waits for the owner |
 | The menu stays on the screen when you scroll, on every page | Built, waits for the owner |
 | How to listen, on the page of each tool: mode (USB, LSB, NFM and others), bandwidth and what to set for each signal. All of it is in the signal index too, for every signal | Built, waits for the owner |
 | A voice scanner: go quickly across a range such as aircraft voice, stop and play when someone talks, go on when it ends, and hold to stay on a frequency. The sound plays in the browser | Built, waits for the owner |

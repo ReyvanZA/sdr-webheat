@@ -46,7 +46,7 @@ class Guide(unittest.TestCase):
                 for mhz in re.findall(r'Choose (?:[A-Z]\w+ [a-z]+, )?(\d+(?:\.\d+)?)(?: or (\d+\.\d+))?(?: MHz)', h.tool):
                     for x in filter(None, mhz):
                         self.assertIn(x, labels, (name, t.id))
-                own = re.search(r'Own frequency and fill in (\d+)', h.tool)
+                own = re.search(r'Own frequency and fill in (\d+(?:\.\d+)?)', h.tool)
                 if 'Own frequency' in h.tool:
                     self.assertIsNotNone(t.own, (name, t.id))
                 if own:

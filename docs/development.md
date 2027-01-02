@@ -19,6 +19,7 @@ The tests use a simulated dongle. The rules for changes are in [CLAUDE.md](../.c
 | `sdr-scan/detect.py` | Finds the signals in a scan |
 | `sdr-scan/analyse.py` | Works out what one band or signal did during the day |
 | `sdr-scan/known.py` | The signal index: what sends where, and which tool reads it |
+| `sdr-scan/regions.py` | Where in the world each signal of the index is used |
 | `sdr-scan/guide.py` | How to listen to each signal of the index: mode, bandwidth and settings |
 | `sdr-scan/dongles.py` | Finds the dongles, and keeps their settings safe |
 | `sdr-scan/tools.py` | Starts and stops the tools |

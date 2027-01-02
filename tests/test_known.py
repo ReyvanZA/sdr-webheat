@@ -6,6 +6,7 @@ from helper import ROOT, App
 
 sys.path.insert(0, str(ROOT / 'sdr-scan'))
 import known  # noqa: E402
+import regions  # noqa: E402
 import tools  # noqa: E402
 
 COMING: set[str] = set()      # being built next to this. Until then the page leaves them out. Take one out when it is in tools.py
@@ -31,7 +32,7 @@ class Index(unittest.TestCase):
         for k in known.INDEX:
             for t in k.tools:
                 self.assertIn(t, tools.TOOLS.keys() | COMING, k.name)
-                spots = tools.TOOLS[t].spots if t in tools.TOOLS else ()
+                spots = tools.TOOLS[t].spots + tools.TOOLS[t].ranges() if t in tools.TOOLS else ()   # also where you can choose a frequency of your own
                 self.assertTrue(not spots or any(a <= hi and lo <= b for lo, hi in k.at for a, b in spots), (k.name, t))
 
     def test_tools_outside_the_app_have_an_official_page(self):
@@ -46,6 +47,31 @@ class Index(unittest.TestCase):
     def test_every_tool_is_in_the_index(self):
         self.assertEqual(tools.TOOLS.keys() - {t for k in known.INDEX for t in k.tools}, set())
 
+    def test_every_signal_says_where_in_the_world_it_is_used(self):
+        self.assertEqual({k.name for k in known.INDEX}, set(regions.REGIONS))
+        for name, (where, note) in regions.REGIONS.items():
+            self.assertTrue(where, name)
+            self.assertEqual(list(where), [r for r in regions.WORLD if r in where], name)       # each one once, in the same order
+            self.assertFalse(note.endswith('.'), name)
+            if 'North America' in name:
+                self.assertIn(regions.AMERICAS, where, name)
+            if 'China' in name or 'Japan' in name:
+                self.assertIn(regions.ASIA, where, name)
+            if 'outside Europe' in name:
+                self.assertNotIn(regions.EUROPE, where, name)
+
+    def test_the_regions_of_signals_that_we_know_for_sure(self):
+        world, where = regions.WORLD, lambda name: regions.where(name)['regions']
+        for name in ('Aircraft positions (ADS-B)', 'Ship positions (AIS)', 'FM radio', 'GPS, Galileo, GLONASS and BeiDou'):
+            self.assertEqual(where(name), world, name)
+        self.assertEqual(regions.where('Small aircraft, North America (UAT)'), {'regions': (regions.AMERICAS,), 'note': 'United States'})
+        self.assertEqual(where('Sensors, 868 MHz'), (regions.EUROPE,))
+        self.assertEqual(where('CB radio on UHF'), (regions.ASIA,))
+
+    def test_a_voice_that_the_scanner_can_play_names_the_scanner(self):
+        for name in ('Amateur 4 m', 'Land mobile, 4 m band', 'Weather radio, North America', 'Military satellites', 'CB radio on UHF', 'Air traffic control, voice'):
+            self.assertIn('scanner', next(k.tools for k in known.INDEX if k.name == name), name)
+
     def test_the_page_gets_it_from_low_to_high(self):
         with App() as a:
             code, r = a.ask('index')
@@ -54,6 +80,7 @@ class Index(unittest.TestCase):
         self.assertEqual([k['at'][0][0] for k in r], sorted(k['at'][0][0] for k in r))
         pager = next(k for k in r if k['name'] == 'Emergency service pagers')
         self.assertEqual((pager['at'], pager['tools'][0]), ([[169.65, 169.65]], 'pagers'))
+        self.assertEqual(pager['where']['regions'], [regions.EUROPE])
         uat = next(k for k in r if '(UAT)' in k['name'])
         self.assertEqual(uat['links'][0], ['dump978', 'console', 'https://github.com/flightaware/dump978'])
 

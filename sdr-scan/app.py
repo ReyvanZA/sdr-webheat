@@ -20,6 +20,7 @@ from urllib.parse import unquote
 from dongles import Dongles, NotSure, judge
 from guide import guide
 from known import index
+from regions import where
 from tools import Busy, Tools
 from updates import Updates
 HERE = Path(__file__).resolve().parent
@@ -56,7 +57,7 @@ PLAN = [
     ('Iridium satellites', 1610, 1626.5), ('Satellite phones, up', 1626.5, 1675), ('Weather satellites 1.7 GHz', 1675, 1710), ('1800 MHz mobile, phones', 1710, 1750),
 ]
 # what is the same for everyone: the page and its signal index
-FIXED: dict[str, Any] = {'/': lambda: ((HERE / 'index.html').read_bytes(), 'text/html; charset=utf-8'), '/index': lambda: ([{**k, 'how': guide(str(k['name']))} for k in index()],)}
+FIXED: dict[str, Any] = {'/': lambda: ((HERE / 'index.html').read_bytes(), 'text/html; charset=utf-8'), '/index': lambda: ([{**k, 'how': guide(str(k['name'])), 'where': where(str(k['name']))} for k in index()],)}
 STEPS = (1, 5, 10, 25, 50, 100)   # kHz
 MOST = 35000   # steps in one sweep; more would need too much memory and disk
 def band(label: Any, lo: Any, hi: Any) -> Any:
