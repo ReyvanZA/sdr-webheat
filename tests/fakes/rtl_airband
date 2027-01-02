@@ -1,0 +1,48 @@
+#!/usr/bin/python3
+"""Stands in for RTLSDR-Airband. Reads the real settings. On each channel someone talks for a second, and then is silent for 2.
+A channel that is always open has sound all the time. Like the real one, it writes a recording when a call is over."""
+import array, math, os, re, signal, socket, sys, time
+log = os.environ['FAKE_LOG']
+conf = open(sys.argv[sys.argv.index('-c') + 1]).read()
+number = re.search(r'index = (\d+)', conf)[1]
+open(log, 'a').write('rtl_airband ' + re.sub(r'\s+', ' ', conf) + '\n')
+if os.environ.get('FAKE_CRASH'):
+    print('Failed to open rtlsdr device #%s.' % number, file=sys.stderr, flush=True); sys.exit(1)
+lock = log + '.dongle' + number
+if os.path.exists(lock) and os.path.exists('/proc/' + (open(lock).read() or 'self')):
+    open(log, 'a').write('CLASH rtl_airband\n'); sys.exit(1)
+open(lock, 'w').write(str(os.getpid()))
+rows = [(int(f), m, float(q), int(re.search(r'dest_port = (\d+)', o)[1]), re.search(r'directory = "(.*?)"; filename_template = "(.*?)"', o))
+        for f, m, q, o in re.findall(r'freq = (\d+); modulation = "(\w+)"; squelch_snr_threshold = ([\d.]+); outputs: \( (.*) \); \}', conf)]
+out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+over = []
+signal.signal(signal.SIGTERM, lambda *_: over.append(1))
+
+
+def mp3(seconds):
+    """A silent MP3 file with the tag that the real encoder writes: 8 kHz, 72 ms for each frame, 8 kb/s."""
+    frames = round(seconds / .072)
+    def frame(body=b''): return (b'\xff\xe3\x18\xc4' + body).ljust(72, b'\0')
+    return frame(bytes(9) + b'Xing' + (1).to_bytes(4, 'big') + frames.to_bytes(4, 'big')) + frame() * frames
+
+
+print('RTLSDR device %s initialized' % number, file=sys.stderr, flush=True)
+start, turn = time.time(), 0
+open_at = {}
+while not over:
+    at = turn / 8
+    for i, (hz, mode, squelch, port, file) in enumerate(rows):
+        talks = not squelch or 0 <= (at - i * .5) % 3 < 1 and at >= i * .5
+        if talks:
+            out.sendto(array.array('f', [.5 * math.sin(2 * math.pi * 400 * (i + 1) * (at + k / 16000)) for k in range(2000)]).tobytes(), ('127.0.0.1', port))
+            open_at.setdefault(i, time.time())
+        elif i in open_at:
+            t = open_at.pop(i)
+            if file:
+                open('%s/%s_%s.mp3' % (*file.groups(), time.strftime('%Y%m%d_%H%M%S', time.gmtime(t))), 'wb').write(mp3(at - i * .5 - (at - i * .5) // 3 * 3))
+    turn += 1
+    time.sleep(max(0, start + turn / 8 - time.time()))
+for i, t in open_at.items():
+    if rows[i][4]:
+        open('%s/%s_%s.mp3' % (*rows[i][4].groups(), time.strftime('%Y%m%d_%H%M%S', time.gmtime(t))), 'wb').write(mp3(time.time() - t))
+os.unlink(lock)

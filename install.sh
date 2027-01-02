@@ -23,9 +23,12 @@ PATH=/usr/local/sbin:/usr/local/bin:$PATH  # where the built tools are. "pct exe
 declare -A PROGRAM=([rtl433]=rtl_433 [dump1090]=dump1090-fa [ais-catcher]=AIS-catcher [multimon-ng]=multimon-ng
     [radiosonde]=radiosonde-auto-rx [wmbusmeters]=wmbusmeters [acarsdec]=acarsdec
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [direwolf]=direwolf [rxx-lora]=rtl_lora [dec406]=dec406_scan [dsd-fme]=dsd-fme
-    [dumphfdl]=dumphfdl [satdump]=satdump [masts]=CellSearch [voracious]=voracious)
+    [dumphfdl]=dumphfdl [satdump]=satdump [masts]=CellSearch [voracious]=voracious
+    [gr-satellites]=gr_satellites [waving-z]=wave-in [dump978]=dump978-fa [dump1030]=dump1030
+    [stdcdec]=stdc_parser [gnss-sdr]=gnss-sdr [channels]=rtl_airband)
 declare -A PACKAGE=([rtl433]=rtl-433 [dump1090]=dump1090-fa-minimal [multimon-ng]=multimon-ng [acarsdec]=acarsdec
-    [redsea]=redsea [dumpvdl2]=dumpvdl2 [dumphfdl]=dumphfdl [direwolf]=direwolf [satdump]=satdump)
+    [redsea]=redsea [dumpvdl2]=dumpvdl2 [dumphfdl]=dumphfdl [direwolf]=direwolf [satdump]=satdump
+    [gr-satellites]=gr-satellites [gnss-sdr]=gnss-sdr)
 # exact versions, so that everybody builds the same: owner/name and the commit
 WMBUSMETERS=wmbusmeters/wmbusmeters/archive/80ea82184569412d53060037ed8e9bd3af1b6b05   # 3.1.1
 RTL_WMBUS=xaelsouth/rtl-wmbus/archive/05eeda0447f2a9b0a31da4194179a244c4b3ba75         # 1.3.1
@@ -34,12 +37,18 @@ RXX_LORA=xdab/rxx_lora/archive/e0d8a1b4765ce1dadcf906216f8e61f192213d63
 DEC406=moricef/dec406/archive/c4e91f8bac49c0c16f060ba8f556dcd1f98a8431
 DSD_FME=lwvmobile/dsd-fme/archive/7dd2a43b4c4c426f6d01c16bf6d08e3716ac20b6
 MBELIB=lwvmobile/mbelib/archive/30dc79074ca022366a27d705b8023011d9600339   # its branch ambe_tones, which DSD-FME asks for
+WAVING_Z=baol/waving-z/archive/99f3e6ba3d6f338ce79f81171fccb44e12cc7c48
 VORACIOUS=0.7.0   # from crates.io, which never changes a version
 RUST=1.100.1      # builds it. The checksums are in build_voracious
 LTE_SCANNER=JiaoXianjun/LTE-Cell-Scanner/archive/e7f71cbd4fa9f5ee5b97a58b2fb236ac13e4b8b1
+DUMP978=flightaware/dump978/archive/f40aa9a0d2d0a0067c0c628b44ba316f7049b8ce           # 11.1
+DUMP1030=davidkirberich/dump1030/archive/88fe98b972f79093ce8cfa1dbd73530b4a2027b1
+STDCDEC=cropinghigh/stdcdec/archive/4b4ef4a1a6f11d45d44eef82f754598d21f9a525
+INMARSATC=cropinghigh/inmarsatc/archive/cda1242e79981d71cd8608e971c8dbc691942b10   # its library
+RTLSDR_AIRBAND=rtl-airband/RTLSDR-Airband/archive/4a10fc3090ac4dd75fd8d6b39835638120ded2a7   # 7.0.2
 # What each tool is built from. Raise a version above, and the next run of this script replaces the tool.
 # The page reads the lines above too, to see if an update is ready: keep each on a line of its own (see sdr-scan/updates.py)
-declare -A BUILT_FROM=([wmbusmeters]="$WMBUSMETERS $RTL_WMBUS" [radiosonde]=$RADIOSONDE [rxx-lora]=$RXX_LORA [dec406]=$DEC406 [dsd-fme]="$DSD_FME $MBELIB" [masts]=$LTE_SCANNER [voracious]=$VORACIOUS)
+declare -A BUILT_FROM=([wmbusmeters]="$WMBUSMETERS $RTL_WMBUS" [radiosonde]=$RADIOSONDE [rxx-lora]=$RXX_LORA [dec406]=$DEC406 [dsd-fme]="$DSD_FME $MBELIB" [masts]=$LTE_SCANNER [voracious]=$VORACIOUS [waving-z]=$WAVING_Z [dump978]=$DUMP978 [dump1030]=$DUMP1030 [stdcdec]="$STDCDEC $INMARSATC" [channels]=$RTLSDR_AIRBAND)
 # Until January 2027 nothing was written down. These are the only versions that were ever used before that. Never change them
 declare -A FIRST=(
     [wmbusmeters]='wmbusmeters/wmbusmeters/archive/80ea82184569412d53060037ed8e9bd3af1b6b05 xaelsouth/rtl-wmbus/archive/05eeda0447f2a9b0a31da4194179a244c4b3ba75'
@@ -65,14 +74,21 @@ declare -A QUESTION=(
     [dumphfdl]='Add dumphfdl, for messages of aircraft far away, on shortwave? It needs an RTL-SDR Blog V3.'
     [direwolf]='Add Dire Wolf, for positions of radio amateurs?'
     [satdump]='Add SatDump, for pictures from weather satellites? It takes about 350 MB of disk space. Ubuntu 24.04 does not have it.'
+    [gr-satellites]='Add gr-satellites, for the data of small amateur satellites? It needs up to 1 GB of disk space.'
+    [gnss-sdr]='Add GNSS-SDR, for GPS and Galileo satellites? It works out where your aerial is, and sends that nowhere.'
     [rxx-lora]='Add rxx_lora, for LoRa packets? It is built on this computer. That takes a few minutes.'
     [dec406]='Add dec406, for emergency beacons? It is built on this computer. That takes a few minutes.'
     [dsd-fme]="Add DSD-FME, for digital voice signals? It is built on this computer. That takes a few minutes. $PATENTS"
     [voracious]='Add voracious, for the navigation beacons of aircraft? It is built on this computer. That takes a few minutes and 1 GB of disk space for that time.'
+    [waving-z]='Add waving-z, for smart home devices (Z-Wave)? It is built on this computer. That takes a few minutes.'
+    [dump978]='Add dump978, for small aircraft in North America? It is built on this computer. That takes a few minutes.'
+    [dump1030]='Add dump1030, for the radar that asks aircraft who they are? It is built on this computer. That takes a few minutes.'
+    [stdcdec]='Add stdcdec, for safety messages to ships by satellite? It is built on this computer, in about a minute. It needs an aerial for 1.5 GHz.'
+    [channels]='Add RTLSDR-Airband, to listen to a few fixed channels at the same time and record them? It is built on this computer. That takes a few minutes.'
     [masts]='Add Mobile masts, for the masts of 4G, 2G and the railways? It needs about 1 GB, and a part is built on this computer.'
 )
 # the ones that are built come last
-TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump radiosonde wmbusmeters rxx-lora dec406 dsd-fme masts voracious)
+TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump gr-satellites gnss-sdr radiosonde wmbusmeters rxx-lora dec406 waving-z dsd-fme masts voracious dump978 dump1030 stdcdec channels)
 
 LOG=/var/log/sdr-webheat-install.log
 HELP="https://github.com/$REPO/blob/main/docs/install.md"
@@ -120,10 +136,17 @@ Usage: sudo ./install.sh [options]
   --with-dumphfdl       add dumphfdl, for messages of aircraft far away, on shortwave
   --with-direwolf       add Dire Wolf, for positions of radio amateurs
   --with-satdump        add SatDump, for pictures from weather satellites (not on Ubuntu 24.04)
+  --with-gr-satellites  add gr-satellites, for the data of small amateur satellites (up to 1 GB)
+  --with-gnss-sdr       add GNSS-SDR, for GPS and Galileo satellites
   --with-rxx-lora       add rxx_lora, for LoRa packets
+  --with-waving-z       add waving-z, for smart home devices (Z-Wave)
   --with-dec406         add dec406, for emergency beacons
   --with-dsd-fme        add DSD-FME, for digital voice signals
   --with-voracious      add voracious, for the navigation beacons of aircraft
+  --with-dump978        add dump978, for small aircraft in North America
+  --with-dump1030       add dump1030, for the radar that asks aircraft who they are
+  --with-stdcdec        add stdcdec, for safety messages to ships by satellite
+  --with-channels       add RTLSDR-Airband, to listen to a few fixed channels at once and record them
   --with-masts          add LTE-Cell-Scanner and gr-gsm, for mobile masts (about 1 GB)
   --port N              port of the web page (default 80)
   --keep-days N         days to keep the raw logs (default 180)
@@ -145,7 +168,7 @@ has_openwebrx() { [[ $(dpkg-query -W -f='${db:Status-Status}' openwebrx 2>/dev/n
 # one value from the settings file, or the default when it is not there
 setting()   { local v; v=$(sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -n 1); printf '%s' "${v:-$2}"; }
 has_tool()  { command -v "${PROGRAM[$1]}" >/dev/null && { [[ $1 != wmbusmeters ]] || command -v rtl_wmbus >/dev/null; } &&
-                { [[ $1 != masts ]] || command -v grgsm_scanner >/dev/null; }; }
+                { [[ $1 != masts ]] || command -v grgsm_scanner >/dev/null; } && { [[ $1 != dump1030 ]] || command -v dump1030-learn >/dev/null; }; }
 built_from() { sed -n "s/^$1=//p" "$VERSIONS" 2>/dev/null | tail -n 1; }
 remember()  {   # without a version: forget it
     { grep -v "^$1=" "$VERSIONS" 2>/dev/null || true; [[ -z ${2:-} ]] || echo "$1=$2"; } > "$TMP/versions"
@@ -259,12 +282,13 @@ compiler_off() {
     local new needed=()
     # what the built programs need to run stays, also when the system tidies up later
     local p built=()
-    for p in wmbusmeters rtl_lora dec406_scan dsd-fme CellSearch voracious; do [[ ! -x /usr/local/bin/$p ]] || built+=("/usr/local/bin/$p"); done
+    for p in wmbusmeters rtl_lora dec406_scan dsd-fme CellSearch voracious wave-in dump978-fa dump1030 stdc_decoder stdc_parser rtl_airband; do [[ ! -x /usr/local/bin/$p ]] || built+=("/usr/local/bin/$p"); done
     if (( ${#built[@]} )); then
         mapfile -t needed < <(ldd "${built[@]}" | awk '/=>/ {print $3}' | xargs -r readlink -f | xargs -r dpkg -S 2>/dev/null | cut -d: -f1 | sort -u)
     fi
-    # and so does gr-gsm, which can share parts with a compiler
+    # and so do these, which can share parts with a compiler
     ! command -v grgsm_scanner >/dev/null || needed+=(gr-gsm)
+    ! command -v gr_satellites >/dev/null || needed+=(gr-satellites gnuradio)
     if (( ${#needed[@]} )); then
         quiet apt-mark manual "${needed[@]}" || true
         mapfile -t needed < <(apt-cache depends --recurse --installed --no-recommends --no-suggests --no-breaks --no-conflicts \
@@ -331,6 +355,23 @@ build_dec406() {
     put "$TMP/dec406/build/dec406_scan"
 }
 
+build_waving-z() {
+    compiler_on libboost-program-options-dev || return 1
+    # only the part that listens. The other part makes messages to send, and the page has no use for that
+    fetch "$WAVING_Z" "$TMP/waving" && quiet g++ -O3 -DNDEBUG -std=c++11 -o "$TMP/waving/wave-in" "$TMP/waving/wave-in.cpp" "$TMP/waving/wavingz.cpp" \
+        -l:libboost_program_options.a || return 1
+    put "$TMP/waving/wave-in"
+}
+
+build_channels() {
+    compiler_on cmake libmp3lame-dev libshout3-dev libconfig++-dev libfftw3-dev || return 1
+    # it reads its version from the name of its folder
+    local src="$TMP/RTLSDR-Airband-7.0.2"
+    fetch "$RTLSDR_AIRBAND" "$src" && quiet cmake -S "$src" -B "$TMP/airband" -DCMAKE_BUILD_TYPE=Release -DNFM=ON -DPLATFORM=generic -DSOAPYSDR=OFF -DMIRISDR=OFF -DPULSEAUDIO=OFF || return 1
+    quiet make -C "$TMP/airband" -j"$(jobs_at_once)" rtl_airband || return 1
+    put "$TMP/airband/src/rtl_airband"
+}
+
 build_dsd-fme() {
     warn "$PATENTS"
     compiler_on cmake libsndfile1-dev libncurses-dev libpulse-dev || return 1
@@ -341,6 +382,20 @@ build_dsd-fme() {
     fetch "$DSD_FME" "$TMP/dsd" && quiet cmake -S "$TMP/dsd" -B "$TMP/dsd/b" -DCMAKE_PREFIX_PATH="$TMP/mbe" -DCOLORSLOGS=OFF || return 1
     quiet make -C "$TMP/dsd/b" -j"$(jobs_at_once)" || return 1
     put "$TMP/dsd/b/dsd-fme"
+}
+
+build_dump978() {
+    compiler_on libsoapysdr-dev libboost-program-options-dev libboost-regex-dev libboost-filesystem-dev || return 1
+    fetch "$DUMP978" "$TMP/dump978" && quiet make -C "$TMP/dump978" -j"$(jobs_at_once)" dump978-fa VERSION=11.1 || return 1
+    put "$TMP/dump978/dump978-fa"
+}
+
+build_dump1030() {
+    compiler_on || return 1
+    fetch "$DUMP1030" "$TMP/dump1030" && quiet make -C "$TMP/dump1030" || return 1
+    # the part that learns how the dongle bends the signal. It uses the numpy of the system
+    sed '1s/.*/#!\/usr\/bin\/python3/' "$TMP/dump1030/tools/p6sim.py" > "$TMP/dump1030-learn" || return 1
+    put "$TMP/dump1030/dump1030" "$TMP/dump1030-learn"
 }
 
 build_voracious() {
@@ -367,11 +422,29 @@ build_voracious() {
     put "$TMP/voracious/bin/voracious"
 }
 
+# GNU Radio is large, and below 2 GB the app deletes the oldest raw logs
+room_for() {
+    (( $(df -Pk /usr | awk 'NR == 2 {print int($4 / 1048576)}') < 4 )) || return 0
+    warn "$1 needs 1 GB, and less than 4 GB of disk space is free. Below 2 GB, the app deletes the oldest raw logs. So it was not installed. Make more room first."
+    return 1
+}
+
+build_stdcdec() {
+    compiler_on || return 1
+    fetch "$STDCDEC" "$TMP/stdcdec" && fetch "$INMARSATC" "$TMP/inmarsatc" || return 1
+    # they listen on every network connection of the computer. Here only this computer may reach them
+    sed -i 's/INADDR_ANY/htonl(INADDR_LOOPBACK)/' "$TMP/stdcdec/stdc_decoder.cpp" "$TMP/stdcdec/stdc_parser.cpp" || return 1
+    local part
+    for part in decoder parser; do       # the library goes inside the program. Its stdc_demod is not used: see sdr-scan/inmarsat.py
+        grep -q INADDR_LOOPBACK "$TMP/stdcdec/stdc_$part.cpp" || return 1
+        quiet g++ -O2 -std=c++11 -DINMARSATC_LIBRARY -I"$TMP/inmarsatc" -I"$TMP/stdcdec" -o "$TMP/stdc_$part" \
+            "$TMP/stdcdec/stdc_$part.cpp" "$TMP/inmarsatc/inmarsatc_$part.cpp" || return 1
+    done
+    put "$TMP/stdc_decoder" "$TMP/stdc_parser"
+}
+
 build_masts() {
-    if (( $(df -Pk /usr | awk 'NR == 2 {print int($4 / 1048576)}') < 4 )); then
-        warn 'Mobile masts needs 1 GB, and less than 4 GB of disk space is free. Below 2 GB, the app deletes the oldest raw logs. So it was not installed. Make more room first.'
-        return 1
-    fi
+    room_for 'Mobile masts' || return 1
     # only its building blocks are used: see sdr-scan/masts.py
     apt install -y --no-install-recommends gr-gsm || return 1
     compiler_on cmake libitpp-dev libboost-thread-dev libboost-system-dev libncurses-dev libfftw3-dev libblas-dev liblapack-dev || return 1
@@ -413,9 +486,13 @@ install_tool() {
     if [[ $t == dump1090 || $t == acarsdec || $t == redsea || $t == dumpvdl2 || $t == dumphfdl ]]; then
         apt-cache show "${PACKAGE[$t]}" >/dev/null 2>&1 || add_source || true   # with OpenWebRX+, the source is already there
     fi
-    # what SatDump only recommends is for its own window, which the page does not use
-    local less=(); [[ $t != satdump ]] || less=(--no-install-recommends)
-    apt install -y "${less[@]}" "${PACKAGE[$t]}" || warn "${PROGRAM[$t]} could not be installed. Your system may not have it. The rest works without it."
+    # what these only recommend is for their own windows, which the page does not use
+    local less=() more=(); [[ $t != satdump && $t != gnss-sdr ]] || less=(--no-install-recommends)
+    if [[ $t == gr-satellites ]]; then
+        room_for gr-satellites || return 0
+        less=(--no-install-recommends) more=(gnuradio)      # its package forgets to ask for the Python part of GNU Radio
+    fi
+    apt install -y "${less[@]}" "${PACKAGE[$t]}" "${more[@]}" || warn "${PROGRAM[$t]} could not be installed. Your system may not have it. The rest works without it."
     # no service of its own: that would keep the dongle for itself, or the sound card
     [[ $t != direwolf ]] || quiet systemctl disable --now direwolf || true
 }
@@ -446,7 +523,7 @@ main() {
         case $arg in
             --with-openwebrx)    owrx=yes only=1 ;;
             --with-rtl433|--with-dump1090|--with-ais-catcher|--with-multimon-ng|--with-radiosonde|--with-wmbusmeters|--with-acarsdec|\
-            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious) want[${arg#--with-}]=yes only=1 ;;
+            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-gr-satellites|--with-gnss-sdr|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious|--with-waving-z|--with-dump978|--with-dump1030|--with-stdcdec|--with-channels) want[${arg#--with-}]=yes only=1 ;;
             --without-openwebrx) owrx=no ;;
             --port|--keep-days|--live-url)
                 (( $# )) || die "$arg needs a value."

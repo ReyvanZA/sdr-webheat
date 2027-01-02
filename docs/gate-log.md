@@ -71,4 +71,27 @@
 | 2027-01-01 | Reviewer | Voice scanner: after Stop, the last second of a call stayed in the browser and played at the next Start |
 | 2027-01-01 | Acceptance tester | Voice scanner: on a locked frequency, a call after a silence started with a loud bang |
 | 2027-01-01 | Reviewer | Meters on 169 MHz: with very large scan steps, a pager on 169.65 MHz could have been suggested as a meter. That change to the suggestions was taken out |
+| 2027-01-02 | Reviewer | A button of the signal index could make the page forget a meter key or dongle that was filled in but not saved yet |
 | 2027-01-02 | Reviewer | Amateur pagers: a line break in the news glued two words together, German letters came out as brackets, and a part for the other spelling of the decoder never ran and was wrong |
+| 2027-01-02 | Reviewer | Signal index: the region filter hid signals in countries that the text itself named, the names made one region the normal one, and some signals that the live receiver can play said that there was no tool |
+| 2027-01-02 | Reviewer | Select map: from one scan of today to the whole day, the selected band and the place in the picture stayed. And a long comment came between Bands and Signals and what belongs right below them |
+| 2027-01-02 | Real gr-satellites | It sends packets to databases unless its settings say no, and its package in Ubuntu misses the Python part of GNU Radio. 18 satellites of the first list stopped it at once |
+| 2027-01-02 | Tests | Amateur satellites: a way to read bytes looked like running typed code, which is never allowed. It is done in another way |
+| 2027-01-02 | Reviewer | Amateur satellites: a long packet was cut without a word, and the log kept only the last minute of a pass |
+| 2027-01-02 | GitHub's Debian check | SatDump waits for ever at its start when celestrak.org does not answer. The check now closes the way there. The tool itself can still have to wait |
+| 2027-01-02 | Own test | Smart home devices: a message that was cut off could still show, when what was left happened to pass the one-byte check. Now its length must be right too |
+| 2027-01-02 | Acceptance test | dump978: an aircraft showed twice a minute, with and without its name, because it sends its name only now and then. The simulated program always sent one. Now the name stays, and the test sends both kinds |
+| 2027-01-02 | Review | dump1030: without a dongle the page showed a German error, and a failure while learning was blamed on a weak radar |
+| 2027-01-02 | GitHub's install check | New tools that are built here: the check expected the installer to make up a version for a tool that was never written down. It now expects that only for the tools from before 2027 |
+| 2027-01-02 | Own check | dump978 and dump1030: a repaired merge conflict had dropped the checks of the built SatDump, meters and masts, and everything still passed. They are back. After a conflict, read every line that is gone compared with main |
+| 2027-01-02 | Reviewer | Ship safety messages: a long warning could lose its last letters, because the heading made the line too long. And repeats of a damaged message showed again and again, without filling in what was missing |
+| 2027-01-02 | Reviewer and acceptance tester | GPS: after Show, Stop and Hide, the position was still in the output. On a slow computer, good lines disappeared, because the driver puts a letter in front of them |
+| 2027-01-02 | Real GNSS-SDR, as a user without a home folder | It did not start at all. Tests as an administrator did not show this |
+| 2027-01-02 | Reviewer | Sigfox receiver: an empty message showed as the value 0, and a strong message of a device whose frequency moves while it sends was lost. A second message with the same number did not show either (acceptance tester) |
+| 2027-01-02 | Reviewer | Fixed channels: recordings went at once on a disk that the raw logs keep between 2 and 3 GB |
+| 2027-01-02 | Acceptance tester | Fixed channels: the list of recordings moved under the mouse when a call ended, and a frequency that came from the voice scanner was lost after a reload |
+| 2027-01-02 | Browser test | The map page had an error when the list of signals of a map was not there yet |
+| 2027-01-02 | The owner, on the real server | SatDump could not write to the home folder of the user that runs the app, because that user was older than the app. The tests and the installations in the checks always had a home folder that worked |
+| 2027-01-02 | Reviewer | Orbits of satellites: a list that was cut off halfway replaced the good one for a day, and Stop could take 20 seconds |
+| 2027-01-02 | Tests of the combined branch | Putting eleven changes together: rows of two tools got mixed in the table of the README, and the stand-in for rtl_fm of one tool stopped the test of another. Each change had passed its own tests |
+| 2027-01-02 | Reviewer of the combined branch | The signal index told what to set in gr-satellites or DSD-FME at RTLSDR-Airband. And a removed channel came back without a question after a button of the index |

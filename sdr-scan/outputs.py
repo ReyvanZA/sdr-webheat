@@ -13,7 +13,7 @@ from typing import Callable
 
 # A new tool that saves files adds its folder here. If it can leave an output open for longer than a day without
 # writing to it, it also has to set Tools.now to its name, as the weather satellites do.
-FOLDERS = ('pictures',)
+FOLDERS = ('pictures', 'recordings')
 
 
 def changed(output: Path) -> float:
