@@ -20,6 +20,7 @@ from urllib.parse import unquote
 from dongles import Dongles, NotSure, judge
 from guide import guide
 from known import index
+from outputs import Outputs
 from regions import where
 from tools import Busy, Tools
 from updates import Updates
@@ -807,6 +808,7 @@ class Web(BaseHTTPRequestHandler):
                 return self.reply(200, judge(str(q['key']), q['value']))
             elif self.path == '/settings':
                 SCAN.dongles.save(q)
+                OUTPUTS.soon.set()
                 return self.reply(200, self.settings())
             elif self.path == '/updates':
                 UPDATES.turn(q['on'])
@@ -894,6 +896,9 @@ if __name__ == '__main__':
     TOOLS = Tools(SCAN.conf, SCAN.save, SCAN.dongles, SCAN, LIVE, DATA)
     SCAN.taken = lambda: TOOLS.using
     UPDATES = Updates(SCAN.conf, SCAN.save)
+    OUTPUTS = Outputs(DATA, lambda: SCAN.dongles.outputs, lambda: TOOLS.now)
+    SCAN.dongles.older = OUTPUTS.older
     SCAN.start()
     UPDATES.start()
+    OUTPUTS.start()
     ThreadingHTTPServer(('', PORT), Web).serve_forever()
