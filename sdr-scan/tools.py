@@ -1679,7 +1679,7 @@ SATELLITES = (
         ('1700 MHz, Meteor, sharper, with a dish', ('1700000000', '2400000', 'meteor_hrpt')), ('1701.3 MHz, MetOp, sharper, with a dish', ('1701300000', '2560000', 'metop_ahrpt')),
         ('1694.1 MHz, GOES, all day, with a dish', ('1694100000', '2400000', 'goes_hrit')), ('1691 MHz, Elektro-L, all day, with a dish', ('1691000000', '1024000', 'elektro_lrit'))),
            ((137.04, 137.16), (137.84, 137.96), (1690.8, 1691.2), (1693.5, 1694.7), (1698.8, 1702.6)), _satellites, read_satellite, options=(PASSES, SIGNAL, GAPS), finish=900),
-    Output('Which Orbcomm satellites pass', (('137.2 to 137.8 MHz, all channels', ('137500000',)),), ((137.2, 137.8),), _orbcomm, read_orbcomm, orbcomm_result),
+    Output('Orbcomm satellite positions', (('137.2 to 137.8 MHz, all channels', ('137500000',)),), ((137.2, 137.8),), _orbcomm, read_orbcomm, orbcomm_result),
     Output('Safety messages for ships (Inmarsat-C)', (
         ('1537.7 MHz, western Atlantic, satellite at 98° W', ('1537700000', 'inmarsat_std_c')), ('1541.45 MHz, eastern Atlantic, satellite at 54° W', ('1541450000', 'inmarsat_std_c')),
         ('1537.1 MHz, Indian Ocean, satellite at 25° E', ('1537100000', 'inmarsat_std_c')), ('1541.45 MHz, Pacific, satellite at 143.5° E', ('1541450000', 'inmarsat_std_c'))),
@@ -1712,7 +1712,7 @@ TOOLS = {t.id: t for t in (
          own=Own(_flag, 12.5), options=(PAGERS,), bands=((1, 1800, 'kind', 'all'),), result=pager_result),
     Tool('sondes', 'Weather balloons', 'radiosonde_auto_rx', 'Finds weather balloons and follows them on a map.', 'radiosonde', (('400.05 to 406 MHz', ()),), ('radiosonde-auto-rx',), _sondes, read_sonde, 5000, watch_sondes,
          group='Weather balloons and satellites', spots=((400.05, 406),), own=Own(_mhz, 10, 5, 6, 'It then no longer searches, and misses balloons on other frequencies.')),
-    Tool('satellites', 'Satellites', 'SatDump', 'Receives satellites. First choose the output that you want: pictures of the earth, which satellites pass, or messages for ships or '
+    Tool('satellites', 'Satellites', 'SatDump', 'Receives satellites. First choose the output that you want: pictures of the earth, where Orbcomm satellites are, or messages for ships or '
          'aircraft. Then you see the frequencies for it.', 'satdump', tuple(f for o in SATELLITES for f in o.freqs), ('satdump', 'rtl_sdr'), group='Weather balloons and satellites',
          spots=tuple(x for o in SATELLITES for x in o.spots), options=tuple(x for o in SATELLITES for x in o.options), outputs=SATELLITES),
     Tool('cubesats', 'Amateur satellites', 'gr-satellites', 'Reads the data of one small satellite of radio amateurs or a university: choose it under Configuration. It shows packets while that satellite '

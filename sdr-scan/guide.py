@@ -162,7 +162,7 @@ GUIDE = {
     'Model aircraft': How('Data (FM pulses)', '10 kHz', other='Channels are 10 kHz apart. In NFM you hear a steady buzz.'),
     'Wind radar': How('Data (radar pulses)', '0.5 to 3 MHz', other=RADAR),
     'Runway guidance (ILS)': How('AM', AIR, 'Channels are 50 kHz apart below 112 MHz, and 150 kHz apart above 328 MHz. You hear a low hum of 90 and 150 Hz and, below 112 MHz, the name of the runway in Morse code. Tune exactly, because a decoder compares the two tones.'),
-    'Orbcomm satellites': How('Data (PSK)', '10 kHz for each channel', '', 'Choose the output "Which Orbcomm satellites pass". It listens to all channels at the same time. A V-shaped dipole outside, with a clear view of the sky, is enough.', pick={'satellites': KEEP}),
+    'Orbcomm satellites': How('Data (PSK)', '10 kHz for each channel', '', 'Choose the output "Orbcomm satellite positions". It listens to all channels at the same time. A V-shaped dipole outside, with a clear view of the sky, is enough.', pick={'satellites': KEEP}),
     'Gas and water meters, 169 MHz': How('Data (FSK)', FM, '', 'Choose 169.41 MHz and the others in that line. The tool listens to all six channels at once. Meters send only now and then, so leave it on for hours.', pick={'meters': '169.41'}),
     'Alarm buttons and hearing aids, 169 MHz': How('Data (FSK)', FM, other='Alarm buttons are on 169.48 and 169.59 MHz, and send only when someone presses them or as a test. Hearing aids are between those two, and can be up to 50 kHz wide.'),
     'Emergency services (TETRA)': How('Data (TETRA)', '25 kHz', other='Channels are 25 kHz apart. Tune to the middle of a channel that is always on the air: that is a mast. A decoder shows the network and the mast, and no voice.'),

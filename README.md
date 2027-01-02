@@ -61,7 +61,7 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | [AIS-catcher](https://github.com/jvde-github/AIS-catcher) | Ships | Ships and barges on a map (AIS) |
 | [stdcdec](https://github.com/cropinghigh/stdcdec) | Ship safety messages | Weather, warnings and distress alerts that satellites send to all ships (Inmarsat-C). Needs an aerial for 1.5 GHz |
 | [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) | Weather balloons | Balloons on a map (radiosondes) |
-| [SatDump](https://github.com/SatDump/SatDump) | Satellites | Pictures of the earth to download, which Orbcomm satellites pass, and messages for ships and aircraft (Inmarsat) |
+| [SatDump](https://github.com/SatDump/SatDump) | Satellites | Pictures of the earth to download, positions of Orbcomm satellites, and messages for ships and aircraft (Inmarsat) |
 | [gr-satellites](https://github.com/daniestevez/gr-satellites) | Amateur satellites | What small satellites of radio amateurs and universities send: readable values or numbers |
 | [GNSS-SDR](https://github.com/gnss-sdr/gnss-sdr) | GPS and Galileo | Which satellites you hear, and the place of your aerial, hidden until you ask for it |
 | [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) | Water and heat meters | Meters nearby that send by radio (wireless M-Bus), on 868 or 169 MHz |
