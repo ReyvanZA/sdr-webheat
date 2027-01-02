@@ -252,7 +252,7 @@ function levels() {
 }
 async function signals(f) {   // the list belongs to the chosen map and is renewed with it
   const key = f.name + f.time;
-  if (key !== sigKey) { sigKey = key; if (f.name !== sigMap) { sigMap = f.name; sig = null; hunted(); } try { const q = await (await fetch('signals/' + encodeURIComponent(f.name), {cache: 'no-store'})).json(); if (key !== sigKey) return; sig = q; } catch (e) { if (key === sigKey) { sigKey = ''; sig = null; } return; } }
+  if (key !== sigKey) { sigKey = key; if (f.name !== sigMap) { sigMap = f.name; sig = null; hunted(); } try { const a = await fetch('signals/' + encodeURIComponent(f.name), {cache: 'no-store'}); if (!a.ok) throw Error('not there yet'); const q = await a.json(); if (key !== sigKey) return; sig = q; } catch (e) { if (key === sigKey) { sigKey = ''; sig = null; } return; } }
   hunted();
 }
 function isNew(s) { return s.scans > 0 && !s.known; }
