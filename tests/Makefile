@@ -16,7 +16,7 @@ check-quick:            # seconds
 check: check-quick      # about a minute
 	cd $(TOP) && bandit -q -r sdr-scan -ll
 	cd $(TOP) && $(PY) tests/check_secrets.py
-	cd $(TOP) && PYTHONPATH=tests $(PY) -m unittest -q tests/test_existing.py tests/test_features.py tests/test_scan_order.py tests/test_review.py tests/test_tools.py tests/test_scan_tools.py tests/test_tool_pages.py tests/test_results.py tests/test_analysis.py tests/test_known.py tests/test_guide.py tests/test_satellites.py tests/test_masts.py tests/test_installer.py tests/test_updates.py tests/test_shortwave.py tests/test_scanner.py tests/requirements/test_never.py
+	cd $(TOP) && PYTHONPATH=tests $(PY) -m unittest -q tests/test_existing.py tests/test_features.py tests/test_scan_order.py tests/test_review.py tests/test_tools.py tests/test_scan_tools.py tests/test_tool_pages.py tests/test_results.py tests/test_analysis.py tests/test_known.py tests/test_guide.py tests/test_satellites.py tests/test_orbcomm.py tests/test_masts.py tests/test_installer.py tests/test_updates.py tests/test_shortwave.py tests/test_scanner.py tests/requirements/test_never.py
 
 browser:                # needs Node.js and Playwright
 	cd $(TOP) && node tests/browser.js

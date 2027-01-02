@@ -24,7 +24,6 @@ SITES = {
     'NFC Laboratory': (DESKTOP, 'https://github.com/josevcm/nfc-laboratory'),
     'OnAir': (DESKTOP, 'https://on-air.dev'),
     'Open Glider Network map': (WEB, 'https://live.glidernet.org'),
-    'ORBCOMM-receiver': (CONSOLE, 'https://github.com/fbieberly/ORBCOMM-receiver'),
     'osmo-gmr': (CONSOLE, 'https://github.com/osmocom/osmo-gmr'),
     'osmo-tetra': (CONSOLE, 'https://github.com/osmocom/osmo-tetra'),
     'Priyom': (WEB, 'https://priyom.org/number-stations'),
@@ -131,7 +130,7 @@ INDEX = (
     Known('Aircraft data link (VDL2)', AIR, ((136.6, 137),), 'The newer kind of messages of aircraft. The main channel is 136.975 MHz.', ('vdl2', 'webrx')),
     # ---- 137 to 174 MHz
     Known('Weather satellites, pictures (Meteor)', SPACE, ((137.04, 137.16), (137.84, 137.96)), 'Russian satellites that send a picture of the clouds while they pass, mostly on 137.9 MHz and sometimes on 137.1. The American NOAA satellites of this band have stopped.', ('satellites',)),
-    Known('Orbcomm satellites', SPACE, ((137.2, 137.8),), 'Short data bursts for trackers on containers and machines.', links=('ORBCOMM-receiver', 'SatDump')),
+    Known('Orbcomm satellites', SPACE, ((137.2, 137.8),), 'Short data bursts for trackers on containers and machines.', ('orbcomm',)),
     Known('Military and land mobile, 138 to 144 MHz', ARMY, ((137, 144),), 'Mostly air forces, in AM, and some two-way radio.', LISTEN),
     Known('Space radar GRAVES', SCIENCE, on(143.05), 'A French radar that watches satellites. Meteors and the space station bounce it to you as short whistles. Use USB.', LISTEN),
     Known('Amateur 2 m', HAM, ((144, 146),), 'Radio amateurs nearby, in FM and digital voice, and through repeaters.', ('scanner', 'webrx', 'voice')),

@@ -67,6 +67,15 @@ if name == 'satdump':                   # like the real one: after SIGTERM it le
         print('[00:03:20 - 01/01/2027] \x1b[32m(%s) %s\x1b[m' % (kind, text), flush=True)
     signal.signal(signal.SIGTERM, finish)
 try:
+    if name == 'satdump' and a[1].startswith('orbcomm') and not os.environ.get('FAKE_CRASH'):      # the lines of a real recording
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        open(a[2] + '/orbcomm_stx_auto_plotter_plotter.frm', 'w').write('test data')
+        say('E', 'curl_easy_perform() failed: Could not resolve host: celestrak.org')
+        for i in range(9 ** 9):
+            say('T', 'Synchronization, Freq 137.737500 Mhz')
+            say('I', 'Synchronization, Freq ' + ('137.737500 Mhz', '137.287500 Mhz')[i % 2])
+            say('I', 'SCID 114, Week Number 2043, Time Of Week 500694, Time 2019/03/08 19:04:36 - X 386369 Y 241635 Z 836599 - X -8363.663 Y -8372.149 Z -8368.991 - Lon -116.0, Lat 45.0, Alt 715.3 - Az 317.9 El -51.9 Range 10906.9')
+            time.sleep(.3)
     if name == 'satdump' and not os.environ.get('FAKE_CRASH'):
         begin = time.time()
         while True:

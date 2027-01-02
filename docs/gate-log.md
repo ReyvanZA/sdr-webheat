@@ -70,3 +70,4 @@
 | 2027-01-01 | Reviewer | Voice scanner: after Next, the page could show the previous frequency again for a moment, so Skip could hit the wrong channel. And a squelch that was changed while the tool waited for the dongle was lost |
 | 2027-01-01 | Reviewer | Voice scanner: after Stop, the last second of a call stayed in the browser and played at the next Start |
 | 2027-01-01 | Acceptance tester | Voice scanner: on a locked frequency, a call after a silence started with a loud bang |
+| 2027-01-01 | Reviewer | Orbcomm satellites: a channel that a satellite had left stayed in its list until the end of the pass |

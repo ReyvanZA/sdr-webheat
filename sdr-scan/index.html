@@ -702,7 +702,7 @@ async function drawHow(t) {   // mode, bandwidth and settings for each signal of
 function resultRow([n, time, [cells, details]]) {
   const tr = el('tr'); tr.dataset.n = n; tr.append(el('td', time));
   for (const [head, text, soft, warn, tone] of cells) {
-    const td = el('td'), main = el(['Service', 'Sensor', 'Urgency', 'Aircraft'].includes(head) ? 'b' : 'span', text, tone || undefined); td.append(main); if (warn) td.append(text ? ', ' : '', el('span', text ? warn : warn[0].toUpperCase() + warn.slice(1), 'no')); if (soft) td.append(el('span', soft, 'soft'));
+    const td = el('td'), main = el(['Service', 'Sensor', 'Urgency', 'Aircraft', 'Satellite'].includes(head) ? 'b' : 'span', text, tone || undefined); td.append(main); if (warn) td.append(text ? ', ' : '', el('span', text ? warn : warn[0].toUpperCase() + warn.slice(1), 'no')); if (soft) td.append(el('span', soft, 'soft'));
     if (head === 'Message') { td.className = 'main'; if (details.length) { const d = el('details'), l = el('dl'); for (const [k, v] of details) { const x = el('div'); x.append(el('dt', k + ': '), el('dd', v)); l.append(x); } d.append(el('summary', 'Details'), l); td.append(d); } } tr.append(td);
   }
   return tr;

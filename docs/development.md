@@ -23,6 +23,7 @@ The tests use a simulated dongle. The rules for changes are in [CLAUDE.md](../.c
 | `sdr-scan/dongles.py` | Finds the dongles, and keeps their settings safe |
 | `sdr-scan/tools.py` | Starts and stops the tools |
 | `sdr-scan/listen.py` | The voice scanner: finds who talks, and makes the sound |
+| `sdr-scan/orbcomm.py` | Tells which Orbcomm satellites SatDump hears |
 | `sdr-scan/updates.py` | Looks for newer versions of the tools, if someone turned that on |
 | `sdr-scan/index.html` | The web page |
 | `setup/` | Files for the install script: the service, the rule that lets the app restart OpenWebRX+, and the parts of the balloon tracker |

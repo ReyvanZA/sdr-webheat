@@ -357,11 +357,18 @@ def _masts(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[s
     return [[sys.executable, str(Path(__file__).with_name('masts.py')), f[0], str(d.index), s['gain'], s['ppm'], str(tmp), *f[1:]]]
 
 
-def _satellites(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+def _satdump(d: Dongle, s: Settings, f: tuple[str, ...]) -> list[str]:
     gain = ['--agc', 'true'] if s['gain'] == 'auto' else ['--gain', s['gain']]
-    return [['satdump', 'live', *SIGNAL.args(s), str(tmp), '--source', 'rtlsdr', *(['--source_id', d.serial] if d.serial else []),
-             '--samplerate', '1024000', *f, *gain, '--ppm_correction', s['ppm'], '--bias', 'true' if s['bias'] == 'on' else 'false',
-             *GAPS.args(s), '--finish_processing', 'true']]
+    return ['--source', 'rtlsdr', *(['--source_id', d.serial] if d.serial else []), '--samplerate', '1024000', *f, *gain,
+            '--ppm_correction', s['ppm'], '--bias', 'true' if s['bias'] == 'on' else 'false']
+
+
+def _satellites(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    return [['satdump', 'live', *SIGNAL.args(s), str(tmp), *_satdump(d, s, f), *GAPS.args(s), '--finish_processing', 'true']]
+
+
+def _orbcomm(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    return [[sys.executable, str(Path(__file__).with_name('orbcomm.py')), str(tmp), *_satdump(d, s, f)]]
 
 
 UNITS = {'temperature_C': ('temperature', ' °C'), 'temperature_F': ('temperature', ' °F'), 'humidity': ('humidity', '%'),
@@ -994,6 +1001,31 @@ def read_satellite(line: str) -> str:
     return 'Making the pictures' if text.startswith('Writing images') else ''
 
 
+FM = range(103, 120)                 # the satellites of the second generation, which are called FM103 to FM119. SatDump adds 70 to the number that a satellite sends, which is right only for these
+
+
+def _orbcomm_said(line: str) -> tuple[str, str, str, str] | None:
+    """The satellite, what it is above, its height and its channels. None: this is something else."""
+    d = _object(line)
+    if not d or 'satellite' not in d:
+        return None
+    n, lat, lon = d['satellite'], d['lat'], d['lon']
+    where = '%.1f° %s, %.1f° %s' % (abs(lat), 'N' if lat >= 0 else 'S', abs(lon), 'E' if lon >= 0 else 'W')
+    return 'FM%d' % n if n in FM else 'number %d' % (n - 70), where, '%d km high' % d['km'], ' and '.join('%.10g' % x for x in d['mhz']) + ' MHz'
+
+
+def read_orbcomm(line: str) -> str:
+    said = _orbcomm_said(line)
+    if said:
+        return 'Satellite %s: above %s, %s, heard on %s' % said
+    return read_satellite(line) if SATDUMP.fullmatch(line) else line.strip()
+
+
+def orbcomm_result(line: str, where: str) -> Result | None:
+    said = _orbcomm_said(line)
+    return Result((Cell('Satellite', first_up(said[0])), Cell('Above', said[1], said[2]), Cell('Heard on', said[3]))) if said else None
+
+
 def watch_sondes(tmp: Path) -> list[tuple[str, str]]:
     """The last position of each balloon, from the file that the tracker keeps for it."""
     out = []
@@ -1088,6 +1120,9 @@ TOOLS = {t.id: t for t in (
          'After that, the pictures show below.', 'satdump', (('137.9 MHz', ('--frequency', '137900000')), ('137.1 MHz', ('--frequency', '137100000'))),
          ('satdump',), _satellites, read_satellite, group='Weather balloons and satellites', spots=((137.04, 137.16), (137.84, 137.96)), finish=300,
          options=(PASSES, SIGNAL, GAPS)),
+    Tool('orbcomm', 'Orbcomm satellites', 'SatDump', 'Shows which Orbcomm satellites you hear, what place on earth each is above, and its channels. They carry short messages of trackers on '
+         'containers and machines. Those messages stay unreadable.', 'satdump', (('137.2 to 137.8 MHz, all channels', ('--frequency', '137500000')),),
+         ('satdump',), _orbcomm, read_orbcomm, group='Weather balloons and satellites', spots=((137.2, 137.8),), result=orbcomm_result),
     Tool('meters', 'Water and heat meters', 'wmbusmeters', 'Reads the meters that it hears. You can give a meter a name, or the '
          'key that it needs.', 'wmbusmeters', (('868.95 MHz', ('-f', '868625000')),), ('wmbusmeters', 'rtl_wmbus', 'rtl_sdr'), _meters, read_meter,
          group='Sensors and meters', spots=((868.9, 869),), power=False, advice=(('gain', 'auto', AUTO),)),
@@ -1512,7 +1547,7 @@ class Tools:
             check_navigation(d, self.dongles.seen)
         if t.id == 'voice':
             check_voice(d, self.dongles.seen)
-        if t.id == 'satellites':
+        if t.id in ('satellites', 'orbcomm'):
             check_satellites(d, self.dongles.seen)
 
     def start(self, tool: str, stop_scan: bool) -> None:

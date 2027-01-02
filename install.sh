@@ -64,7 +64,7 @@ declare -A QUESTION=(
     [dumpvdl2]='Add dumpvdl2, for the newer kind of messages between aircraft and airlines?'
     [dumphfdl]='Add dumphfdl, for messages of aircraft far away, on shortwave? It needs an RTL-SDR Blog V3.'
     [direwolf]='Add Dire Wolf, for positions of radio amateurs?'
-    [satdump]='Add SatDump, for pictures from weather satellites? It takes about 350 MB of disk space. Ubuntu 24.04 does not have it.'
+    [satdump]='Add SatDump, for pictures from weather satellites, and to see which Orbcomm satellites pass? It takes about 350 MB of disk space. Ubuntu 24.04 does not have it.'
     [rxx-lora]='Add rxx_lora, for LoRa packets? It is built on this computer. That takes a few minutes.'
     [dec406]='Add dec406, for emergency beacons? It is built on this computer. That takes a few minutes.'
     [dsd-fme]="Add DSD-FME, for digital voice signals? It is built on this computer. That takes a few minutes. $PATENTS"
@@ -119,7 +119,7 @@ Usage: sudo ./install.sh [options]
   --with-dumpvdl2       add dumpvdl2, for newer messages between aircraft and airlines
   --with-dumphfdl       add dumphfdl, for messages of aircraft far away, on shortwave
   --with-direwolf       add Dire Wolf, for positions of radio amateurs
-  --with-satdump        add SatDump, for pictures from weather satellites (not on Ubuntu 24.04)
+  --with-satdump        add SatDump, for weather and Orbcomm satellites (not on Ubuntu 24.04)
   --with-rxx-lora       add rxx_lora, for LoRa packets
   --with-dec406         add dec406, for emergency beacons
   --with-dsd-fme        add DSD-FME, for digital voice signals

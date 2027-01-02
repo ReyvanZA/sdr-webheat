@@ -153,7 +153,7 @@ GUIDE = {
     'Model aircraft': How('Data (FM pulses)', '10 kHz', other='Channels are 10 kHz apart. In NFM you hear a steady buzz.'),
     'Wind radar': How('Data (radar pulses)', '0.5 to 3 MHz', other=RADAR),
     'Runway guidance (ILS)': How('AM', AIR, other='Channels are 50 kHz apart below 112 MHz, and 150 kHz apart above 328 MHz. You hear a low hum of 90 and 150 Hz and, below 112 MHz, the name of the runway in Morse code. Tune exactly, because a decoder compares the two tones.'),
-    'Orbcomm satellites': How('Data (PSK)', '10 kHz for each channel', other='Record 1.2 MHz around 137.5 MHz to get all channels. The frequency shifts up to 3 kHz during a pass. A V-shaped dipole is enough.'),
+    'Orbcomm satellites': How('Data (PSK)', '10 kHz for each channel', '', 'It listens to all channels at the same time, so there is nothing to choose. A V-shaped dipole outside, with a clear view of the sky, is enough.'),
     'Meters and alarms, 169 MHz': How('Data (FSK)', FM, other='The channels for meters are 12.5 kHz apart, from 169.40625 MHz. Meters send only now and then, so leave it on for hours.'),
     'Emergency services (TETRA)': How('Data (TETRA)', '25 kHz', other='Channels are 25 kHz apart. Tune to the middle of a channel that is always on the air: that is a mast. A decoder shows the network and the mast, and no voice.'),
     'TETRA of companies': How('Data (TETRA)', '25 kHz', other='Channels are 25 kHz apart. Tune to the middle of a channel that is always on the air: that is a mast.'),

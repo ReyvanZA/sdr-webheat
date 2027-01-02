@@ -273,7 +273,7 @@ class Together(unittest.TestCase):
                 self.assertEqual(a.ask('tool?after=%d&of=%s' % (r[-1][0], name))[1]['results'], [], 'only what is new')
                 a.ask('tool/stop', {})
             self.assertEqual(a.ask('tool?after=0&of=rtl433')[1]['results'][0][2][0][0][1], 'Test-Sensor', 'it stays after another tool ran')
-            self.assertEqual({t['id'] for t in a.ask('tool')[1]['tools'] if t['results']}, {'rtl433', 'pagers', 'acars', 'navigation'})
+            self.assertEqual({t['id'] for t in a.ask('tool')[1]['tools'] if t['results']}, {'rtl433', 'pagers', 'acars', 'navigation', 'orbcomm'})
             a.ask('tool/start', {'id': 'rds'})
             a.until(lambda: len(a.ask('tool')[1]['log']) > 3, 'the log')
             self.assertEqual(a.ask('tool')[1]['results'], [], 'the other tools keep only their output')
