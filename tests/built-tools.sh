@@ -41,6 +41,9 @@ if command -v satdump >/dev/null; then       # Ubuntu 24.04 does not have it
     printf '%s\n' TEST '1 25544U 98067A   08264.51782528 -.00002182  00000-0 -11606-4 0  2927' '2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563537' >/tmp/orbits.txt
     wants '1 TLEs loaded' env http_proxy=http://127.0.0.1:9 HOME="$(mktemp -d)" timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000 --tle_override /tmp/orbits.txt
     if grep -q 'curl\|celestrak' /tmp/out; then echo 'SatDump asks for orbits that it has'; exit 1; fi
+    # an empty file, as at the first start while the site does not answer
+    : >/tmp/orbits.txt
+    wants 'Could not find a handler for source type : rtlsdr' env http_proxy=http://127.0.0.1:9 HOME="$(mktemp -d)" timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000 --tle_override /tmp/orbits.txt
     # the real site. Only shown, because it does not always answer
     if timeout 30 python3 sdr-scan/orbits.py "$home/orbits.txt" 2>/dev/null; then echo "celestrak.org gave $(grep -c '^1 ' "$home/orbits.txt") orbits"; else echo 'celestrak.org gave no orbits'; fi
     # without a home folder that it can write to, it complains and goes on

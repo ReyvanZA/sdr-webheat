@@ -1698,15 +1698,19 @@ class Tools:
         file = self.data / 'orbits.txt'
         if not file.exists():
             file.touch()                  # an empty one will do: then it only makes fewer pictures
-        p = subprocess.Popen([sys.executable, ORBITS, str(file)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
-        self.procs.append(p)              # so Stop ends it
+        with self.lock:
+            p = subprocess.Popen([sys.executable, ORBITS, str(file)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+            self.procs.append(p)          # so Stop ends it
+            if self.ending.is_set():      # stopped just before
+                p.terminate()
         try:
             fresh = p.wait(PATIENCE) == 0
         except subprocess.TimeoutExpired:
             p.kill()
             p.wait()
             fresh = False
-        self.procs.remove(p)
+        with self.lock:
+            self.procs.remove(p)
         if not fresh and not self.ending.is_set():
             self.say('celestrak.org gave no new orbits. Some extra pictures need them.')
         return str(file)

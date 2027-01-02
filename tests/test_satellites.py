@@ -86,13 +86,14 @@ class Orbits(unittest.TestCase):
             self.assertFalse([c for c in a.commands() if c.startswith('satdump')])
 
     def test_a_wrong_answer_leaves_the_old_orbits(self):
-        with App(SDR_ORBITS=self.site('<html>Too many questions</html>')) as a:
-            file = a.data / 'orbits.txt'
-            file.write_text(ORBIT)
-            os.utime(file, (1, 1))
-            receive(a)
-            self.assertEqual((file.read_text(), len(self.asked)), (ORBIT, 1))
-            self.assertTrue([x for x in log(a) if 'orbits' in x])
+        for answer in ('<html>Too many questions</html>', ORBIT + ORBIT[:-30]):
+            with self.subTest(answer), App(SDR_ORBITS=self.site(answer)) as a:
+                file = a.data / 'orbits.txt'
+                file.write_text(ORBIT)
+                os.utime(file, (1, 1))
+                receive(a)
+                self.assertEqual((file.read_text(), len(self.asked)), (ORBIT, 1))
+                self.assertTrue([x for x in log(a) if 'orbits' in x])
 
 
 class Pictures(unittest.TestCase):
