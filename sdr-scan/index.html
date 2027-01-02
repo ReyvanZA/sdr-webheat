@@ -457,9 +457,10 @@ function drawKnown() {
 }
 const inWorld = k => k.where.regions.length === 3 ? 'Worldwide' : k.where.regions.join(', ');
 function placesCell(k) { const p = places(k), d = el('div', p.slice(0, 4).join(', ')); if (p.length > 4) { const m = el('details'); m.append(el('summary', p.length - 4 + ' more'), p.slice(4).join(', ')); d.append(m); } return d; }
+const toSet = (t, h) => (t.id === 'webrx' ? h.live : t.id === 'scanner' ? h.scan : t.id === 'channels' ? 'Choose ' + (h.mode === 'AM' ? 'AM' : 'FM') + ' as the mode.' : h.tool) || 'Nothing else to set.';   // h: How in guide.py
 function whatCell(k) {   // what it is, and how to listen to it
   const h = k.how, d = el('div', k.what), add = (name, text) => { const x = el('span', undefined, 'set'); x.append(el('b', name + ': '), text); d.append(x); };
-  add('Mode', h.mode + '. '); d.lastChild.append(el('b', 'Bandwidth: '), h.width + '.'); for (const t of toolsFor(k)) { const text = t.id === 'webrx' ? h.live : t.id === 'scanner' ? h.scan : h.tool; add(t.program, text || 'Nothing else to set.'); } if (h.other) add('To receive it', h.other); return d;
+  add('Mode', h.mode + '. '); d.lastChild.append(el('b', 'Bandwidth: '), h.width + '.'); for (const t of toolsFor(k)) { add(t.program, toSet(t, h)); } if (h.other) add('To receive it', h.other); return d;
 }
 function toolCell(k) {
   const d = el('div', undefined, 'bar'), l = toolsFor(k); for (const t of l) { const b = el('button', t.program); b.setAttribute('aria-label', 'Open ' + t.program); b.onclick = () => openTool(t.id, k.how.pick[t.id]); d.append(b); if (!t.installed) d.append(el('span', 'Not installed', 'no')); }
@@ -718,7 +719,7 @@ async function drawHow(t) {   // mode, bandwidth and settings for each signal of
   const on = t.id + (t.id === T.running); if ($('how').dataset.on !== on) { $('how').dataset.on = on; $('how').open = live || t.id !== T.running; }   // closed while a decoder runs, so that what it finds is near the top
   if ($('how').dataset.sign === sign) return; $('how').dataset.sign = sign; $('hbox').hidden = !l.length; $('hbox').scrollTop = 0;
   $('hown').textContent = e || (live ? 'Choose the mode in OpenWebRX+, where NFM is called FM, and drag the edges of the filter to the bandwidth. For signals below 24 MHz, turn on direct sampling for the receiver in its settings. An RTL-SDR Blog V3 needs the Q branch. A V4 works without direct sampling.' : 'This tool sets the mode and bandwidth by itself. Use them to listen to the same signal in OpenWebRX+ or another program.');
-  grid($('htb'), 'how', [{h: 'Signal', val: k => k.name.toLowerCase(), text: k => k.name, node: k => el('strong', k.name)}, {h: 'Frequency (MHz)', val: k => k.at[0][0], text: k => places(k).join(', '), node: placesCell}, {h: 'Mode', val: k => k.how.mode, text: k => k.how.mode}, {h: 'Bandwidth', text: k => k.how.width}, {h: 'What to set', text: k => (live ? k.how.live : t.id === 'scanner' ? k.how.scan : t.id === 'channels' ? 'Choose ' + (k.how.mode === 'AM' ? 'AM' : 'FM') + ' as the mode.' : k.how.tool) || 'Nothing else to set.'}], l);
+  grid($('htb'), 'how', [{h: 'Signal', val: k => k.name.toLowerCase(), text: k => k.name, node: k => el('strong', k.name)}, {h: 'Frequency (MHz)', val: k => k.at[0][0], text: k => places(k).join(', '), node: placesCell}, {h: 'Mode', val: k => k.how.mode, text: k => k.how.mode}, {h: 'Bandwidth', text: k => k.how.width}, {h: 'What to set', text: k => toSet(t, k.how)}], l);
 }
 function resultRow([n, time, [cells, details]]) {
   const tr = el('tr'); tr.dataset.n = n; tr.append(el('td', time));
@@ -754,7 +755,7 @@ function meterRow(m) {   // the page never gets a key back, only whether there i
 $('cmadd').onclick = () => { const r = meterRow(); $('cml').append(r); r.querySelector('input').focus(); };
 const settingsOf = t => JSON.stringify([t.dongle, t.freq, t.mhz, t.gain, t.chosen, t.meters, t.channels]);
 function fillTool(t) {   // the saved settings
-  form = t.id; saved = settingsOf(t); filled = ''; dirty = false; wantGain = null; $('wform').querySelector('.err').textContent = '';
+  form = t.id; saved = settingsOf(t); filled = ''; dirty = light = false; wantGain = null; $('wform').querySelector('.err').textContent = '';
   $('cfn').textContent = t.id === 'cubesats' ? 'Satellite' : 'Frequency'; $('cf').replaceChildren(...t.freqs.map((f, i) => new Option(f, i)), ...(t.own ? [new Option(t.own.span ? 'Own range' : 'Own frequency', 'own')] : [])); $('cf').value = t.mhz.length ? 'own' : t.freq; $('co').value = t.mhz.join(t.own?.span ? ' to ' : '; '); $('cobn').textContent = t.own?.span ? 'Own range (MHz), such as 118 to 137' : 'Own frequency (MHz)'; $('cob').hidden = !t.mhz.length;
   $('coh').textContent = t.own ? 'Between ' + t.own.ranges.map(s => s[0] + ' and ' + s[1]).join(', or ') + '.' + (t.own.span ? ' At most ' + t.own.width + ' MHz wide.' : t.own.most > 1 ? ' At most ' + t.own.most + ', with ; between them, and at most ' + t.own.width + ' MHz apart.' : '') + (t.own.hint ? ' ' + t.own.hint : '') : '';
   $('copts').hidden = !t.options.length; $('copts').replaceChildren(...t.options.map(o => { const l = el('label', o.label, 'f'), s = el('select'); s.dataset.o = o.key; s.append(...o.choices.map(([v, x]) => new Option(x, v))); s.value = t.chosen[o.key]; l.append(s); if (o.hint) l.append(el('span', o.hint, 'soft')); return l; }));
@@ -782,7 +783,7 @@ function chanRow(c) {
   const d = el('div', undefined, 'chan'), f = (text, x) => { const l = el('label', text, 'f'); l.append(x); d.append(l); return x; }, pick = (l, v) => { const x = el('select'); x.append(...l.map(([a, b]) => new Option(b, a))); x.value = v; return x; }, n = el('input'), i = el('input'), r = el('input'), x = el('button', 'Remove');
   f('Name', n).value = c ? c.name : ''; n.maxLength = 30; n.autocomplete = i.autocomplete = 'off'; f('Frequency, MHz', i).value = c ? c.mhz : ''; i.inputMode = 'decimal'; const m = f('Mode', pick([['am', 'AM'], ['fm', 'FM']], c ? c.mode : 'am')), q = f('Squelch', pick([[6, '6 dB, weak signals too'], [10, '10 dB, usual'], [20, '20 dB, only strong ones'], [0, 'Always open']], c ? c.squelch : 10)); r.type = 'checkbox'; r.checked = !!c && c.record; f('Record', r);
   let own = !!c; m.onchange = () => { own = true; }; i.addEventListener('input', () => { const v = d.read().mhz; if (!own && v) m.value = v >= 108 && v <= 137 || v >= 225 && v <= 400 ? 'am' : 'fm'; });   // aircraft use AM, and nearly everyone else FM
-  x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + (c ? c.name : 'this channel')); x.onclick = () => { const at = d.read().mhz; keepExtra(extra.filter(e => e.mhz !== at)); d.remove(); dirty = true; fits(); drawTool(); $('chadd').focus(); }; d.append(x); d.freq = i;
+  x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + (c ? c.name : 'this channel')); x.onclick = () => { const at = d.read().mhz; keepExtra(extra.filter(e => e.mhz !== at)); d.remove(); dirty = true; light = false; fits(); drawTool(); $('chadd').focus(); }; d.append(x); d.freq = i;
   d.empty = () => !n.value.trim() && !i.value.trim(); d.read = () => ({name: n.value.trim(), mhz: /^\s*\d+([.,]\d+)?\s*$/.test(i.value) ? +i.value.replace(',', '.') : NaN, mode: m.value, squelch: +q.value, record: r.checked}); return d;
 }
 const chans = () => [...$('chl').children].filter(d => !d.empty()).map(d => d.read());
@@ -797,7 +798,7 @@ function fits() {
   $('chfit').textContent = !at.length ? 'No channels yet' : yes ? 'Yes. They use ' + span + ' of ' + TOGETHER + ' MHz' : 'No. They are ' + span + ' MHz apart, and ' + TOGETHER + ' is the most'; $('chfit').className = !at.length ? 'soft' : yes ? 'yes' : 'no'; const box = el('i', undefined, 'box'); box.style.left = pc(from - left); box.style.width = pc(TOGETHER);
   $('chbar').replaceChildren(box, ...at.map(x => { const m = el('i', undefined, x < from - 1e-6 || x > from + TOGETHER + 1e-6 ? 'off' : ''); m.style.left = pc(x - left); return m; }));
 }
-$('chadd').onclick = () => { const d = chanRow(); $('chl').append(d); dirty = true; fits(); drawTool(); d.querySelector('input').focus(); }; $('chb').addEventListener('input', fits);
+$('chadd').onclick = () => { const d = chanRow(); $('chl').append(d); dirty = true; light = false; fits(); drawTool(); d.querySelector('input').focus(); }; $('chb').addEventListener('input', fits);
 async function fillDongles(t) {
   const show = d => { const mine = dirty && filled === t.id, had = mine ? $('cd').value : t.dongle, g = mine ? $('cg').value : wantGain ?? t.gain; filled = t.id; $('cd').replaceChildren(new Option('Automatic', ''), ...d.dongles.filter(x => x.serial).map(x => new Option(x.name + ', serial ' + x.serial, x.serial))); $('cd').value = had; if (!$('cd').value) $('cd').value = '';
     $('cg').replaceChildren(new Option('As in Settings', ''), ...d.gains.map(x => new Option(x === 'auto' ? 'Automatic' : x + ' dB', x))); $('cg').value = g; if ($('cg').selectedIndex < 0) $('cg').value = ''; gainNote(); };

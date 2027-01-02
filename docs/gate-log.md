@@ -94,3 +94,4 @@
 | 2027-01-02 | The owner, on the real server | SatDump could not write to the home folder of the user that runs the app, because that user was older than the app. The tests and the installations in the checks always had a home folder that worked |
 | 2027-01-02 | Reviewer | Orbits of satellites: a list that was cut off halfway replaced the good one for a day, and Stop could take 20 seconds |
 | 2027-01-02 | Tests of the combined branch | Putting eleven changes together: rows of two tools got mixed in the table of the README, and the stand-in for rtl_fm of one tool stopped the test of another. Each change had passed its own tests |
+| 2027-01-02 | Reviewer of the combined branch | The signal index told what to set in gr-satellites or DSD-FME at RTLSDR-Airband. And a removed channel came back without a question after a button of the index |
