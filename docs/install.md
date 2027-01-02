@@ -93,6 +93,7 @@ curl -fsSL https://raw.githubusercontent.com/ReyvanZA/sdr-webheat/main/install.s
 | `--with-dumphfdl` | Long-range aircraft | Needs an RTL-SDR Blog V3 and an aerial for shortwave |
 | `--with-direwolf` | Amateur radio positions | |
 | `--with-satdump` | Weather satellites | About 350 MB. Not on Ubuntu 24.04, which does not have it |
+| `--with-gr-satellites` | Amateur satellites | Needs up to 1 GB of disk space, and at least 4 GB free before you start. Much of it is shared with Mobile masts |
 | `--with-rxx-lora` | LoRa packets | Is built on your computer |
 | `--with-dec406` | Emergency beacons | Is built on your computer. Works with one dongle only |
 | `--with-dsd-fme` | Digital voice | Is built on your computer. Read the [patent notice](https://github.com/lwvmobile/mbelib#readme) of its makers first |

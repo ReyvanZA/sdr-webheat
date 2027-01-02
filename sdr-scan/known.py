@@ -137,7 +137,7 @@ INDEX = (
     Known('Amateur 2 m', HAM, ((144, 146),), 'Radio amateurs nearby, in FM and digital voice, and through repeaters.', ('scanner', 'webrx', 'voice')),
     Known('Amateur radio positions (APRS)', HAM, on(144.39, 144.8), 'Positions, weather and short messages. 144.8 MHz in Europe, 144.39 MHz in North America.', ('aprs', 'webrx')),
     Known('Space station, amateur radio', SPACE, on(145.8, 145.825), 'The ISS: voice and sometimes pictures (SSTV) on 145.8 MHz, and data on 145.825 MHz.', LISTEN),
-    Known('Amateur satellites', SPACE, ((145.8, 146), (435, 438)), 'Small satellites of radio amateurs and universities. They pass in about ten minutes.', LISTEN, links=('SatNOGS', 'gr-satellites')),
+    Known('Amateur satellites', SPACE, ((145.8, 146), (435, 438)), 'Small satellites of radio amateurs and universities. They pass in about ten minutes.', ('cubesats', 'webrx'), links=('SatNOGS',)),
     Known('Land mobile, 2 m band', LAND, ((146, 156), (162.05, 169.4), (169.8125, 174)), 'Two-way radio of companies and services, in FM and digital voice (DMR and others).', ('scanner', 'voice', 'webrx')),
     Known('Pagers, other channels', ALERT, ((148.3, 148.9), (152, 153.5), (157.7, 158.8), (454, 454.5), (465.9, 466.3), (929, 932)), 'The channel differs per country: 466.075 MHz in Germany, for example, and 152, 454 and 929 to 932 MHz in North America.', ('pagers',)),
     Known('Ships and ports, voice', SEA, ((156, 162.05),), 'Ships, bridges, locks and ports, in FM. Channel 16 (156.8 MHz) is for calling and distress.', VOICES),

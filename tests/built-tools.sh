@@ -35,6 +35,8 @@ if command -v satdump >/dev/null; then       # Ubuntu 24.04 does not have it
     for p in rtlsdr_sdr_support meteor_support; do find /usr/lib -name "lib$p.so" | grep -q . || { echo "SatDump misses $p"; exit 1; }; done
 fi
 
+if command -v gr_satellites >/dev/null; then /usr/bin/python3 tests/satellite-signal.py; fi
+
 # a meter that nobody gave a name must show. The telegram comes from the tests of the makers
 python3 - <<'PYTHON'
 import subprocess

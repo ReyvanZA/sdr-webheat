@@ -92,7 +92,9 @@ GUIDE = {
         scan='Choose 144 to 146 MHz.'),
     'Amateur radio positions (APRS)': How('NFM', FM, 'Choose Packet. ' + DATA, 'Choose 144.8 MHz in Europe, or 144.39 MHz in North America.'),
     'Space station, amateur radio': How('NFM', '16 kHz', 'Choose Packet on 145.825 MHz, and SSTV with FM for pictures. The frequency shifts up to 3.5 kHz during a pass.'),
-    'Amateur satellites': How('NFM, USB or CW', '16 kHz in NFM, 2.7 kHz in USB', 'It differs for each satellite. The frequency shifts during a pass: up to 3.5 kHz on 145 MHz and 10 kHz on 435 MHz. Keep retuning in USB and CW.'),
+    'Amateur satellites': How('NFM, USB or CW', '16 kHz in NFM, 2.7 kHz in USB', 'It differs for each satellite. The frequency shifts during a pass: up to 3.5 kHz on 145 MHz and 10 kHz on 435 MHz. Keep retuning in USB and CW.',
+                              'Choose the satellite: the tool sets frequency, kind of signal and bandwidth. You need an aerial with a free view of the sky. A V-shaped dipole works, with each arm 49 cm long for 145 MHz or 16 cm for 435 MHz. '
+                              'Leave Shift of the frequency on the first choice, unless the satellite is weak.'),
     'Land mobile, 2 m band': How('NFM', FM, 'Set the squelch just above the noise. For digital voice, choose DMR or NXDN instead.', OWN,
         scan='Choose 146 to 156 MHz. For 162 to 174 MHz, choose Own range.'),
     'Pagers, other channels': How('NFM', FM, '', 'Choose Own frequency and fill in the channel. Leave Kind of messages on FLEX and POCSAG.'),

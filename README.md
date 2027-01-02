@@ -61,6 +61,7 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | Ships | Ships and barges on a map (AIS) | [AIS-catcher](https://github.com/jvde-github/AIS-catcher) |
 | Weather balloons | Balloons on a map (radiosondes) | [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) |
 | Weather satellites | Pictures of the earth from the Meteor-M satellites, to download (LRPT) | [SatDump](https://github.com/SatDump/SatDump) |
+| Amateur satellites | What small satellites of radio amateurs and universities send: readable values or numbers | [gr-satellites](https://github.com/daniestevez/gr-satellites) |
 | Water and heat meters | Meters nearby that send by radio (wireless M-Bus) | [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) |
 | Pagers | Pager messages (POCSAG and FLEX) | [multimon-ng](https://github.com/EliasOenal/multimon-ng) |
 | Mobile masts | The masts of 4G, 2G and the railways near you | [LTE-Cell-Scanner](https://github.com/JiaoXianjun/LTE-Cell-Scanner) and [gr-gsm](https://github.com/ptrkrysik/gr-gsm) |
