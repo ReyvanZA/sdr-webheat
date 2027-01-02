@@ -33,6 +33,9 @@ wants '^done$' sh -c '/usr/bin/python3 sdr-scan/masts.py read /tmp/silence 937.0
 if command -v satdump >/dev/null; then       # Ubuntu 24.04 does not have it
     wants 'Could not find a handler for source type : rtlsdr' env HOME="$(mktemp -d)" timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --source_id 00000001 \
         --samplerate 1024000 --frequency 137900000 --gain 29.7 --ppm_correction -5 --bias false --fill_missing true --finish_processing true
+    # its settings and the orbits of satellites go to its home folder
+    home=$(mktemp -d); HOME=$home timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000 >/dev/null 2>&1 || true
+    test -d "$home/.config/satdump" || { echo 'SatDump made no folder for its settings'; exit 1; }
     # without a home folder that it can write to, it complains and goes on
     wants 'Error initializing log file' env HOME=/proc/no-home timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000
     wants 'Could not find a handler for source type : rtlsdr' env HOME=/proc/no-home timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000
