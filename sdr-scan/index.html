@@ -840,7 +840,8 @@ async function saveTool(sure = []) {
   if (r.risks) { err.textContent = ''; const x = r.risks.gain; return await ask('Are you sure?', [x.name + ': ' + x.show, x.why, 'Recommended: ' + x.bestShow], 'Go back', 'Yes, use mine anyway', true) === 'no' && saveTool(['gain']); }
   if (r.error) return false; err.textContent = ''; if (id === 'channels') keepExtra([]); T.tools = r.tools; told = {id}; if (at() === id) { fillTool(toolOf(id)); drawTool(); } return true;
 }
-$('wform').addEventListener('input', e => { dirty = true; light = false; if (e.target === $('cf') || e.target === $('cu')) suit(toolOf(form), true); $('cob').hidden = $('cf').value !== 'own'; gainNote(); drawTool(); }); $('csave').onclick = () => { const t = toolOf(at()); if (t.id === T.running) doing(() => startTool(t)); else saveTool(); };
+$('wform').addEventListener('input', e => { dirty = true; light = false; if (e.target === $('cf') || e.target === $('cu')) suit(toolOf(form), e.target === $('cu') || !ownOf(toolOf(form))?.sweep);   // within a signal type, a mode that someone chose stays
+  $('cob').hidden = $('cf').value !== 'own'; gainNote(); drawTool(); }); $('csave').onclick = () => { const t = toolOf(at()); if (t.id === T.running) doing(() => startTool(t)); else saveTool(); };
 $('co').onchange = () => { suit(toolOf(form), false); gainNote(); drawTool(); };
 $('cmadd').addEventListener('click', () => { dirty = true; light = false; drawTool(); }); $('cml').addEventListener('click', e => { if (e.target.closest('button')) { dirty = true; light = false; drawTool(); } });
 
@@ -855,8 +856,10 @@ function suggest(t, m) {   // from the signals on its frequencies: a choice of t
   if (!all.length) return []; if (t.freqs.length < 2 && !t.own) return all.slice(0, t.only ? 1 : 3).map(s => ({title: s.mhz.toFixed(2) + ' MHz', why: 'Signal seen: ' + strong(s) + (t.only ? '.' : '. The tool already listens here.'), ...(t.only && {set: {freq: 0}}), worth: worth(s)}));
   if (t.own?.sweep && !(m.step <= t.own.raster)) {   // the steps are too large to tell the channel, so the tool tries all that are there
     const whole = t.freqs.findIndex(f => WHOLE.test(f)), why = s => 'Signal seen near ' + s.mhz.toFixed(2) + ' MHz: ' + strong(s) + '. This scan has steps of ' + (m.step ? m.step + ' kHz' : 'unknown size') + ', so the tool tries each channel there.';
-    if (whole >= 0) return [{title: t.freqs[whole], why: why(all[0]), set: {freq: whole}, worth: worth(all[0])}];
-    return all.filter(s => s.hi - s.lo <= .3 + (m.step || 0) / 500).slice(0, 3).map(s => ({s, mhz: around(t.own, s.lo, s.hi)})).filter(x => x.mhz).map(({s, mhz}) => ({title: mhz.join(' to ') + ' MHz', why: why(s), set: {mhz}, worth: worth(s)}));
+    const slim = all.filter(s => s.hi - s.lo <= .3 + (m.step || 0) / 500), mine = slim.filter(s => t.spots.some(x => x[0] <= s.mhz && s.mhz <= x[1]));
+    if (!slim.length) return [{title: 'Signals near ' + all.slice(0, 3).map(s => s.mhz.toFixed(2)).join(', ') + ' MHz', why: 'They are too wide for this tool.', worth: -1e9}];
+    if (whole >= 0) return mine.length ? [{title: t.freqs[whole], why: why(mine[0]), set: {freq: whole}, worth: worth(mine[0])}] : [];
+    return slim.slice(0, 3).map(s => ({s, mhz: around(t.own, s.lo, s.hi)})).filter(x => x.mhz).map(({s, mhz}) => ({title: mhz.join(' to ') + ' MHz', why: why(s), set: {mhz}, worth: worth(s)}));
   }
   const spans = t.freqs.map(x => x.match(/^([\d.]+) to ([\d.]+) MHz/)); if (!t.own?.sweep && spans.every(Boolean)) return spans.map((r, i) => ({i, got: all.filter(s => meet([s.lo, s.hi], [+r[1], +r[2]]))})).filter(x => x.got.length).sort((a, b) => worth(b.got[0]) - worth(a.got[0]) || a.i - b.i).map(({i, got}) => ({title: t.freqs[i], why: (got.length === 1 ? 'Signal' : got.length + ' signals') + ' seen there. Strongest at ' + got[0].mhz.toFixed(3) + ' MHz: ' + strong(got[0]) + '.', set: {freq: i}}));   // a choice is a whole range
   const step = m.step || 1e3, vague = [];   // vague: the steps are too large to tell which of the listed frequencies it is
@@ -883,11 +886,12 @@ function suggestions(t) {
   $('wlist').replaceChildren(...view.map(x => { const i = el('li'), s = el('span'); s.append(el('strong', x.title), el('span', x.why, 'soft')); i.append(s); if (x.set) { const b = el('button', x.on ? 'Chosen' : 'Use'); b.disabled = x.on || !filled; b.setAttribute('aria-label', b.textContent + ' ' + x.title); b.onclick = () => useIt(x.set); i.append(b); } return i; }));
 }
 function openedFor(t) {   // from a signal: the output and the frequency that belong to it, unless it is already set to one
-  const at = wish.id === t.id && wish.at, typed = dirty && !light; wish = {}; if (!at || !t.outputs.length) return;
+  const all = wish.id === t.id && wish.at, typed = dirty && !light; wish = {}; if (!all || !t.outputs.length) return;
+  const mid = (all[0][0] + all[0][1]) / 2, core = [mid - .003, mid + .003], at = all.length === 1 && all[0][1] - all[0][0] < .5 && t.outputs.some(o => o.own?.sweep && o.spots.some(x => meet(x, core))) ? [core] : all;   // of one signal, the middle counts: its edges can touch another band
   const off = (lo, hi) => Math.min(...at.map(([a, b]) => Math.max(a - hi, lo - b, 0))), away = l => Math.min(...l.map(v => off(v, v))), hits = o => o.spots.flatMap(x => at.filter(y => meet(x, y) || y[0] === y[1] && x[0] <= y[0] && y[0] <= x[1]).map(y => Math.min(x[1], y[1]) - Math.max(x[0], y[0]))), sum = l => l.reduce((x, y) => x + y, 0);
   // the first that fits. With ranges: the one whose own bands look most like this one, so neither a small part of it nor a much wider band
   const share = t.outputs.map(o => !hits(o).length ? -1 : o.own?.sweep ? sum(hits(o)) ** 2 / sum(o.spots.map(x => x[1] - x[0])) : 1), out = share.indexOf(Math.max(...share)), o = t.outputs[out], q = readTool(); if (share[out] < 0) return;
-  if (o.own?.sweep) { const set = roomFor(t, o, at, q, off); if (set) { useIt({out, ...set}); light = !typed; } return; }
+  if (o.own?.sweep) { const set = roomFor(t, o, all, q, off, at); if (set) { useIt({out, ...set}); light = !typed; } return; }
   const far = i => t.freqs[i].includes(' to ') ? 0 : away(numbers(t.freqs[i])); if (q && o.freqs.includes(q.freq) && !(q.mhz.length ? away(q.mhz) : far(q.freq))) return;
   const [a, b] = at[0], middle = (a + b) / 2, narrow = at.length === 1 && b - a < .1, by = i => narrow ? Math.abs(middle - (numbers(t.freqs[i])[0] ?? middle)) : far(i), freq = o.freqs.reduce((x, y) => by(y) < by(x) ? y : x);
   useIt({out, ...(o.own && narrow && far(freq) > .003 ? {mhz: [+(Math.round(middle * 1e3 / o.own.raster) * o.own.raster / 1e3).toFixed(5)]} : {freq})}); light = !typed;   // no channel of the list is near: a frequency of your own
@@ -897,8 +901,8 @@ function around(own, lo, hi) {   // the frequencies from lo to hi, on steps of 1
   const r = own.ranges.find(x => x[0] <= hi && lo <= x[1]), on = (f, x) => +(f(+(x * 80).toFixed(4)) / 80).toFixed(4); if (!r) return null;
   const a = Math.max(r[0], on(Math.floor, lo)), b = Math.min(r[1], on(Math.ceil, hi)); return b - a > own.sweep + 1e-6 ? null : a < b ? [a, b] : [a];
 }
-function roomFor(t, o, at, q, off) {   // for a tool that can try channels in turn. null: what is set already listens there
-  const [a, b] = at[0], narrow = at.length === 1 && b - a < .5, ends = i => t.freqs[i].match(/^(?:All \d+ channels, )?([\d.]+) to ([\d.]+) MHz/), whole = o.freqs.find(i => WHOLE.test(t.freqs[i]));
+function roomFor(t, o, all, q, off, at) {   // for a tool that can try channels in turn. null: what is set already listens there
+  const [a, b] = all[0], narrow = all.length === 1 && b - a < .5, ends = i => t.freqs[i].match(/^(?:All \d+ channels, )?([\d.]+) to ([\d.]+) MHz/), whole = o.freqs.find(i => WHOLE.test(t.freqs[i]));
   const far = i => { const e = ends(i), l = numbers(t.freqs[i]); return e ? off(+e[1], +e[2]) || (at.some(y => y[0] === y[1] || meet(y, [+e[1], +e[2]])) ? 0 : .001) : l.length ? off(l[0], l[0]) : 1e9; };   // .001: they only touch
   if (q && o.freqs.includes(q.freq) && !(q.mhz.length ? off(q.mhz[0], q.mhz.at(-1)) : far(q.freq))) return null;
   const there = o.freqs.filter(i => !ends(i) && far(i) === 0); if (narrow && there.length === 1 && b - a <= .0201) return {freq: there[0]};   // a wider step can hold other channels too

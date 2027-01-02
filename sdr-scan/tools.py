@@ -1757,7 +1757,8 @@ def _only(rows: str) -> str:
     return ' '.join(x.split()[0] for x in rows.split(';'))
 
 
-# The signals of the index that can hold digital voice, under the same names. In the spots, no two overlap: a signal on a scan belongs to one of them
+# The signals of the index that can hold digital voice, under the same names. In the spots, no two overlap: a signal on a scan belongs to one of them.
+# They leave out 862 to 869 MHz, where most signals outside the Americas are of small devices. You can still choose it
 VOICES = (
     _voices('Amateur 70 cm', (*_each(HAM70), _set('All calling channels', _only(HAM70)), *_parts((430, 440))), ((430, 433.05), (433.29, 433.31), (433.44, 433.46), (434.79, 440)), ((420, 450),)),
     _voices('Walkie-talkies (PMR446)', (_set('All 16 channels', ' '.join(PMR)), *_each('; '.join(PMR))), ((446, 446.2),), ((446, 446.2),), 'dmr'),

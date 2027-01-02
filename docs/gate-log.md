@@ -107,3 +107,4 @@
 | 2027-01-02 | The owner | DSD-FME offered only 433.45 MHz and walkie-talkies, and explained the other signals in a table below. A signal of Analysis also did not reach it |
 | 2027-01-02 | Browser test | A band of 3 MHz opened DSD-FME on the radios of ships, because they have 0.08 MHz in the middle of it |
 | 2027-01-02 | Reviewer | The button of Amateur 70 cm in the signal index opened DSD-FME on Land mobile. And a signal on a scan became the calling channel nearest to it, or did not carry over when a few channels far apart were chosen |
+| 2027-01-02 | Acceptance tester | A digital mode that someone chose in DSD-FME went back to the usual one after choosing another channel of the same type |
