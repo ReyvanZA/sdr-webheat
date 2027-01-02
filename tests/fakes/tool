@@ -90,6 +90,9 @@ try:
         print('Examining center frequency %g MHz ... try 0' % mhz)
         print('Detected the following cells:\nDPX CID A      fc   freq-offset RXPWR C nRB P  PR CrystalCorrectionFactor\nFDD 301 2 %6.5gM         -3.1k   -15 N  50 N one 0.99999600001600' % mhz if mhz == 796 else 'No LTE cells were found...', flush=True)
         sys.exit()
+    if name == 'rtl_sdr' and os.environ.get('FAKE_RADIO'):       # a recording, and then silence
+        sys.stdout.buffer.write(open(os.environ['FAKE_RADIO'], 'rb').read()); sys.stdout.flush()
+        signal.pause()
     if '--write-json' in a:
         d = a[a.index('--write-json') + 1]
         json.dump({'aircraft': [{'hex': 'abc123', 'flight': 'TEST123 ', 'alt_baro': 35000, 'gs': 450.0}, {'hex': 'def456'}]}, open(d + '/aircraft.json', 'w'))

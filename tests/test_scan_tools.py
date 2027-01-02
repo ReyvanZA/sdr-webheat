@@ -207,7 +207,7 @@ class Page(unittest.TestCase):
 
     def test_the_installer_knows_every_tool(self):
         text = (ROOT / 'install.sh').read_text()
-        self.assertEqual([t.id for t in tools.TOOLS.values() if not t.flag], ['scanner'], 'this one comes with the app')
+        self.assertEqual([t.id for t in tools.TOOLS.values() if not t.flag], ['sigfox', 'scanner'], 'these come with the app')
         for t in [t for t in tools.TOOLS.values() if t.flag]:
             self.assertTrue('--with-%s ' % t.flag in text, t.flag)
             for p in t.needs if t.id in NEW else ():

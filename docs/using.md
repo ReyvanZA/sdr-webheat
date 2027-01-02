@@ -137,6 +137,8 @@ It plays AM and FM. It cannot play digital voice or the sideband of radio amateu
 
 The 4G frequencies in the list are the middles of blocks that are common in Europe. Networks divide the bands around 700 and 1400 MHz in different ways, and partly use them for 5G, so finding nothing there is normal. The exact frequency of a 4G mast also shows how far off your dongle is. Fill in that number at **Frequency correction** in Settings. 2G only works when the correction is right to about 15 ppm.
 
+**Sigfox receiver.** Sensors, trackers and alarms of the Sigfox network send a few short messages a day. So it can be silent for a long time. Choose the frequency of your region. Each message is a row with the number of the device, what it sent, its counter and the frequency. What it sent stays in codes, because every maker uses a format of its own, and some encrypt it. A device sends each message three times, and you see it once. It takes 4 to 7 seconds before a message shows. The tool does not show what the network sends back. You need to install nothing for it.
+
 **Emergency beacons.** This tool works only when there is one dongle, because it resets all of them when it starts.
 
 **Weather balloons.** The tracker has its own page with a map, on port 5000. Sending what you receive to SondeHub is off. The map itself comes from the internet. In most countries, balloons go up around 00:00 and 12:00 UTC.
