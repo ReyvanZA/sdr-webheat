@@ -6,7 +6,6 @@ ever reaches a command, and nothing here installs software.
 import base64
 import binascii
 import configparser
-import http.client
 import json
 import os
 import queue
@@ -17,8 +16,6 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.error
-import urllib.request
 import uuid
 import zipfile
 from collections import deque
@@ -34,6 +31,7 @@ GAP = float(os.environ.get('SDR_PASS_GAP', '180'))     # seconds without picture
 LONG = 3600                                            # seconds of one satellite after which the pictures are made anyway. Some never go away
 SILENT = float(os.environ.get('SDR_SILENT', '180'))    # seconds without a word. The start can take a while on a slow connection
 SONDE = Path(os.environ.get('SDR_SONDE', '/opt/radiosonde_auto_rx/auto_rx'))   # where install.sh puts the balloon tracker
+ORBITS, PATIENCE = str(Path(__file__).with_name('orbits.py')), float(os.environ.get('SDR_PATIENCE', '20'))   # seconds to wait for the orbits of satellites
 LISTEN = os.environ.get('SDR_LISTEN', str(Path(__file__).with_name('listen.py')))   # the voice scanner
 
 
@@ -400,24 +398,9 @@ def _satdump(d: Dongle, s: Settings, rate: str = '1024000') -> list[str]:
             '--ppm_correction', s['ppm'], '--bias', 'true' if s['bias'] == 'on' else 'false']
 
 
-ORBITS = os.environ.get('SDR_ORBITS', 'http://celestrak.org/robots.txt')      # the website with the orbits of satellites
-OFFLINE = ['env', 'http_proxy=http://127.0.0.1:9', 'https_proxy=http://127.0.0.1:9']       # a place where nobody answers, so that a program gives up at once
-
-
-def answers(url: str) -> bool:
-    try:
-        with urllib.request.urlopen(url, timeout=5):
-            return True
-    except (urllib.error.HTTPError, http.client.HTTPException):       # also an answer
-        return True
-    except OSError:
-        return False
-
-
 def _satellites(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
     hz, rate, *kind = f
-    # it gets the orbits first, and would wait forever for a website that does not answer
-    return [[*([] if answers(ORBITS) else OFFLINE), 'satdump', 'live', *(kind or SIGNAL.args(s)), str(tmp), *_satdump(d, s, rate), '--frequency', hz, *GAPS.args(s), '--finish_processing', 'true']]
+    return [['satdump', 'live', *(kind or SIGNAL.args(s)), str(tmp), *_satdump(d, s, rate), '--frequency', hz, *GAPS.args(s), '--finish_processing', 'true']]
 
 
 def _orbcomm(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
@@ -1850,17 +1833,12 @@ class Tools:
                 return
 
     def follow(self, t: Tool, commands: list[list[str]], tmp: Path, s: Settings) -> None:
-        feed, self.mark, where = None, uuid.uuid4().hex, s['listens']
-        env = {**os.environ, 'SDR_TOOL': self.mark}
-        first = {True: subprocess.PIPE, False: subprocess.DEVNULL}[t.live]      # a live tool takes words from the page
-        for i, c in enumerate(commands):
-            last = i == len(commands) - 1
-            p = subprocess.Popen(c, stdin=feed or first, stdout=subprocess.PIPE, text=last, errors='replace' if last else None,
-                                 stderr=subprocess.STDOUT if last else subprocess.DEVNULL, env=env)
-            if feed:
-                feed.close()
-            feed = p.stdout
-            self.procs.append(p)
+        self.mark, where = uuid.uuid4().hex, s['listens']
+        if t.finish:                      # only for pictures
+            commands = [[*c, '--tle_override', self.orbits()] for c in commands]
+        if self.ending.is_set():          # stopped while it got the orbits
+            return
+        self.launch(t, commands)
         threading.Thread(target=self.sweep_after, args=(self.procs[-1], self.mark), daemon=True).start()
         if self.ending.is_set():          # stopped while it was starting
             return
@@ -1872,6 +1850,43 @@ class Tools:
         self.relay(t, self.procs[-1].stdout, where)
         if not self.ending.is_set() and not self.passed:
             self.say('%s stopped by itself. Is the dongle plugged in?' % t.program)
+
+    def launch(self, t: Tool, commands: list[list[str]]) -> None:
+        """Each program reads what the one before it writes."""
+        feed = None
+        # some tools keep files in their home folder, and the one of this user does not always exist
+        env = {**os.environ, 'HOME': str(self.data), 'SDR_TOOL': self.mark}
+        first = {True: subprocess.PIPE, False: subprocess.DEVNULL}[t.live]      # a live tool takes words from the page
+        for i, c in enumerate(commands):
+            last = i == len(commands) - 1
+            p = subprocess.Popen(c, stdin=feed or first, stdout=subprocess.PIPE, text=last, errors='replace' if last else None,
+                                 stderr=subprocess.STDOUT if last else subprocess.DEVNULL, env=env)
+            if feed:
+                feed.close()
+            feed = p.stdout
+            self.procs.append(p)
+
+    def orbits(self) -> str:
+        """The file for SatDump. Without a file of ours, it would get the orbits by itself, and wait for ever when the site does not answer."""
+        file = self.data / 'orbits.txt'
+        if not file.exists():
+            file.touch()                  # an empty one will do: then it only makes fewer pictures
+        with self.lock:
+            p = subprocess.Popen([sys.executable, ORBITS, str(file)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+            self.procs.append(p)          # so Stop ends it
+            if self.ending.is_set():      # stopped just before
+                p.terminate()
+        try:
+            fresh = p.wait(PATIENCE) == 0
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+            fresh = False
+        with self.lock:
+            self.procs.remove(p)
+        if not fresh and not self.ending.is_set():
+            self.say('celestrak.org gave no new orbits. Some extra pictures need them.')
+        return str(file)
 
     def relay(self, t: Tool, out: Iterable[str], where: str) -> None:
         told: dict[str, float] = {}       # for a tool that repeats itself

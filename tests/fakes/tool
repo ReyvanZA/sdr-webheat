@@ -72,6 +72,10 @@ if name == 'satdump':                   # like the real one: after SIGTERM it le
     def say(kind, text):
         print('[00:03:20 - 01/01/2027] \x1b[32m(%s) %s\x1b[m' % (kind, text), flush=True)
     signal.signal(signal.SIGTERM, finish)
+    try:                                # its settings and the orbits of satellites. The real one also goes on without them
+        os.makedirs(os.environ['HOME'] + '/.config/satdump', exist_ok=True)
+    except OSError as e:
+        say('E', 'Error initializing log file: filesystem error: cannot create directories: %s' % e)
 try:
     if name == 'satdump' and a[1].startswith('orbcomm') and not os.environ.get('FAKE_CRASH'):      # the lines of a real recording
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
