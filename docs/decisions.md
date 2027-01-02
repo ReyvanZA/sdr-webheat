@@ -53,7 +53,8 @@
 - **A tool is only added when it prints text, opens a port, or makes pictures that the page can give.** Weather satellites need the last one.
 - **SatDump comes from Debian, and not for Ubuntu 24.04.** Ubuntu 24.04 does not have it, and building it there takes a compiler and many libraries. It is the heaviest tool after OpenWebRX+: about 350 MB, because Debian packs it with the parts for its own window and for other receivers.
 - **The app does not predict passes.** The owner wants to do the setup without help from the app. The app only notices that a satellite is gone: three minutes without picture data. One of the two satellites fades for a minute or two during a pass.
-- **The pictures of the 30 latest passes stay.** When a pass ends and less than 3 GB is free, the older pictures go, so that the raw logs of the scans can stay.
+- **One setting says how long the output files of all tools stay, and it starts at 1 day.** The owner chose this. It replaces the limit of 30 satellite passes. Maps and raw logs are not output files. An update from a version without this setting deletes older satellite pictures.
+- **With a full disk, old satellite pictures go sooner.** When a pass ends and less than 3 GB is free, the older pictures go, so that the raw logs of the scans can stay.
 - **Stop does not wait for the pictures.** Making them can take minutes. The scans wait, and the page shows what happens. After 5 minutes, the app ends the program.
 - **After a tool ends, the app ends everything that the tool started.** The tracker leaves its receiver running, and that would keep the dongle.
 - **The top folder holds only what a visitor needs.** Settings of the checks are in `tests/`, and files for the installer in `setup/`. `install.sh` stays at the top, because its address is in the install command.
