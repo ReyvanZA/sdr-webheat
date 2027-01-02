@@ -25,10 +25,10 @@ declare -A PROGRAM=([rtl433]=rtl_433 [dump1090]=dump1090-fa [ais-catcher]=AIS-ca
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [direwolf]=direwolf [rxx-lora]=rtl_lora [dec406]=dec406_scan [dsd-fme]=dsd-fme
     [dumphfdl]=dumphfdl [satdump]=satdump [masts]=CellSearch [voracious]=voracious
     [gr-satellites]=gr_satellites [waving-z]=wave-in [dump978]=dump978-fa [dump1030]=dump1030
-    [stdcdec]=stdc_parser)
+    [stdcdec]=stdc_parser [gnss-sdr]=gnss-sdr)
 declare -A PACKAGE=([rtl433]=rtl-433 [dump1090]=dump1090-fa-minimal [multimon-ng]=multimon-ng [acarsdec]=acarsdec
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [dumphfdl]=dumphfdl [direwolf]=direwolf [satdump]=satdump
-    [gr-satellites]=gr-satellites)
+    [gr-satellites]=gr-satellites [gnss-sdr]=gnss-sdr)
 # exact versions, so that everybody builds the same: owner/name and the commit
 WMBUSMETERS=wmbusmeters/wmbusmeters/archive/80ea82184569412d53060037ed8e9bd3af1b6b05   # 3.1.1
 RTL_WMBUS=xaelsouth/rtl-wmbus/archive/05eeda0447f2a9b0a31da4194179a244c4b3ba75         # 1.3.1
@@ -74,6 +74,7 @@ declare -A QUESTION=(
     [direwolf]='Add Dire Wolf, for positions of radio amateurs?'
     [satdump]='Add SatDump, for pictures from weather satellites? It takes about 350 MB of disk space. Ubuntu 24.04 does not have it.'
     [gr-satellites]='Add gr-satellites, for the data of small amateur satellites? It needs up to 1 GB of disk space.'
+    [gnss-sdr]='Add GNSS-SDR, for GPS and Galileo satellites? It works out where your aerial is, and sends that nowhere.'
     [rxx-lora]='Add rxx_lora, for LoRa packets? It is built on this computer. That takes a few minutes.'
     [dec406]='Add dec406, for emergency beacons? It is built on this computer. That takes a few minutes.'
     [dsd-fme]="Add DSD-FME, for digital voice signals? It is built on this computer. That takes a few minutes. $PATENTS"
@@ -85,7 +86,7 @@ declare -A QUESTION=(
     [masts]='Add Mobile masts, for the masts of 4G, 2G and the railways? It needs about 1 GB, and a part is built on this computer.'
 )
 # the ones that are built come last
-TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump gr-satellites radiosonde wmbusmeters rxx-lora dec406 waving-z dsd-fme masts voracious dump978 dump1030 stdcdec)
+TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump gr-satellites gnss-sdr radiosonde wmbusmeters rxx-lora dec406 waving-z dsd-fme masts voracious dump978 dump1030 stdcdec)
 
 LOG=/var/log/sdr-webheat-install.log
 HELP="https://github.com/$REPO/blob/main/docs/install.md"
@@ -134,6 +135,7 @@ Usage: sudo ./install.sh [options]
   --with-direwolf       add Dire Wolf, for positions of radio amateurs
   --with-satdump        add SatDump, for pictures from weather satellites (not on Ubuntu 24.04)
   --with-gr-satellites  add gr-satellites, for the data of small amateur satellites (up to 1 GB)
+  --with-gnss-sdr       add GNSS-SDR, for GPS and Galileo satellites
   --with-rxx-lora       add rxx_lora, for LoRa packets
   --with-waving-z       add waving-z, for smart home devices (Z-Wave)
   --with-dec406         add dec406, for emergency beacons
@@ -473,7 +475,7 @@ install_tool() {
         apt-cache show "${PACKAGE[$t]}" >/dev/null 2>&1 || add_source || true   # with OpenWebRX+, the source is already there
     fi
     # what these only recommend is for their own windows, which the page does not use
-    local less=() more=(); [[ $t != satdump ]] || less=(--no-install-recommends)
+    local less=() more=(); [[ $t != satdump && $t != gnss-sdr ]] || less=(--no-install-recommends)
     if [[ $t == gr-satellites ]]; then
         room_for gr-satellites || return 0
         less=(--no-install-recommends) more=(gnuradio)      # its package forgets to ask for the Python part of GNU Radio
@@ -509,7 +511,7 @@ main() {
         case $arg in
             --with-openwebrx)    owrx=yes only=1 ;;
             --with-rtl433|--with-dump1090|--with-ais-catcher|--with-multimon-ng|--with-radiosonde|--with-wmbusmeters|--with-acarsdec|\
-            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-gr-satellites|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious|--with-waving-z|--with-dump978|--with-dump1030|--with-stdcdec) want[${arg#--with-}]=yes only=1 ;;
+            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-gr-satellites|--with-gnss-sdr|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious|--with-waving-z|--with-dump978|--with-dump1030|--with-stdcdec) want[${arg#--with-}]=yes only=1 ;;
             --without-openwebrx) owrx=no ;;
             --port|--keep-days|--live-url)
                 (( $# )) || die "$arg needs a value."

@@ -63,6 +63,7 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | Weather balloons | Balloons on a map (radiosondes) |
 | [SatDump](https://github.com/SatDump/SatDump) | Weather satellites | Pictures of the earth from the Meteor-M satellites, to download (LRPT) |
 | [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) | gr-satellites | What small satellites of radio amateurs and universities send: readable values or numbers | [gr-satellites](https://github.com/daniestevez/gr-satellites) |
+| GNSS-SDR | Which GPS and Galileo satellites you hear, and the place of your aerial, hidden until you ask for it | [GNSS-SDR](https://github.com/gnss-sdr/gnss-sdr) |
 | Water and heat meters | Meters nearby that send by radio (wireless M-Bus), on 868 or 169 MHz |
 | [multimon-ng](https://github.com/EliasOenal/multimon-ng) | Pagers | Pager messages (POCSAG and FLEX) |
 | [LTE-Cell-Scanner](https://github.com/JiaoXianjun/LTE-Cell-Scanner) and [gr-gsm](https://github.com/ptrkrysik/gr-gsm) | Mobile masts | The masts of 4G, 2G and the railways near you |

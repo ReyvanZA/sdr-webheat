@@ -194,7 +194,7 @@ GUIDE = {
     'Satellite phones and internet, down': How('Data (PSK or QAM)', '31 to 200 kHz for each channel', other=SKY + 'These satellites stay in one place, so point the aerial once. Calls are encrypted.'),
     'Safety messages for ships (Inmarsat-C)': How('Data (PSK)', '2.5 kHz', tool=SKY + 'Choose 1537.1 MHz, 1537.7 MHz or 1541.45 MHz, for the region of the satellite that you can see. The satellite stays in one place, so point the aerial once. The tool finds the signal up to 11 kHz away, so you set no bandwidth.', pick={'safety': ''}),
     'Aircraft messages by satellite (Inmarsat Aero)': How('USB', '1 to 2 kHz for slow channels, 10.5 kHz for fast ones', other=SKY + 'Put the signal in the middle of the filter, and choose the same speed in the decoder: 600, 1200 or 10500.'),
-    'GPS, Galileo, GLONASS and BeiDou': How('Data (PSK)', '2 MHz for GPS', other=SKY + 'Tune to 1575.42 MHz with a sample rate of at least 2 MHz. An active GPS aerial needs power over the cable.'),
+    'GPS, Galileo, GLONASS and BeiDou': How('Data (PSK)', '2 MHz for GPS', tool=SKY + 'Use an active GPS aerial. It needs power over the cable: that is a setting of the dongle, under Settings. The tool sets the frequency and the bandwidth itself. It reads GPS and Galileo, not GLONASS or BeiDou.', pick={'gnss': '1575.42 MHz'}),
     'Iridium satellites': How('Data (PSK)', '31.5 kHz for each channel', other=SKY + 'Record as wide as you can around 1626 MHz, where the alerts to phones and pagers are. The sample rate must be a multiple of 100 kHz.'),
     'Satellite phones, up': How('Data (PSK)', '31 to 200 kHz for each channel', other=PHONE),
     'Radio astronomy, 1660 MHz': How('Noise', '1 to 2 MHz', other=QUIET),

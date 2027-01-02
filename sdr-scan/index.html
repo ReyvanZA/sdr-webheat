@@ -647,7 +647,9 @@ const onTools = () => page() === 'tools' || page() === 'tool';
 async function tools() {
   clearTimeout(timer); const of = at(); if (of !== logOf) { logOf = of; seen = 0; lines = []; rows = []; }
   const r = await call('tool?after=' + seen + (of ? '&of=' + encodeURIComponent(of) : '')); if (of !== at()) return; clearTimeout(timer); timer = setTimeout(() => onTools() && tools(), r.error ? 4000 : 2000); if (r.error) return;
-  if (r.count < seen) { seen = 0; lines = []; rows = []; } else if (r.log.length) { lines = lines.concat(r.log.filter(x => x[0] > seen)).slice(-(r.tools.find(t => t.id === (of || r.last))?.keep || 500)); rows = rows.concat(r.results.filter(x => x[0] > seen)).slice(-500); } seen = Math.max(seen, r.count); T = r; tune(); menu(); if (of) drawTool(); else drawTools(); heard();
+  if (r.count < seen) { seen = 0; lines = []; rows = []; } else if (r.log.length) { lines = lines.concat(r.log.filter(x => x[0] > seen)).slice(-(r.tools.find(t => t.id === (of || r.last))?.keep || 500)); rows = rows.concat(r.results.filter(x => x[0] > seen)).slice(-500); } seen = Math.max(seen, r.count); T = r;
+  if (r.tools.some(t => t.id === of && t.chosen.place === 'hide')) { const n = lines.length; lines = lines.filter(x => !x[2].startsWith('Position: ')); if (lines.length < n) $('log').dataset.at = ''; }  // chosen after it was shown
+  tune(); menu(); if (of) drawTool(); else drawTools(); heard();
 }
 async function peek() { const r = await call('tool?after=999999999'); if (!r.error) { T = r; menu(); if (page() === 'analysis') analysed(); if (page() === 'index') drawKnown(); } }   // on the other pages: which tool runs
 async function heard() {   // the signals of that scan. Asked for by the timer only, so that a server that is away is not asked non-stop
