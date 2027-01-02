@@ -17,6 +17,7 @@ table{border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-n
 th input,th select{min-height:34px;padding:0 6px;font-size:14px;font-weight:400;width:100%;min-width:70px}tr[data-b]{cursor:pointer}tr.on td{background:#ffffff14}tr.pick td{background:#b42a6a66}.up{color:#7ddf8a}.dn{color:#ff8f8f}.new{color:#4be37a;font-weight:600}
 #gr{flex:1 1 460px;min-width:0;margin:0;position:relative}#gs{overflow-x:auto}#gr svg{display:block}#gr text{fill:#aab;font-size:12px}#gr figcaption{display:flex;flex-wrap:wrap;gap:4px 16px;color:#ccd;font-size:14px}#gt{flex-basis:100%}.lg{display:inline-flex;gap:6px;align-items:center}.lg i{width:12px;height:12px;border-radius:3px}.lg .a,.avg{background:#d95590;fill:#d95590}.lg .p,.peak{background:#c98500;fill:#c98500}.lg .p,.lg .c,.lg .f{height:3px}.lg .c,.cmp{background:#fff;fill:#fff}.lg .f{background:#3987e5}.floor{fill:none;stroke:#3987e5;stroke-width:2;pointer-events:none}
 .col{cursor:pointer}.hit{fill:transparent}.col.on .hit,.col:hover .hit{fill:#ffffff14}.col.pick .hit{fill:#b42a6a66}.col:focus{outline:none}.col:focus-visible .hit{stroke:#fff}#tip,.tip{position:absolute;z-index:4;max-width:260px;padding:8px 10px;border:1px solid #55557a;border-radius:8px;background:#1a1a28;font-size:14px;line-height:1.4;pointer-events:none}
+#tune span{display:flex;align-items:center;gap:8px}#tune input{width:180px;min-width:0}#tune b{min-width:38px;font-variant-numeric:tabular-nums}
 #key{display:flex;align-items:center;gap:8px;color:#aab}#key i{width:140px;height:12px;border-radius:6px;background:linear-gradient(90deg,#00001e,#280082,#b4146e,#ff8c00,#ffffc8)}
 #slots{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;max-height:72px;overflow:auto;flex:none}#slots button{min-height:32px;padding:2px 10px;border-radius:6px;background:#1a1a28;border:1px solid #55557a;font-size:14px}#slots button:disabled{border-color:#2c2c40;color:#aab;opacity:1}#slots .running{border-color:#4be37a;color:#4be37a}#slots button[aria-pressed=true]{background:#b42a6a;border-color:#b42a6a;color:#fff}
 #pic{flex:1 0 360px;overflow:auto;position:relative}#hd{position:sticky;top:0;height:0;z-index:2;pointer-events:none}#hd i{display:block;background-repeat:no-repeat;box-shadow:0 3px 8px #000}#big{position:relative;display:inline-block;max-width:100%;overflow:hidden;vertical-align:top}#img{display:block;max-width:100%;cursor:zoom-in}#hl span{position:absolute;pointer-events:none}#hl .dim{background:#0009}#hl .lit{min-width:3px;outline:2px solid #fff}#hl .tag{height:auto!important;width:auto!important;transform:translateY(4px);margin-left:6px;padding:2px 8px;border-radius:4px;background:#fff;color:#12121c;font-size:13px;line-height:1.4;white-space:nowrap}#hl .tag.end{transform:translate(calc(-100% - 12px),4px)}
@@ -64,6 +65,7 @@ dialog{background:#1a1a28;color:#eee;border:1px solid #55557a;border-radius:12px
 <div id="lvrow"><div id="lvbox" tabindex="0" role="region" aria-label="Table"><table id="lv"></table><table id="sg" hidden></table></div>
 <figure id="gr" hidden><figcaption><span id="gt"></span><span class="lg"><i class="a"></i>Average</span><span class="lg"><i class="p"></i>Peak</span><span class="lg" id="lgf"><i class="f"></i>Noise floor</span><span class="lg" id="lgc"><i class="c"></i>Average of the other map</span></figcaption><div id="gs"></div><div id="tip" hidden></div></figure></div>
 <div class="bar"><div class="seg" id="view" role="group" aria-label="Colours"><button data-v="plain">As measured</button><button data-v="even">Evened out</button><button data-v="change">Only changes</button></div><span id="key" aria-hidden="true">weak <i></i> strong</span><span class="soft" id="vt"></span></div>
+<div class="bar" id="tune"><span><label for="hide">Hide weak signals</label><button type="button" class="help" data-t="Hide weak signals" data-h="Everything weaker than this turns dark, such as the noise. Too many specks: move it to the right. A weak signal is gone: move it to the left. Each of the three views keeps its own choice.">?</button><input id="hide" type="range" min="0" max="80" step="5"><b id="hiden"></b></span><span><label for="contrast">Contrast</label><button type="button" class="help" data-t="Contrast" data-h="Makes what is left brighter. Contrast alone makes the noise brighter too, so hide the weak signals first. Strong and very strong then look the same. The measurements do not change.">?</button><input id="contrast" type="range" min="1" max="10" step="1"><b id="contrastn"></b></span><button id="tuneoff">Reset</button></div>
 <ol id="slots" aria-label="Ranges of today"></ol>
 <p id="none" hidden></p>
 <div id="pic" tabindex="0" role="region" aria-label="Heat map"><div id="hd" aria-hidden="true"><i hidden></i></div><a id="big" target="_blank" title="Open full detail in a new tab"><img id="img" alt="" hidden><span id="hl"></span></a></div>
@@ -156,6 +158,11 @@ dialog{background:#1a1a28;color:#eee;border:1px solid #55557a;border-radius:12px
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const REPO = 'https://raw.githubusercontent.com/ReyvanZA/sdr-webheat/main/install.sh';
 let S = null, note = '', view = 'plain', tab = 'bands', picked = '', shown = '', sig = null, sigKey = '', sigMap = '', listTop = 0, drawn = '', wide = innerWidth, last = null, finished = null;
+const looks = {plain: [0, 1], even: [0, 1], change: [0, 1]}, tuned = () => looks[view][0] > 0 || looks[view][1] > 1; let tuning = 0;   // hide (percent) and contrast (times) of each view
+function drawTune() {
+  const [h, c] = looks[view]; $('hide').value = h; $('contrast').value = c; $('hiden').textContent = h ? h + '%' : 'Off'; $('contrastn').textContent = c + '×'; $('hide').setAttribute('aria-valuetext', h ? h + '%' : 'Off'); $('contrast').setAttribute('aria-valuetext', c + ' times'); $('tuneoff').style.visibility = tuned() ? '' : 'hidden';
+}
+function tuneSoon() { drawTune(); clearTimeout(tuning); tuning = setTimeout(() => { try { localStorage.setItem('tune', JSON.stringify(looks)); } catch (e) {} show(); }, 120); }
 const VT = {plain: 'Colours show the signal strength as the dongle measured it. Strong stations can hide weak ones.', even: 'Each part is compared with its surroundings, so you can see detail in strong blocks. Bright does not always mean strong.', change: 'Constant signals turn dark. Only what comes and goes lights up. This needs at least 5 sweeps.'};
 const SIG = new Map(), KIND = {burst: 'Comes and goes', started: 'Started once', stopped: 'Stopped once', changes: 'Always there, varies', always: 'Always there'};
 const mhz = v => +v.toFixed(Math.abs(v) < 500 ? 3 : 1), span = r => mhz(r[0]) + ' to ' + mhz(r[1]) + ' MHz', same = (a, b) => a !== b && a != null && b != null;
@@ -225,7 +232,7 @@ function show() {
   const waits = !wanted() && j && !S.maps.some(m => m.name === S.current); $('none').hidden = !!f && !waits; $('none').textContent = waits ? 'The first picture of this scan comes ' + (j.kind === 'manual' && j.minutes <= 60 ? 'after a minute or two.' : 'about 10 minutes after the scan starts.') : 'No heat maps yet. Choose Scans and then Scan now to make one.';
   $('img').hidden = !f; $('slots').hidden = !!f && !live; slotList();
   $('raws').replaceChildren(...(f ? f.raws : []).map((r, i, a) => { const x = el('a', a.length > 1 ? (i ? ' ' : 'Raw logs: ') + (i + 1) : 'Raw log'); x.href = 'raw/' + encodeURIComponent(r); return x; }));
-  const key = f ? f.name + f.time + view : ''; if (f && key !== drawn) { $('img').src = 'maps/' + encodeURIComponent(f.name) + '?v=' + view + '&t=' + f.time; $('img').alt = 'Heat map ' + f.title; $('big').href = 'full/' + encodeURIComponent(f.name) + '?v=' + view; } drawn = key;
+  const how = '?v=' + view + (tuned() ? '&hide=' + looks[view][0] + '&contrast=' + looks[view][1] : ''), key = f ? f.name + f.time + how : ''; drawTune(); $('tune').hidden = !f; if (f && key !== drawn) { $('img').src = 'maps/' + encodeURIComponent(f.name) + how + '&t=' + f.time; $('img').alt = 'Heat map ' + f.title; $('big').href = 'full/' + encodeURIComponent(f.name) + how; } drawn = key;
   compareList(f); levels();
 }
 function slotList() {   // click a scan to see only that one; click it again to see the whole day
@@ -592,13 +599,14 @@ async function savePlan(now) {
 }
 // the texts behind the question marks: on a click or a tap, and while the mouse is on one
 function helpNames() { for (const b of document.querySelectorAll('.help')) b.setAttribute('aria-label', 'Help, ' + b.dataset.t + ': ' + b.dataset.h); }
-let helped; function help(b) { helped = b; const h = $('hp'), r = b.getBoundingClientRect(); h.textContent = b.dataset.h; if (h.parentNode !== b.closest('dialog')) b.closest('dialog').append(h); if (!h.matches(':popover-open')) h.showPopover(); h.style.left = Math.max(8, Math.min(r.left, innerWidth - h.offsetWidth - 8)) + 'px'; h.style.top = (r.bottom + 6 + h.offsetHeight > innerHeight ? Math.max(8, r.top - 6 - h.offsetHeight) : r.bottom + 6) + 'px'; }
+let helped; function help(b) { helped = b; const h = $('hp'), r = b.getBoundingClientRect(); h.textContent = b.dataset.h; const at = b.closest('dialog') || document.body; if (h.parentNode !== at) at.append(h); if (!h.matches(':popover-open')) h.showPopover(); h.style.left = Math.max(8, Math.min(r.left, innerWidth - h.offsetWidth - 8)) + 'px'; h.style.top = (r.bottom + 6 + h.offsetHeight > innerHeight ? Math.max(8, r.top - 6 - h.offsetHeight) : r.bottom + 6) + 'px'; }
 helpNames();
 const noHelp = () => { if ($('hp').matches(':popover-open')) $('hp').hidePopover(); };
-for (const d of [$('dlg'), $('dscan'), $('dset')]) {
+addEventListener('scroll', noHelp);
+for (const d of [$('dlg'), $('dscan'), $('dset'), $('tune'), $('rsets')]) {
   d.addEventListener('click', e => { const b = e.target.closest('.help'); if (b) help(b); });
-  d.addEventListener('mouseover', e => { const b = e.target.closest('.help'); if (b) help(b); });
-  d.addEventListener('mouseout', e => { if (e.target.closest('.help')) noHelp(); });
+  d.addEventListener('pointerover', e => { const b = e.target.closest('.help'); if (b && e.pointerType === 'mouse') help(b); });   // a tap also sends mouseover and mouseout
+  d.addEventListener('pointerout', e => { if (e.target.closest('.help') && e.pointerType === 'mouse') noHelp(); });
   d.addEventListener('focusout', noHelp); d.addEventListener('scroll', () => { if ($('hp').matches(':popover-open')) help(helped); }); d.addEventListener('close', noHelp);
 }
 $('pnow').onclick = () => savePlan(true); $('ptom').onclick = () => savePlan(false);
@@ -1019,6 +1027,9 @@ $('tab').onclick = e => { const b = e.target.closest('button'); if (b && b.datas
 $('fopen').onclick = () => { const g = G[tab]; if (!g) return; g.open = !g.open; $('fopen').setAttribute('aria-expanded', g.open); if (tab === 'signals') hunted(); else levels(); };
 $('view').onclick = e => { const v = e.target.dataset.v; if (!v) return; view = v; try { localStorage.setItem('view', v); } catch (e) {} show(); };
 try { view = localStorage.getItem('view') || 'plain'; } catch (e) {} if (!(view in VT)) view = 'plain';
+try { const t = JSON.parse(localStorage.getItem('tune')) || {}; for (const v in looks) if (Array.isArray(t[v]) && t[v][0] % 5 === 0 && t[v][0] >= 0 && t[v][0] <= 80 && Number.isInteger(t[v][1]) && t[v][1] >= 1 && t[v][1] <= 10) looks[v] = [t[v][0], t[v][1]]; } catch (e) {}
+$('tune').oninput = () => { looks[view] = [+$('hide').value, +$('contrast').value]; tuneSoon(); };
+$('tuneoff').onclick = () => { looks[view] = [0, 1]; tuneSoon(); $('hide').focus(); };
 $('cmp').onchange = levels; $('fil').onchange = () => { picked = ''; hunted(); }; $('pic').onscroll = head; $('img').onload = head; new ResizeObserver(head).observe($('pic'));
 addEventListener('resize', () => { if (S && innerWidth !== wide) { wide = innerWidth; if (page() === 'map') levels(); if (page() === 'analysis') analysed(); } });
 load().then(route); setInterval(load, 3000);

@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import IO, Any
 from urllib.parse import parse_qsl, quote, unquote
+from colours import stand_out, wanted
 from dongles import Dongles, NotSure, judge
 from guide import guide
 from known import index
@@ -726,15 +727,16 @@ class Web(BaseHTTPRequestHandler):
             r['address'] = here if any(h.lower().startswith('x-forwarded-') for h in self.headers.keys()) and not here.startswith('127.') else ''
             r['updates'] = UPDATES.describe()
             return self.reply(200, r)
-        m = re.fullmatch(r'/maps/([A-Za-z0-9.+_-]+\.png)', path)
-        if m and (MAPS / m[1]).is_file():
-            return self.reply(200, SCAN.small(m[1], view).read_bytes(), 'image/png')
+        m = re.fullmatch(r'/(maps|full)/([A-Za-z0-9.+_-]+\.png)', path)
+        if m and (MAPS / m[2]).is_file():
+            try:
+                how = wanted(query)
+            except ValueError as e:
+                return self.reply(400, {'error': str(e)})
+            return self.reply(200, stand_out((SCAN.full if m[1] == 'full' else SCAN.small)(m[2], view).read_bytes(), *how), 'image/png')
         m = re.fullmatch(r'/(signals|analysis)/([A-Za-z0-9.+_-]+\.png)', path)
         if m and (MAPS / m[2]).is_file():
             return self.listed(m[1], m[2], query)
-        m = re.fullmatch(r'/full/([A-Za-z0-9.+_-]+\.png)', path)
-        if m and (MAPS / m[1]).is_file():
-            return self.reply(200, SCAN.full(m[1], view).read_bytes(), 'image/png')
         m = re.fullmatch(r'/raw/([A-Za-z0-9.+_-]+\.csv\.gz)', path)
         if m and (KEPT / m[1]).is_file():
             with open(KEPT / m[1], 'rb') as f:

@@ -16,6 +16,7 @@ The tests use a simulated dongle. The rules for changes are in [CLAUDE.md](../.c
 | `sdr-scan/app.py` | Web server and scan scheduler |
 | `sdr-scan/shortwave.py` | Scans below 24 MHz with an RTL-SDR Blog V3, instead of rtl_power |
 | `sdr-scan/heatmap.py` | Draws the pictures and measures the levels |
+| `sdr-scan/colours.py` | Makes the signals in a picture stand out, for the sliders above the map |
 | `sdr-scan/detect.py` | Finds the signals in a scan |
 | `sdr-scan/analyse.py` | Works out what one band or signal did during the day |
 | `sdr-scan/known.py` | The signal index: what sends where, and which tool reads it |
