@@ -70,6 +70,7 @@
 | 2027-01-01 | Reviewer | Voice scanner: after Next, the page could show the previous frequency again for a moment, so Skip could hit the wrong channel. And a squelch that was changed while the tool waited for the dongle was lost |
 | 2027-01-01 | Reviewer | Voice scanner: after Stop, the last second of a call stayed in the browser and played at the next Start |
 | 2027-01-01 | Acceptance tester | Voice scanner: on a locked frequency, a call after a silence started with a loud bang |
+| 2027-01-01 | Reviewer | Meters on 169 MHz: with very large scan steps, a pager on 169.65 MHz could have been suggested as a meter. That change to the suggestions was taken out |
 | 2027-01-02 | Real gr-satellites | It sends packets to databases unless its settings say no, and its package in Ubuntu misses the Python part of GNU Radio. 18 satellites of the first list stopped it at once |
 | 2027-01-02 | Tests | Amateur satellites: a way to read bytes looked like running typed code, which is never allowed. It is done in another way |
 | 2027-01-02 | Reviewer | Amateur satellites: a long packet was cut without a word, and the log kept only the last minute of a pass |
