@@ -74,3 +74,4 @@
 | 2027-01-01 | Reviewer | Meters on 169 MHz: with very large scan steps, a pager on 169.65 MHz could have been suggested as a meter. That change to the suggestions was taken out |
 | 2027-01-02 | Own test with the real SatDump | Inmarsat: SatDump read nothing when the dongle was 500 Hz off, which is normal for a dongle at these frequencies. The app now looks for the signal first |
 | 2027-01-02 | Tests | SatDump as one tool: the time to finish the pictures was lost after Stop, so the pictures were cut off |
+| 2027-01-02 | Reviewer | Amateur pagers: a line break in the news glued two words together, German letters came out as brackets, and a part for the other spelling of the decoder never ran and was wrong |

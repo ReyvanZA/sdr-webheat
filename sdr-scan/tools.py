@@ -547,6 +547,10 @@ POCSAG_LINE = re.compile(r'POCSAG\d+: Address: +(\d+|-) +Function: +(?:\d|-) *(?
 PAGER_KINDS = {'ALN': 'Text', 'Alpha': 'Text', 'Skyper': 'Text', 'NUM': 'Number', 'TON': 'Number', 'Numeric': 'Number', 'UNK': 'Not known'}
 GROUP_CALLS = range(2029568, 2029584)               # FLEX uses these to reach several pagers at once. They are no pager themselves
 CALL_OUTS = '169.65 MHz'                            # emergency services. Only there these meanings hold
+AMATEURS = '439.9875 MHz'                           # DAPNET, the pagers of radio amateurs
+NEWS = {4520: ('News', 2), 4512: ('Name of a news group', 3)}   # its pager numbers for news, and how many characters before the text are for the pager itself
+NEWS_LINE = re.compile(r'POCSAG\d+: Address: +(\d+) +Function: +\d +Alpha:   (.*)')
+GERMAN = str.maketrans('[\\]{|}~', 'ÄÖÜäöüß')         # this network sends these letters in the place of brackets
 SERVICES = {'B': 'Fire service', 'A': 'Ambulance', 'P': 'Police', 'M': 'Military police', 'D': 'Defence', 'S': 'Several services'}
 URGENCY = {'A1': 'Life may be in danger', 'A2': 'Urgent, no direct danger to life', 'B': 'Planned, not urgent'}
 FIRE = re.compile(r'(?:P|(?i:prio)) ?([1-5])(?: ([A-Z]{3})-(\d{1,4}))? (.+)')
@@ -573,6 +577,16 @@ def pager_text(kind: str, raw: str) -> tuple[str, str]:
     return PAGER_KINDS[kind], text or 'No text'
 
 
+def amateur_news(line: str) -> tuple[str, str] | None:
+    """The kind and the text of news in DAPNET, which is sent with each letter one further in the alphabet."""
+    m = NEWS_LINE.fullmatch(line)
+    if not m or int(m[1]) not in NEWS:
+        return None
+    kind, skip = NEWS[int(m[1])]
+    text = re.sub(r'<[A-Z]{2,3}>', ' ', m[2][skip:].replace('<DEL>', '\x7f'))
+    return kind, ' '.join(''.join(chr(ord(c) - 1) for c in text).split()) or 'No text'
+
+
 def pager_result(line: str, where: str) -> Result | None:
     line = line.strip()
     parts = pager_parts(line)
@@ -584,8 +598,13 @@ def pager_result(line: str, where: str) -> Result | None:
     if where == CALL_OUTS:
         cells, details = call_out(text)
         return Result((*cells, Cell('Sent to', count)), (*details, *everything))
+    news = None
+    if where.startswith(AMATEURS):
+        news = amateur_news(line)
+        kind, text = news or (kind, text)
+        text = text.translate(GERMAN)
     who = Cell('Pager', count if len(pagers) > 3 else ', '.join(pagers) or 'Not known')
-    return Result((who, Cell('Message', text), Cell('Kind', kind)), everything if len(pagers) > 3 else ())
+    return Result((who, Cell('Message', text), Cell('Kind', kind)), everything if len(pagers) > 3 else everything[1:] if news else ())
 
 
 def call_out(text: str) -> tuple[tuple[Cell, ...], tuple[tuple[str, str], ...]]:
@@ -1238,8 +1257,8 @@ TOOLS = {t.id: t for t in (
         ('161.975 and 162.025 MHz', ()),), ('AIS-catcher',), _ais, read_ship, 8100, group='Ships and emergency beacons',
          spots=((161.95, 162.05),), options=(AGC, WIDTH), advice=tuple((k, v, 'Its makers advise to start with this.') for k, v in (('gain', 'auto'), ('agc', 'on'), ('width', '192')))),
     Tool('pagers', 'Pagers and data', 'multimon-ng', 'Reads pager messages.', 'multimon-ng', (
-             ('169.65 MHz', ('-f', '169.65M')),), ('multimon-ng', 'rtl_fm'), _pager,
-         group='Pagers, voice and amateur radio', spots=((148.3, 148.9), (152, 153.5), (157.7, 158.8), (169.4, 169.8), (454, 454.5), (465.9, 466.3), (929, 932)),
+             ('169.65 MHz', ('-f', '169.65M')), ('439.9875 MHz, radio amateurs (DAPNET)', ('-f', '439.9875M'))), ('multimon-ng', 'rtl_fm'), _pager,
+         group='Pagers, voice and amateur radio', spots=((148.3, 148.9), (152, 153.5), (157.7, 158.8), (169.4, 169.8), (439.98, 439.995), (454, 454.5), (465.9, 466.3), (929, 932)),
          own=Own(_flag, 12.5), options=(PAGERS,), result=pager_result),
     Tool('sondes', 'Weather balloons', 'radiosonde_auto_rx', 'Finds weather balloons and follows them on a map.', 'radiosonde', (('400.05 to 406 MHz', ()),), ('radiosonde-auto-rx',), _sondes, read_sonde, 5000, watch_sondes,
          group='Weather balloons and satellites', spots=((400.05, 406),), own=Own(_mhz, 10, 5, 6, 'It then no longer searches, and misses balloons on other frequencies.')),
