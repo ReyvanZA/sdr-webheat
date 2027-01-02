@@ -8,6 +8,8 @@ import unittest
 from helper import ROOT, App
 
 sys.path.insert(0, str(ROOT / 'sdr-scan'))
+import guide  # noqa: E402
+import known  # noqa: E402
 import tools  # noqa: E402
 
 SONDES = {'id': 'sondes', 'mhz': [402.5, 404.1]}
@@ -247,6 +249,84 @@ class Settings(unittest.TestCase):
                     self.assertEqual(tools.judge('gain', value)['why'], '', t.id)
                 else:
                     self.assertIn(value, [v for o in t.options if o.key == key for v, _, _ in o.choices], t.id)
+
+
+class SignalTypes(unittest.TestCase):
+    """DSD-FME: first the signal type, then its channels or a range."""
+    VOICE = tools.TOOLS['voice']
+
+    def place(self, start):
+        return next(i for i, (label, _) in enumerate(self.VOICE.freqs) if label.startswith(start))
+
+    def test_every_signal_with_digital_voice_is_a_type_under_the_same_name(self):
+        want = {k.name for k in known.INDEX if 'voice' in k.tools}
+        self.assertEqual({o.label for o in self.VOICE.outputs} - {'Another frequency'}, want)
+
+    def test_each_choice_lies_in_the_band_of_its_type_and_fits_in_one_search(self):
+        at = {k.name: k.at for k in known.INDEX}
+        for o in self.VOICE.outputs:
+            self.assertTrue(o.freqs)
+            for label, f in o.freqs:
+                self.assertLessEqual(len(f), 200, 'DSD-FME leaves out the rest')
+                for hz in map(int, f):
+                    self.assertTrue(any(lo <= hz / 1e6 <= hi for lo, hi in o.own.ranges), (o.label, label))
+                    if label.startswith('All') or 'calling' in label:
+                        self.assertTrue(any(lo <= hz / 1e6 <= hi for lo, hi in at[o.label]), (o.label, label))
+            self.assertEqual(len(dict(o.freqs)), len(o.freqs), 'no name is there twice')
+
+    def test_a_button_of_the_index_chooses_the_type_of_that_signal(self):
+        for k in known.INDEX:
+            if 'voice' in k.tools:       # the page takes the first choice that starts with these words
+                n = self.place(guide.GUIDE[k.name].pick['voice'])
+                self.assertEqual(self.VOICE.outputs[self.VOICE.output(n)].label, k.name)
+
+    def test_a_signal_on_a_scan_belongs_to_one_type(self):
+        spots = sorted(x for o in self.VOICE.outputs for x in o.spots)
+        self.assertTrue(all(a[1] <= b[0] for a, b in zip(spots, spots[1:])))
+
+    def test_all_channels_of_a_type_are_tried_in_turn(self):
+        with App() as a:
+            a.ask('tool/config', {'id': 'voice', 'freq': self.place('All 16'), 'options': {'kind': 'dmr'}})
+            c = started(a, 'voice', 'dsd-fme')
+            self.assertIn('rtl:0:446006250:', c)
+            self.assertIn(' -Y ', c)
+            rows = next(x for x in a.commands() if x.startswith('CHANNELS ')).split()[2:]
+            self.assertEqual((len(rows), rows[0], rows[-1]), (16, '1,446006250', '16,446193750'))
+            log = [x[2] for x in a.ask('tool')[1]['log']]
+            self.assertIn('446.18125 MHz: DMR [SLOT1] slot2 | Color Code=01', log, 'it says on which channel')
+            self.assertFalse([x for x in log if 'Tuning' in x])
+
+    def test_a_range_of_your_own_and_a_single_frequency(self):
+        land = self.place('150 to 151')
+        self.assertEqual(tools._sweep([430000000, 430010000]), ('430000000', '430006250', '430010000'), 'also the end')
+        with App() as a:
+            self.assertEqual(a.ask('tool/config', {'id': 'voice', 'freq': land, 'mhz': [172.475, 172.575]})[0], 200)
+            self.assertEqual(tool(a, 'voice')['listens'], '172.475 to 172.575 MHz')
+            started(a, 'voice', 'dsd-fme')
+            rows = next(x for x in a.commands() if x.startswith('CHANNELS ')).split()[2:]
+            self.assertEqual((len(rows), rows[12]), (17, '13,172550000'))
+            for bad in ([172, 174], [145, 146.1], [433.45], [172.1, 172.2, 172.3], [172, 440]):
+                self.assertEqual(a.ask('tool/config', {'id': 'voice', 'freq': land, 'mhz': bad})[0], 400, bad)
+            a.ask('tool/config', {'id': 'voice', 'freq': land, 'mhz': [172.55]})
+            self.assertNotIn(' -Y', started(a, 'voice', 'dsd-fme'), 'nothing to go through')
+
+    def test_what_was_chosen_before_there_were_types_stays(self):
+        for old, listens, kind in (({'freq': 0}, '433.45 MHz, calling', 'Amateur 70 cm'), ({'freq': 9}, '446.10625 MHz', 'Walkie-talkies (PMR446)'), ({'freq': 0, 'mhz': [172.55]}, '172.55 MHz', 'Land mobile, 2 m band'),
+                                   ({'freq': 0, 'mhz': [136.5]}, '136.5 MHz', 'Another frequency'), ({'freq': 0, 'mhz': [380]}, '380 MHz', 'Another frequency')):
+            with App() as a:
+                a.stop()
+                f = a.data / 'settings.json'
+                conf = json.loads(f.read_text())
+                conf['tools'] = {'voice': {'dongle': '', **old}}
+                f.write_text(json.dumps(conf))
+                for again in range(2):       # a second start moves nothing
+                    a.start()
+                    t = tool(a, 'voice')
+                    self.assertTrue(t['listens'].startswith(listens), (old, t['listens']))
+                    self.assertEqual(next(o['label'] for o in t['outputs'] if t['freq'] in o['freqs']), kind)
+                    a.ask('tool/config', {'id': 'voice', 'freq': t['freq'], 'mhz': t['mhz']})
+                    if not again:
+                        a.stop()
 
 
 class Logs(unittest.TestCase):

@@ -78,7 +78,7 @@ class Guide(unittest.TestCase):
 
     def test_the_names_of_choices_are_those_on_the_page(self):
         for word, t in (('LongFast', 'lora'), ('MediumFast', 'lora'), ('APRS positions', 'lora'), ('Finding signals', 'rtl433'), ('Adapts, and other detector for 868 MHz sensors', 'rtl433'), ('Gain that adapts', 'aircraft'),
-                        ('Kind of messages', 'pagers'), ('FLEX and POCSAG', 'pagers'), ('Kind of signal', 'voice'), ('DMR without a base station', 'voice'), ('Railway (GSM-R)', 'masts'), ('RTL AGC', 'ships')):
+                        ('Kind of messages', 'pagers'), ('FLEX and POCSAG', 'pagers'), ('Digital mode', 'voice'), ('DMR without a base station', 'voice'), ('Railway (GSM-R)', 'masts'), ('RTL AGC', 'ships')):
             tool = tools.TOOLS[t]
             shown = ' '.join([*(f for f, _ in tool.freqs), *(x for o in tool.options for x in (o.label, *(c[1] for c in o.choices)))])
             self.assertIn(word, shown, t)

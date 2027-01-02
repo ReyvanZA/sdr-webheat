@@ -87,6 +87,7 @@ class Own:
     hint: str = ''
     ranges: tuple[tuple[float, float], ...] = ()    # MHz, when you may choose more than the spots
     span: bool = False                              # not single frequencies, but everything from the first to the second
+    sweep: float = 0                                # MHz. Two frequencies are a range of at most this width, and the tool tries its channels in turn. 0 = it cannot
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,7 @@ class Output:
     options: tuple[Option, ...] = ()
     own: Own | None = None
     finish: float = 0
+    suits: tuple[tuple[str, str], ...] = ()         # the keys of options, and the values that belong to this one. For the others it is the first choice
 
 
 @dataclass(frozen=True)
@@ -134,6 +136,8 @@ class Tool:
     discreet: Callable[[str], str] | None = None    # reads in place of `read` until someone chooses to see where they are
     live: bool = False                              # it sends sound to the page, and listens to the words in BUTTONS
     outputs: tuple[Output, ...] = ()                # when it has more than one. Their frequencies together are the list in freqs
+    split: str = 'Output'                           # what the page calls the choice between them
+    reader: Callable[[], Callable[[str], str]] | None = None       # makes a new `read` for each run, for a tool that says something once that counts for the lines after it
 
     def output(self, freq: int) -> int:
         """The output that has this number in the list of frequencies."""
@@ -167,7 +171,7 @@ AGC = Option('agc', 'Extra automatic gain (RTL AGC)', (('off', 'Off', ('off',)),
 WIDTH = Option('width', 'Tuner bandwidth', (('auto', 'Automatic', ()), ('192', '192 kHz', ('-a', '192K'))), 'Narrow keeps out strong signals beside the ships.')
 FLEX, POCSAG = ('-a', 'FLEX'), ('-a', 'POCSAG512', '-a', 'POCSAG1200', '-a', 'POCSAG2400')
 PAGERS = Option('kind', 'Kind of messages', (('all', 'FLEX and POCSAG', FLEX + POCSAG), ('flex', 'FLEX only', FLEX), ('pocsag', 'POCSAG only', POCSAG)))
-VOICE = Option('kind', 'Kind of signal', (
+VOICE = Option('kind', 'Digital mode', (
     ('auto', 'DMR, P25 and YSF, by itself', ('-ft',)), ('dmr', 'DMR without a base station', ('-fs',)), ('dpmr', 'dPMR', ('-fm',)), ('nxdn48', 'NXDN, 6.25 kHz', ('-fi',)),
     ('nxdn96', 'NXDN, 12.5 kHz', ('-fn',)), ('dstar', 'D-STAR', ('-fd',)), ('m17', 'M17', ('-fz',))), 'NXDN, dPMR, D-STAR and M17 are only found when you choose them.')
 RDS = Option('names', 'Names of the kinds of program', (('world', 'Europe and most countries (RDS)', ()), ('america', 'North America (RBDS)', ('-u',))))
@@ -384,7 +388,12 @@ def _beacons(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list
 def _voice(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
     # gain 0 is automatic here. null: no sound, the computer may not have a sound card
     gain = '0' if s['gain'] == 'auto' else '%d' % max(1, round(float(s['gain'])))
-    return [['dsd-fme', *VOICE.args(s), '-i', 'rtl:%d:%s:%s:%s:12' % (d.index, f[0], gain, s['ppm']), '-o', 'null']]
+    scan = []
+    if len(f) > 1:
+        # -Y goes through this list, and -t 0 is about a second for each channel. It stays while it hears something. With -Z it says where it is
+        (tmp / 'channels.csv').write_text('channel,frequency\n' + ''.join('%d,%s\n' % x for x in enumerate(f, 1)))
+        scan = ['-C', str(tmp / 'channels.csv'), '-Y', '-t', '0', '-Z']
+    return [['dsd-fme', *VOICE.args(s), '-i', 'rtl:%d:%s:%s:%s:12' % (d.index, f[0], gain, s['ppm']), *scan, '-o', 'null']]
 
 
 def _navigation(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
@@ -1166,6 +1175,20 @@ def read_voice(line: str) -> str:
     return re.sub(r'\s*\|\s*VC\d*\*?.*$', '', t).strip(' |')       # the count of the voice parts, new in every line
 
 
+def voice_reader() -> Callable[[str], str]:
+    """In a range, DSD-FME says where it goes, and then what it hears there. So put the two together."""
+    where = ''
+
+    def read(line: str) -> str:
+        nonlocal where
+        if m := re.search(r'Tuning to (\d+) Hz', line):
+            where = '%.10g MHz: ' % (int(m[1]) / 1e6)
+            return ''
+        text = read_voice(line)
+        return where + text if text and not _trouble(text) else text
+    return read
+
+
 # what a Z-Wave message is about, by the number of its command class
 HOME = {0x00: 'checks the connection', 0x01: 'sets up the network', 0x20: 'on or off', 0x25: 'switch', 0x26: 'dimmer or blinds', 0x30: 'sensor', 0x31: 'sensor', 0x32: 'energy meter',
         0x40: 'thermostat', 0x43: 'thermostat', 0x5b: 'button', 0x62: 'door lock', 0x70: 'settings', 0x71: 'alarm', 0x80: 'battery', 0x84: 'wakes up', 0x98: 'encrypted', 0x9f: 'encrypted'}
@@ -1688,6 +1711,94 @@ SATELLITES = (
            ((1545, 1547),), _aero, read_inmarsat, aero_result, (SPEED,), Own(_own_aero, 2.5)),
 )
 
+MOST_VOICE, STEP = 200, 6250                          # DSD-FME takes at most 200 channels. Hz between two that it tries: it hears nothing that is 6.25 kHz beside it
+
+
+def _sweep(f: list[int]) -> tuple[str, ...]:
+    """One frequency, or all channels from the first to the second."""
+    return tuple(map(str, sorted({*range(f[0], f[-1], STEP), f[-1]})))
+
+
+def _set(name: str, text: str) -> tuple[str, tuple[str, ...]]:
+    """Some channels in turn, as one choice of the list."""
+    f = [round(float(x) * 1e6) for x in text.split()]
+    return '%s, %.10g to %.10g MHz' % (name, min(f) / 1e6, max(f) / 1e6), tuple(map(str, f))
+
+
+def _each(rows: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """One choice for each channel: '145.375 calling; 145.51 calling'."""
+    split = [x.strip().partition(' ') for x in rows.split(';')]
+    return tuple(('%s MHz%s' % (f, ', ' + name if name else ''), (str(round(float(f) * 1e6)),)) for f, _, name in split)
+
+
+def _parts(*bands: tuple[int, int]) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """A band in ranges of 1 MHz: more channels do not fit in one search."""
+    return tuple(('%d to %d MHz' % (x, x + 1), _sweep([x * 10**6, (x + 1) * 10**6])) for lo, hi in bands for x in range(lo, hi))
+
+
+def _voices(label: str, freqs: tuple[tuple[str, tuple[str, ...]], ...], spots: tuple[tuple[float, float], ...], ranges: tuple[tuple[float, float], ...], kind: str = '') -> Output:
+    hint = 'In a range, it tries a channel every 6.25 kHz, for about a second each: 1 MHz takes almost 3 minutes. A signal that never stops keeps it there.'
+    return Output(label, freqs, spots, _voice, read_voice, options=(VOICE,), own=Own(_sweep, 12.5, hint=hint, ranges=ranges, sweep=1.2), suits=(('kind', kind),) if kind else ())
+
+
+PMR = tuple('%.5f' % (446.00625 + i * .0125) for i in range(16))
+ABOARD = tuple('%.10g' % (x + i * .0125) for x in (457.525, 467.525) for i in range(5))                          # ITU-R M.1174-4
+RAILWAY = ('159.81', '159.93', '160.05', *('%.10g' % (160.185 + i * .015) for i in range(93)))                   # channel 2 to 97
+HAM2 = '145.375 calling, Europe, Africa and Middle East; 144.6125 calling, United Kingdom; 145.51 calling (DMR), Americas; 145.79 calling (DMR), Americas; ' \
+       '144.675 calling, New Zealand; 144.8 calling, Australia; 145.3 calling, Japan'
+HAM70 = '433.45 calling, Europe, Africa and Middle East; 438.6125 calling, United Kingdom; 441 calling (DMR), Americas; 446.5 calling (DMR), Americas; 446.075 calling (DMR), Americas; ' \
+        '432.8 calling, New Zealand; 433.3 calling, Japan; 439.2 calling, Australia'
+SAFETY = '769.24375 769.14375 769.64375 770.14375 770.64375 769.74375 770.24375 770.99375 770.89375 770.39375 770.49375 769.89375 769.99375 769.39375 769.49375 770.74375 ' \
+         '773.25625 773.10625 773.60625 774.10625 774.60625 773.75625 774.25625 774.85625 774.50625 774.00625 774.35625 773.50625 773.85625 773.00625 773.35625 774.75625'   # the 700 MHz part of NIFOG
+
+
+def _only(rows: str) -> str:
+    """The frequencies of such a list, without the names."""
+    return ' '.join(x.split()[0] for x in rows.split(';'))
+
+
+# The signals of the index that can hold digital voice, under the same names. In the spots, no two overlap: a signal on a scan belongs to one of them
+VOICES = (
+    _voices('Amateur 70 cm', (*_each(HAM70), _set('All calling channels', _only(HAM70)), *_parts((430, 440))), ((430, 433.05), (433.29, 433.31), (433.44, 433.46), (434.79, 440)), ((420, 450),)),
+    _voices('Walkie-talkies (PMR446)', (_set('All 16 channels', ' '.join(PMR)), *_each('; '.join(PMR))), ((446, 446.2),), ((446, 446.2),), 'dmr'),
+    _voices('Amateur 2 m', (*_each(HAM2), _set('All calling channels', _only(HAM2)), *_parts((144, 148))), ((144, 146),), ((144, 148),)),
+    _voices('Radios on board ships', (_set('All 10 channels', ' '.join(ABOARD)), *_each('; '.join(ABOARD))), ((457.51, 457.59), (467.51, 467.59)), ((457.5, 457.6), (467.5, 467.6)), 'dmr'),
+    _voices('Land mobile, 2 m band', (*_parts((146, 156), (162, 174)),
+                                      _set('Company channels, North America', '151.505 151.5125 151.625 151.7 151.76 154.5275 158.4 158.4075'),
+                                      _set('Light licence, United Kingdom', '164.05 164.0625 169.0875 169.3125 173.05 173.0625 173.0875'),
+                                      _set('Freenet, Germany', '149.025 149.0375 149.05 149.0875 149.1 149.1125')),
+            ((146, 159.8), (161.57, 161.9), (162.1, 169.4), (169.8, 174)), ((146, 174),)),
+    _voices('Land mobile, 70 cm band', (*_parts((406, 430), (440, 446), (446, 470)),
+                                        _set('Company channels, North America', '464.5 464.55 469.5 469.55 467.85 467.875 467.9 467.925'),
+                                        _set('Light licence, United Kingdom', '449.3125 449.4 449.475')),
+            ((406.1, 430), (440, 446), (446.2, 457.51), (457.59, 465.9), (466.3, 467.51), (467.59, 470)), ((406, 430), (440, 470))),
+    _voices('Military and land mobile, 138 to 144 MHz', _parts((138, 144)), ((138, 144),), ((137, 144),)),
+    _voices('Railway radio, North America', (_set('All 96 channels', ' '.join(RAILWAY)), *_each('; '.join('%s channel %d' % (f, i) for i, f in enumerate(RAILWAY, 2)))),
+            ((159.8, 161.57),), ((159.8, 161.57),), 'nxdn48'),
+    _voices('Emergency services and companies, 700 to 900 MHz', (_set('All national channels, United States', SAFETY), *_each('769.24375 calling; 773.25625 second calling'),
+                                                                 *_parts((769, 775), (851, 869), (935, 941))), ((769, 775), (851, 862), (935, 941)), ((764, 776), (851, 869), (935, 941))),
+    _voices('Another frequency', _parts((380, 400)), (), ((136, 174), (380, 470), (764, 776), (851, 869), (935, 941))))
+
+
+def joined(bands: list[tuple[float, float]]) -> tuple[tuple[float, float], ...]:
+    """Bands that touch become one."""
+    out = bands[:1]
+    for lo, hi in bands[1:]:
+        out[-1:] = [(out[-1][0], hi)] if lo <= out[-1][1] else [out[-1], (lo, hi)]
+    return tuple(out)
+
+
+def voice_moved(mine: dict[str, Any]) -> None:
+    """Settings from before there were signal types: then the list had 433.45 MHz and the 16 channels of walkie-talkies."""
+    labels, n, mhz = [f for o in VOICES for f, _ in o.freqs], mine.get('freq', 0), mine.get('mhz')
+    if mhz:
+        at = next((i for i, o in enumerate(VOICES) if o.own and any(lo <= mhz[0] <= hi for lo, hi in (o.spots or o.own.ranges))), 0)
+        mine['freq'] = sum(len(o.freqs) for o in VOICES[:at])
+    elif isinstance(n, int) and 1 <= n <= len(PMR):
+        mine['freq'] = labels.index(PMR[n - 1] + ' MHz')
+    mine['types'] = True              # an older version drops this when it saves, so going back and forth works too
+
+
 TOOLS = {t.id: t for t in (
     Tool('webrx', 'Live receiver', 'OpenWebRX+', 'Listen live and see the signals move.', 'openwebrx', (), ()),
     Tool('rtl433', 'Sensors and remotes', 'rtl_433', 'Reads weather sensors, doorbells and other small devices.', 'rtl433', (
@@ -1773,11 +1884,9 @@ TOOLS = {t.id: t for t in (
              ('923.3 MHz: South Korea', ('923.3', '100', '600')), ('865.2 MHz: India', ('865.2', '100', '600')), ('868.8 MHz: Russia', ('868.8', '100', '600'))),
          ('rtl_sdr',), _sigfox, read_sigfox, group='Sensors and meters',
          spots=((865.1, 865.3), (868.03, 868.23), (868.7, 868.9), (902.1, 902.3), (920.7, 920.9), (923.1, 923.4)), power=False, result=sigfox_result),
-    Tool('voice', 'Digital voice', 'DSD-FME', 'Shows which digital voice signals are on the air (DMR and others), and their numbers. It plays no sound.',
-         'dsd-fme', (('433.45 MHz, amateur radio', ('433.45M',)),
-                     *(('%.5f MHz, walkie-talkies' % (446.00625 + i * .0125), ('%d' % (446006250 + i * 12500),)) for i in range(16))),
-         ('dsd-fme',), _voice, read_voice, group='Pagers, voice and amateur radio', spots=((144, 161.9), (162.1, 169.4), (169.8, 174), (406.1, 433.05), (433.44, 433.46), (434.79, 465.9), (466.3, 470)),
-         own=Own(_hz, 12.5, ranges=((136, 174), (380, 470), (764, 776), (851, 869), (935, 941))), options=(VOICE,), bands=((446, 446.2, 'kind', 'dmr'),), sdrpp='sound on TCP port 7355, tuning on port 4532', power=False, once=True),
+    Tool('voice', 'Digital voice', 'DSD-FME', 'Shows which digital voice signals are on the air (DMR and others), and their numbers. It plays no sound. First choose the signal type: then you see its channels or ranges. In a range, it tries each channel for about a second.',
+         'dsd-fme', tuple(f for o in VOICES for f in o.freqs), ('dsd-fme',), group='Pagers, voice and amateur radio', spots=joined(sorted(x for o in VOICES for x in o.spots)),
+         options=(VOICE,), bands=((446, 446.2, 'kind', 'dmr'),), outputs=VOICES, split='Signal type', reader=voice_reader, sdrpp='sound on TCP port 7355, tuning on port 4532', power=False, once=True),
     Tool('scanner', 'Voice scanner', 'Voice scanner', 'Goes across a range, stops where someone talks and plays it in your browser. When the voice stops, it goes on.', '', (
         ('118 to 137 MHz, aircraft', ('118000000:137000000:8333.333333', 'am')), ('156 to 162 MHz, ships and ports', ('156000000:162000000:25000', 'wfm')),
         ('446 to 446.2 MHz, walkie-talkies', ('446006250:446193750:12500', 'fm')), ('26.965 to 27.405 MHz, CB radio', ('26965000:27405000:10000', 'fm')),
@@ -1865,6 +1974,11 @@ def checked_span(out: list[float], most: float) -> None:
         raise ValueError('The range can be at most %g MHz wide.' % most)
 
 
+def checked_sweep(t: Tool, out: list[float], most: float) -> None:
+    if out[-1] - out[0] > most + 1e-9 or not any(lo <= out[0] and out[-1] <= hi for lo, hi in t.ranges()):
+        raise ValueError('Fill in one frequency, or a range of at most %g MHz inside %s MHz.' % (most, ' or '.join('%g to %g' % x for x in t.ranges())))
+
+
 def checked_together(out: list[float], own: Own) -> None:
     """Can it listen on all of these at the same time?"""
     if len(out) > own.most:
@@ -1882,22 +1996,28 @@ def checked_mhz(t: Tool, values: object) -> list[float]:
     if not all(t.hears(x) for x in values):       # also refuses what is not a real number
         raise ValueError('This tool can listen on %s MHz.' % ', '.join('%g to %g' % x for x in t.ranges()))
     out = sorted({round(float(x), 5) for x in values})
-    if t.own.span:
-        checked_span(out, t.own.width)
-    else:
-        checked_together(out, t.own)
+    checked_shape(t, t.own, out)
     return out
+
+
+def checked_shape(t: Tool, own: Own, out: list[float]) -> None:
+    if own.span:
+        checked_span(out, own.width)
+    elif own.sweep and len(out) == 2:
+        checked_sweep(t, out, own.sweep)
+    else:
+        checked_together(out, own)
 
 
 def about_own(t: Tool) -> dict[str, Any] | None:
     """What the page must know of a frequency of your own."""
-    return {**{k: getattr(t.own, k) for k in ('raster', 'most', 'width', 'hint', 'span')}, 'ranges': t.ranges()} if t.own else None
+    return {**{k: getattr(t.own, k) for k in ('raster', 'most', 'width', 'hint', 'span', 'sweep')}, 'ranges': t.ranges()} if t.own else None
 
 
 def listens(t: Tool, c: dict[str, Any]) -> str:
     """What was chosen in the configuration c, for the page."""
     t = t.at(c['freq'])
-    if c['mhz'] and t.own and t.own.span:
+    if c['mhz'] and t.own and (t.own.span or t.own.sweep and len(c['mhz']) == 2):
         return '%.10g to %.10g MHz' % tuple(c['mhz'])
     if c['mhz']:
         return ', '.join('%.10g' % x for x in c['mhz']) + ' MHz'
@@ -1935,6 +2055,8 @@ def checked_gain(value: object, old: str, sure: object) -> str:
 
 def as_wanted(t: Tool, s: Settings) -> Tool:
     """The position stays out of the output, until someone chose to see it."""
+    if t.reader:
+        return replace(t, read=t.reader())
     return replace(t, read=t.discreet) if t.discreet and s['place'] != 'show' else t
 
 
@@ -2106,6 +2228,8 @@ class Tools:
         self.conf, self.write, self.dongles, self.scans, self.live, self.data = conf, write, dongles, scans, live, data
         conf.setdefault('tools', {})
         was = conf['tools'].get('scanner', {}).get('options', {}).get('level')      # the first version had three choices
+        if 'voice' in conf['tools'] and 'types' not in conf['tools']['voice']:
+            voice_moved(conf['tools']['voice'])
         conf.setdefault('clean', 1)
         conf.setdefault('skipped', [])     # MHz. Channels that the voice scanner leaves out, until someone puts them back
         conf.setdefault('squelch', {'weak': 8, 'strong': 20}.get(was, 12))
@@ -2197,9 +2321,11 @@ class Tools:
                 self.logs[t.id] = deque((x for x in self.logs.get(t.id, ()) if not x[2].startswith(PLACED)), maxlen=500)
 
     def checked_rows(self, t: Tool, q: dict[str, Any]) -> dict[str, Any]:
-        """The list that someone fills in on the page of some tools. Without one, the old list stays."""
+        """What some tools keep besides. For a list that someone fills in on the page: without one, the old list stays."""
         if t.id == 'meters':
             return {'meters': self.meters() if q.get('meters') is None else self.checked_meters(q['meters'], q.get('seen'))}
+        if t.id == 'voice':
+            return {'types': True}        # see voice_moved
         if t.id == 'channels':
             return {'channels': self.channels() if q.get('channels') is None else checked_channels(q['channels'], q.get('seen'), self.channels())}
         return {}
@@ -2231,8 +2357,8 @@ class Tools:
     def describe(self, t: Tool) -> dict[str, Any]:
         now = t.at(self.config(t)['freq'])
         return {'id': t.id, 'title': t.title, 'program': t.program, 'what': t.what, 'flag': t.flag, 'freqs': [f[0] for f in t.freqs],
-                'port': t.port, 'keep': t.keep, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'bands': t.bands, 'results': bool(now.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': self.shown(t, now), 'waits': self.id == t.id and self.used != self.wanted(t),
-                'own': about_own(now), 'outputs': [{'label': o.label, 'freqs': [i for i in range(len(t.freqs)) if t.outputs[t.output(i)] is o], 'options': [x.key for x in o.options], 'spots': o.spots,
+                'port': t.port, 'keep': t.keep, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'split': t.split, 'installed': self.installed(t), 'advice': t.advice, 'bands': t.bands, 'results': bool(now.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': self.shown(t, now), 'waits': self.id == t.id and self.used != self.wanted(t),
+                'own': about_own(now), 'outputs': [{'label': o.label, 'freqs': [i for i in range(len(t.freqs)) if t.outputs[t.output(i)] is o], 'options': [x.key for x in o.options], 'spots': o.spots, 'suits': o.suits,
                                                     'own': about_own(replace(t, spots=o.spots, own=o.own))} for o in t.outputs],
                 'options': [{'key': o.key, 'label': o.label, 'hint': o.hint, 'choices': [c[:2] for c in o.choices]} for o in t.options], **self.config(t)}
 

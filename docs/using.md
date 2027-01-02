@@ -121,6 +121,8 @@ The page can start and stop tools, but it cannot install them. See [Add a tool l
 
 **Which tool fits?** Look at a scan and then open **Tools**. **For this scan** shows only the tools for that range, installed ones first. **All** shows every tool, with a blue border around the ones that fit. You can also click a band or a signal in the table on the map page, and then **Find tools for this**. A tool "may fit": several kinds of signals can share a band.
 
+**DSD-FME, digital voice.** First choose the **Signal type**, with the same names as in the signal index. Under **Frequency** you then see its standard channels, or ranges of 1 MHz where there are none. With a range, or with a choice that starts with "All", the tool tries each channel for about a second and stays while it hears something. The log says on which frequency that was. 1 MHz takes almost 3 minutes, so a short call can be missed: make the range as small as you can. A strong signal can also show on the channel beside it, and a mast that never stops sending keeps the tool there. When you come from a signal on a scan, or use a suggestion, the page fills in the range around it. Under **Digital mode**, choose NXDN, dPMR, D-STAR or M17 yourself: they are not found otherwise.
+
 **SDR++.** DSD-FME (digital voice) and Dire Wolf (amateur radio positions) can take their sound from SDR++. The page shows the port. You start them by hand for that, not from the page.
 
 **Voice scanner.** It goes across a range and stops where someone talks. You hear it in the browser, on any computer or phone that has the page open. When the voice stops, it goes on.
