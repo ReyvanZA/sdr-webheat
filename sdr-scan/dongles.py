@@ -61,8 +61,8 @@ DAYS = Rule('Days to keep raw logs', '180', _whole(1, 999999), lambda v: (
     'The logs may fill the disk.' if int(v) > 730 else ''), ' days')
 OUTPUTS = Rule('Days to keep output files', '1', _whole(1, 3650), lambda v: (      # see outputs.py
     'The pictures and other files of the tools may fill the disk.' if int(v) > 30 else ''), ' days')
-STEADY = Rule('Signals that are always there', '6', _whole(4, 12), lambda v: '', ' dB')      # see LIMITS in detect.py
-SHORT = Rule('Signals that come and go', '7', _whole(5, 15), lambda v: '', ' dB')
+STEADY = Rule('Constant signals', '6', _whole(4, 12), lambda v: '', ' dB')      # see LIMITS in detect.py
+SHORT = Rule('Short signals', '7', _whole(5, 15), lambda v: '', ' dB')
 SHARED = {'days': DAYS, 'outputs': OUTPUTS, 'steady': STEADY, 'short': SHORT}          # for all dongles together
 
 

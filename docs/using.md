@@ -72,8 +72,8 @@ Compare only maps with the same step size, interval and gain. The page warns you
 | Direct sampling | Off | when you choose "On, other dongles". Most dongles need a special connection for it |
 | Days to keep the raw logs | 180 | below 7 or above 730 |
 | Days to keep output files | 1 | above 30, and when a lower number deletes files that are there now |
-| Signals that are always there: dB above the noise floor | 6 | never. From 4 to 12 |
-| Signals that come and go: dB above their usual level | 7 | never. From 5 to 15 |
+| Constant signals: how many dB above the noise floor they must be | 6 | never. From 4 to 12 |
+| Short signals: how many dB above what is usual on their frequency | 7 | never. From 5 to 15 |
 
 **Output files** are what the tools save, such as satellite pictures. The number of days is for all tools together. Older files are deleted, also while no tool runs, so download what you want to keep. Maps and raw logs of the scans are not output files.
 
