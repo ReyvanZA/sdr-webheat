@@ -103,3 +103,4 @@
 | 2027-01-02 | Reviewer of the combined branch | The signal index told what to set in gr-satellites or DSD-FME at RTLSDR-Airband. And a removed channel came back without a question after a button of the index |
 | 2027-01-02 | The owner, on the real server | The Analysis page said that Weather satellites was on air all night. It was noise, which is higher from about 134 MHz on. The tests only had noise that is the same everywhere |
 | 2027-01-02 | Reviewer | The new noise floor still took the first 3 MHz after a sudden rise of the noise for a signal, and lost mobile masts near the edge of a scan. The test had a slow rise, and did not look there |
+| 2027-01-02 | Acceptance tester | Close on a SatDump that runs: it stops slowly, so it came back in the list of tools in the menu |

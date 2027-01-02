@@ -41,7 +41,7 @@ Then paste this in a terminal on that computer:
 curl -fsSL https://raw.githubusercontent.com/ReyvanZA/sdr-webheat/main/install.sh | sudo bash
 ```
 
-Not sure about a question? Press Enter. At the end, the script shows the address of your page. Open it and choose **Scan now** for your first map.
+Not sure about a question? Press Enter. At the end, the script shows the address of your page. Open it and choose **Scans** and then **Scan now** for your first map.
 
 Never done this before, or does something not work? The [step-by-step guide](docs/install.md) explains everything, from plugging in the dongle to removing the app.
 

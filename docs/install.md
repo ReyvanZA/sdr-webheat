@@ -64,9 +64,9 @@ The script installs packages, makes a user `sdrscan` without a password, and put
 ## 4. Your first map
 
 1. Open the address in your browser, from any computer or phone in your house.
-2. Choose **Scan now**, then **Start scan**. The first picture appears after about a minute.
+2. Choose **Scans**, then **Scan now**, and then **Start scan**. The first picture appears after about a minute.
 3. Try **FM radio** if you see little. Every antenna picks up something there.
-4. Choose **Daily scan** and then **Change the plan** to scan every day. Fill in the length of your antenna.
+4. Choose **Scans**, then **Daily scan**, and then **Change the plan** to scan every day. Fill in the length of your antenna.
 
 [Using the page](using.md) explains the rest.
 

@@ -690,8 +690,8 @@ main() {
     done
     echo
     echo 'What now?'
-    echo '  1. Open the page. Choose "Scan now" for a first map. It appears after a minute or so.'
-    echo '  2. Choose "Daily scan" to scan every day. It is off until you turn it on.'
+    echo '  1. Open the page. Choose "Scans" and then "Scan now" for a first map. It appears after a minute or so.'
+    echo '  2. Choose "Scans" and then "Daily scan" to scan every day. It is off until you turn it on.'
     echo "  3. To add a tool later, open Tools and then the tool. Help: $HELP"
     echo 'The page has no login. Keep it on your own network, or put a login in front of it.'
 }

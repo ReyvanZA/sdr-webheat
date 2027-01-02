@@ -58,7 +58,7 @@ The list shows what a frequency is known to be used for, and not what your dongl
 
 With **Rotate**, each day is a scan of its own in **Select map**. With the other two, the scans of a day are one day plan. The days count on when the dongle is off or used for something else, so a range can miss its turn. **Start today** and **Start tomorrow** begin with the first range in the list. Click a question mark for an explanation.
 
-**Stop and free the dongle** stops the daily scan for today only. To stop it for good, open **Daily scan** and choose **Turn off**. Your plan is kept.
+**Stop and free the dongle** stops the daily scan for today only. To stop it for good, open **Daily scan**, under **Scans**, and choose **Turn off**. Your plan is kept.
 
 Compare only maps with the same step size, interval and gain. The page warns you when they differ.
 
@@ -99,7 +99,7 @@ One tool can run at a time. If a scan is using the dongle, the page asks before 
 
 **Names.** Each tool has the name of the program that does the work, with what it is for underneath: **acarsdec**, and below it Aircraft messages.
 
-**The page of a tool.** Choose **Open** at a tool. At the top you set it up, and below that you see its output. **Start**, **Stop** and **Resume scan** are there too. A tool that ran gets a tab in the menu, with its name. Click the tab for a list of the tools that ran while this window was open. Each keeps the output of its last run. **Close** takes a tool off the list. If it is running, it stops first, and the daily scan stays off for today, as after **Stop**.
+**The page of a tool.** Choose **Open** at a tool. At the top you set it up, and below that you see its output. **Start**, **Stop** and **Resume scan** are there too. A tool that ran gets a place in the list under **Tools** in the menu, below **All tools**. That list has the tools that ran while this window was open. A green dot next to **Tools** means that one runs now. Each keeps the output of its last run. **Close** takes a tool off the list. If it is running, it stops first, and the daily scan stays off for today, as after **Stop**.
 
 **Apply.** Change the configuration of a tool while it runs, and **Save** becomes **Apply**. It saves the change and starts the tool again. The output and results then start empty.
 
