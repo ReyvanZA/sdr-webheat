@@ -69,6 +69,9 @@ Compare only maps with the same step size, interval and gain. The page warns you
 | Power on the antenna cable (bias tee) | Off | always when you turn it on. It can damage an antenna or a device that is not made for it |
 | Direct sampling | Off | when you choose "On, other dongles". Most dongles need a special connection for it |
 | Days to keep the raw logs | 180 | below 7 or above 730 |
+| Days to keep output files | 1 | above 30, and when a lower number deletes files that are there now |
+
+**Output files** are what the tools save, such as satellite pictures. The number of days is for all tools together. Older files are deleted, also while no tool runs, so download what you want to keep. Maps and raw logs of the scans are not output files.
 
 If you keep a risky setting, the page marks it with a caution sign.
 
@@ -138,7 +141,7 @@ The 4G frequencies in the list are the middles of blocks that are common in Euro
 
 **Weather balloons.** The tracker has its own page with a map, on port 5000. Sending what you receive to SondeHub is off. The map itself comes from the internet. In most countries, balloons go up around 00:00 and 12:00 UTC.
 
-**Weather satellites.** The Meteor-M satellites send pictures on 137.9 or 137.1 MHz. One passes over a few times a day, for about 10 minutes. You can leave the tool on: a few minutes after a pass, the pictures show on the page, and it listens for the next one. The daily scan waits all that time. Or set **When a satellite has passed** to wait, and start and stop it yourself around a pass. You find the times on sites such as [N2YO](https://www.n2yo.com/passes/?s=59051), with the numbers 57166 (Meteor-M N2-3) and 59051 (N2-4). Click a picture to see it in full, or download one picture or everything of that pass. The 30 latest passes stay, and fewer when the disk is almost full. An upright whip indoors often gives broken pictures or none: a V-dipole outside, with a clear view of the sky, works much better. SatDump gets the orbits of the satellites from celestrak.org. After a restart of the computer, you start the tool again yourself.
+**Weather satellites.** The Meteor-M satellites send pictures on 137.9 or 137.1 MHz. One passes over a few times a day, for about 10 minutes. You can leave the tool on: a few minutes after a pass, the pictures show on the page, and it listens for the next one. The daily scan waits all that time. Or set **When a satellite has passed** to wait, and start and stop it yourself around a pass. You find the times on sites such as [N2YO](https://www.n2yo.com/passes/?s=59051), with the numbers 57166 (Meteor-M N2-3) and 59051 (N2-4). Click a picture to see it in full, or download one picture or everything of that pass. The pictures stay 1 day, or shorter when the disk is almost full. You can choose more days in **Settings**. An upright whip indoors often gives broken pictures or none: a V-dipole outside, with a clear view of the sky, works much better. SatDump gets the orbits of the satellites from celestrak.org. After a restart of the computer, you start the tool again yourself.
 
 **Orbcomm satellites.** These carry short messages of trackers on containers and machines, between 137.2 and 137.8 MHz. Each satellite says itself where it is. Under **Results** you see its name, the place on earth that it is above, its height, and the channels on which you hear it. A satellite shows again after a minute, or sooner when you hear it on another channel. The messages of the trackers stay unreadable, because each company has a format of its own. It uses the same SatDump as the weather satellites, so there is nothing more to install. SatDump contacts celestrak.org for the orbits of satellites when it starts, also here, but this tool does not need them.
 

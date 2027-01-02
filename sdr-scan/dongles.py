@@ -38,7 +38,7 @@ class Rule:
     unit: str = ''
 
     def show(self, v: str) -> str:
-        return {'auto': 'Automatic', 'on': 'On', 'off': 'Off', 'q': 'On, RTL-SDR Blog V3'}.get(v, v + self.unit)
+        return {'auto': 'Automatic', 'on': 'On', 'off': 'Off', 'q': 'On, RTL-SDR Blog V3'}.get(v, '1 day' if v + self.unit == '1 days' else v + self.unit)
 
 
 RULES = {
@@ -59,6 +59,9 @@ RULES = {
 DAYS = Rule('Days to keep raw logs', '180', _whole(1, 999999), lambda v: (
     'Raw logs older than this are deleted soon after you save. Deleted logs cannot be brought back.' if int(v) < 7 else
     'The logs may fill the disk.' if int(v) > 730 else ''), ' days')
+OUTPUTS = Rule('Days to keep output files', '1', _whole(1, 3650), lambda v: (      # see outputs.py
+    'The pictures and other files of the tools may fill the disk.' if int(v) > 30 else ''), ' days')
+SHARED = {'days': DAYS, 'outputs': OUTPUTS}          # for all dongles together
 
 
 class NotSure(ValueError):
@@ -84,12 +87,14 @@ class Dongle:
     mixed: bool = False        # librtlsdr reads this serial number as the index of another dongle
 
 
+def shared(q: dict[str, Any]) -> dict[str, Any]:
+    return {k: q[k] for k in SHARED if k in q}
+
+
 def rule(key: str) -> Rule:
-    if key == 'days':
-        return DAYS
-    if key not in RULES:
+    if key not in RULES and key not in SHARED:
         raise ValueError('Unknown setting')
-    return RULES[key]
+    return SHARED.get(key) or RULES[key]
 
 
 def judge(key: str, value: object) -> dict[str, str]:
@@ -114,6 +119,7 @@ class Dongles:
             write()
         conf.setdefault('dongles', {})
         self.seen: list[Dongle] = []
+        self.older: Callable[[int], list[Any]] = lambda days: []      # the output files that are older
 
     def look(self) -> list[Dongle]:
         """rtl_test lists every dongle before it refuses a name that does not exist. It does not disturb a scan."""
@@ -166,8 +172,20 @@ class Dongles:
         """The last choice counts: from the page, or from the installer if that number changed since."""
         return str(self.conf['days'][0] if self.conf.get('days') else self.default_days)
 
+    @property
+    def outputs(self) -> str:
+        return str(self.conf.get('outputs', OUTPUTS.best))
+
+    def judge(self, key: str, value: object) -> dict[str, str]:
+        """Also a risk: fewer days, when that deletes files. It has a yes of its own, 'lost'."""
+        j = judge(key, value)
+        if key == 'outputs' and int(j['value']) < int(self.outputs) and self.older(int(j['value'])):
+            return {**j, 'lost': 'yes', 'why': 'The tools saved files that are older than this. They are deleted soon after you save, and '
+                    'cannot be brought back. Download what you want to keep first.'}
+        return j
+
     def risky(self) -> bool:
-        return bool(DAYS.risk(self.days)) or any(
+        return bool(DAYS.risk(self.days) or OUTPUTS.risk(self.outputs)) or any(
             r.risk(self.settings(s)[k]) for s in self.conf['dongles'] for k, r in RULES.items())
 
     def describe(self) -> dict[str, Any]:
@@ -179,20 +197,18 @@ class Dongles:
             v = self.settings(s)
             rows.append({'serial': s, 'product': known[s].product if s in known else '', 'here': s in known, 'name': v['name'],
                          'use': v['use'], 'values': {k: judge(k, v[k]) for k in RULES}})
-        return {'dongles': rows, 'days': judge('days', self.days), 'gains': ['auto', *GAINS]}
+        return {'dongles': rows, 'days': judge('days', self.days), 'outputs': judge('outputs', self.outputs), 'gains': ['auto', *GAINS]}
 
     def checked(self, serial: str, now: dict[str, str], q: dict[str, Any]) -> dict[str, str]:
         """The new values. Refuses a wrong one, and a risky one without a yes."""
         new: dict[str, str] = {}
         risks: dict[str, dict[str, str]] = {}
-        values = dict(q.get('values') or {})
-        if 'days' in q:
-            values['days'] = q['days']
+        values = {**(q.get('values') or {}), **shared(q)}
+        now = {**now, 'days': self.days, 'outputs': self.outputs}
         sure = q.get('sure') or []
         for k, raw in values.items():
-            j = judge(k, raw)
-            old = self.days if k == 'days' else now[k]
-            if j['why'] and j['value'] != old and k not in sure:
+            j = self.judge(k, raw)
+            if j['why'] and j['value'] != now[k] and ('lost' if 'lost' in j else k) not in sure:
                 risks[k] = j
             new[k] = j['value']
         if new.get('bias') == 'on' and any(d.twin for d in self.seen if d.serial == serial):
@@ -203,7 +219,7 @@ class Dongles:
         return new
 
     def save(self, q: dict[str, Any]) -> None:
-        """All or nothing. q: serial, name, use, values, days, sure (the risky settings that got a yes)."""
+        """All or nothing. q: serial, name, use, values, days, outputs, sure (the risky settings that got a yes)."""
         serial = str(q.get('serial', ''))
         if not self.seen:
             self.look()
@@ -219,6 +235,7 @@ class Dongles:
         days = new.pop('days', None)
         if days is not None and days != self.days:
             self.conf['days'] = [days, self.stamp]
+        self.conf['outputs'] = new.pop('outputs', self.outputs)
         self.conf['dongles'][serial] = {**now, **new, 'name': name, 'use': use}
         self.write()
 

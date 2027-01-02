@@ -54,7 +54,8 @@
 - **For Orbcomm, the app throws away the raw data that SatDump saves.** It is of no use here, and can grow by 100 MB or more a day.
 - **The app watches whether SatDump still works.** When the dongle is gone, SatDump stays and keeps telling that all is well. So the app looks whether the dongle is still there, and whether SatDump still uses the processor.
 - **The app does not predict passes.** The owner wants to do the setup without help from the app. The app only notices that a satellite is gone: three minutes without picture data. One of the two satellites fades for a minute or two during a pass.
-- **The pictures of the 30 latest passes stay.** When a pass ends and less than 3 GB is free, the older pictures go, so that the raw logs of the scans can stay.
+- **One setting says how long the output files of all tools stay, and it starts at 1 day.** The owner chose this. It replaces the limit of 30 satellite passes. Maps and raw logs are not output files. An update from a version without this setting deletes older satellite pictures.
+- **With a full disk, old satellite pictures go sooner.** When a pass ends and less than 3 GB is free, the older pictures go, so that the raw logs of the scans can stay.
 - **Stop does not wait for the pictures.** Making them can take minutes. The scans wait, and the page shows what happens. After 5 minutes, the app ends the program.
 - **After a tool ends, the app ends everything that the tool started.** The tracker leaves its receiver running, and that would keep the dongle.
 - **The top folder holds only what a visitor needs.** Settings of the checks are in `tests/`, and files for the installer in `setup/`. `install.sh` stays at the top, because its address is in the install command.
