@@ -5,6 +5,7 @@ import unittest
 from helper import ROOT, App
 
 sys.path.insert(0, str(ROOT / 'sdr-scan'))
+import guide  # noqa: E402
 import known  # noqa: E402
 import regions  # noqa: E402
 import tools  # noqa: E402
@@ -35,6 +36,11 @@ class Index(unittest.TestCase):
                 spots = tools.TOOLS[t].spots + tools.TOOLS[t].ranges() if t in tools.TOOLS else ()   # also where you can choose a frequency of your own
                 self.assertTrue(not spots or any(a <= hi and lo <= b for lo, hi in k.at for a, b in spots), (k.name, t))
 
+    def test_the_voice_scanner_is_only_at_signals_that_can_be_a_voice(self):
+        for k in known.INDEX:       # it takes nearly every frequency, so its range alone says little
+            if 'scanner' in k.tools:
+                self.assertNotRegex(guide.GUIDE[k.name].mode, 'Data|LoRa|Noise|DAB', k.name)
+
     def test_tools_outside_the_app_have_an_official_page(self):
         for name, (kind, url) in known.SITES.items():
             self.assertIn(kind, (known.CONSOLE, known.WEB, known.DESKTOP), name)
@@ -57,8 +63,7 @@ class Index(unittest.TestCase):
                 self.assertIn(regions.AMERICAS, where, name)
             if 'China' in name or 'Japan' in name:
                 self.assertIn(regions.ASIA, where, name)
-            if 'outside Europe' in name:
-                self.assertNotIn(regions.EUROPE, where, name)
+            self.assertNotIn('outside', name, 'no region is the normal one')
 
     def test_the_regions_of_signals_that_we_know_for_sure(self):
         world, where = regions.WORLD, lambda name: regions.where(name)['regions']
@@ -67,6 +72,7 @@ class Index(unittest.TestCase):
         self.assertEqual(regions.where('Small aircraft, North America (UAT)'), {'regions': (regions.AMERICAS,), 'note': 'United States'})
         self.assertEqual(where('Sensors, 868 MHz'), (regions.EUROPE,))
         self.assertEqual(where('CB radio on UHF'), (regions.ASIA,))
+        self.assertIn(regions.AMERICAS, where('Digital TV (DVB-T)'))        # a region counts when one of its countries uses it
 
     def test_a_voice_that_the_scanner_can_play_names_the_scanner(self):
         for name in ('Amateur 4 m', 'Land mobile, 4 m band', 'Weather radio, North America', 'Military satellites', 'CB radio on UHF', 'Air traffic control, voice'):
