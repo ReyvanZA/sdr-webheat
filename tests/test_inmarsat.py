@@ -168,7 +168,7 @@ class Speed(unittest.TestCase):
     def test_a_channel_of_the_list_keeps_its_speed(self):
         d, s = tools.Dongle(0, '1', '', False, False), {'speed': '1200', 'gain': 'auto', 'ppm': '0', 'bias': 'off'}
         speed = lambda f, s: tools._aero(d, s, f, Path('/x'))[0][3]  # noqa: E731
-        self.assertEqual(speed(T.freqs[AIRCRAFT][1], s), 'inmarsat_aero_6')
+        self.assertEqual(speed(T.freqs[AIRCRAFT][1], s), 'inmarsat_aero_105')
         own = lambda hz: T.at(AIRCRAFT).own.args([hz])  # noqa: E731
         self.assertEqual(speed(own(1546000000), s), 'inmarsat_aero_12')
         for hz, want in ((1545125000, '12'), (1545300000, '6'), (1546500000, '105')):

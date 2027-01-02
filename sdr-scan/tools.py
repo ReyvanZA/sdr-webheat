@@ -1188,12 +1188,19 @@ HFDL = (_band(', day and night', '8825 8834 8843 8885 8886 8894 8912 8921 8927 8
 AUTO = 'Automatic is the standard setting of its makers.'
 # channels of the aircraft messages for each satellite, by speed, and where the satellite is. From the list of a listener
 # (thebaldgeek.github.io/L-Band.html). They change now and then, so a frequency of your own is possible
-AERO = (('25° E', {'600': (1545.12, 1545.13), '1200': (1545.125,), '10500': (1546.0125, 1546.0275)}),
-        ('54° W', {'600': (1545.025, 1545.03, 1545.035, 1545.04), '10500': (1546.055, 1546.07)}),
-        ('83° E', {'600': (1545.0768, 1545.0817, 1545.0868, 1545.1564, 1545.1615, 1545.1819), '10500': (1546.0361, 1546.086, 1546.1012, 1546.1167)}),
-        ('98° W', {'600': (1545.05, 1545.06, 1545.065, 1545.08, 1545.085, 1545.09, 1545.1, 1545.17, 1545.175), '1200': (1545.075,), '10500': (1546.005, 1546.02, 1546.0625, 1546.0775)}),
-        ('143.5° E', {'600': (1545.025, 1545.03, 1545.035, 1545.04, 1545.045, 1545.055, 1545.095, 1545.135, 1545.14, 1545.145, 1545.15, 1545.155, 1545.18, 1545.21), '1200': (1545.07,),
-                      '10500': (1546.005, 1546.035, 1546.055, 1546.07, 1546.085)}))
+AERO = (('98° W', {'10500': (1546.005, 1546.02, 1546.0625, 1546.0775),
+                   '1200': (1545.075,),
+                   '600': (1545.05, 1545.06, 1545.065, 1545.08, 1545.085, 1545.09, 1545.1, 1545.17, 1545.175)}),
+        ('54° W', {'10500': (1546.055, 1546.07),
+                   '600': (1545.025, 1545.03, 1545.035, 1545.04)}),
+        ('25° E', {'10500': (1546.0125, 1546.0275),
+                   '1200': (1545.125,),
+                   '600': (1545.12, 1545.13)}),
+        ('83° E', {'10500': (1546.0361, 1546.086, 1546.1012, 1546.1167),
+                   '600': (1545.0768, 1545.0817, 1545.0868, 1545.1564, 1545.1615, 1545.1819)}),
+        ('143.5° E', {'10500': (1546.005, 1546.035, 1546.055, 1546.07, 1546.085),
+                      '1200': (1545.07,),
+                      '600': (1545.025, 1545.03, 1545.035, 1545.04, 1545.045, 1545.055, 1545.095, 1545.135, 1545.14, 1545.145, 1545.15, 1545.155, 1545.18, 1545.21)}))
 
 
 def _own_aero(f: list[int]) -> tuple[str, ...]:
@@ -1647,10 +1654,16 @@ class Tools:
         c = self.config(t)
         return SOUNDS[sound_kind(c['chosen'], frequency(t, c))] if t.live else ''
 
+    def shown(self, t: Tool, now: Tool) -> list[dict[str, Any]] | None:
+        """The pictures for the page. With another output, only the ones that are there already."""
+        if not now.finish and not t.outputs:
+            return None
+        return self.pictures.runs(self.now) or ([] if now.finish else None)
+
     def describe(self, t: Tool) -> dict[str, Any]:
         now = t.at(self.config(t)['freq'])
         return {'id': t.id, 'title': t.title, 'program': t.program, 'what': t.what, 'flag': t.flag, 'freqs': [f[0] for f in t.freqs],
-                'port': t.port, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'results': bool(now.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': (self.pictures.runs(self.now) or (None if not now.finish else [])) if now.finish or t.outputs else None, 'waits': self.id == t.id and self.used != self.wanted(t),
+                'port': t.port, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'results': bool(now.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': self.shown(t, now), 'waits': self.id == t.id and self.used != self.wanted(t),
                 'own': about_own(now), 'outputs': [{'label': o.label, 'freqs': [i for i in range(len(t.freqs)) if t.outputs[t.output(i)] is o], 'options': [x.key for x in o.options], 'spots': o.spots,
                                                     'own': about_own(replace(t, spots=o.spots, own=o.own))} for o in t.outputs],
                 'options': [{'key': o.key, 'label': o.label, 'hint': o.hint, 'choices': [c[:2] for c in o.choices]} for o in t.options], **self.config(t)}

@@ -202,7 +202,7 @@ class Page(unittest.TestCase):
         import re
         for t in tools.TOOLS.values():
             for text, _ in t.freqs:
-                for x in re.findall(r'\d+\.\d+|\b1090\b', text):
+                for x in re.findall(r'\d+\.\d+(?![\d°])|\b1090\b', text):
                     self.assertTrue(any(lo <= float(x) <= hi for lo, hi in t.spots), (t.id, text))
 
     def test_the_installer_knows_every_tool(self):
