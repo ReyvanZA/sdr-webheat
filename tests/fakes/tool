@@ -10,6 +10,15 @@ if name in ('redsea', 'direwolf', 'dumphfdl'):     # these read sound, and print
     for line in sys.stdin:
         print(text, flush=True)
     sys.exit()
+if name == 'dump978-fa':
+    for line in sys.stdin:                         # the second time it is a bit further, as in reality
+        for feet in (1000, 1100):
+            print('+3514c952;rs=0;\n{"address":"abc123","address_qualifier":"adsb_icao","airground_state":"airborne",%s"ground_speed":118,"pressure_altitude":%d}' % ('"callsign":"TEST12","emergency":"none",' if feet == 1000 else '', feet), flush=True)
+    sys.exit()
+if name == 'dump1030-learn':
+    if os.environ.get('FAKE_NO_RADAR'):
+        print(os.environ['FAKE_NO_RADAR']); sys.exit(1)
+    open(a[a.index('--chan-out') + 1], 'w').write('DPSKCHAN2'); sys.exit()
 if name in ('multimon-ng', 'rtl_wmbus', 'wmbusmeters'):
     if name == 'wmbusmeters':
         d = a[0].split('=')[1] + '/wmbusmeters.d/'
@@ -83,6 +92,8 @@ try:
             say('I', 'Progress 0%, Viterbi : SYNCED BER : 0.01, Deframer : ' + ('NOSYNC' if over else 'SYNCED'))
             time.sleep(.3)
     if os.environ.get('FAKE_CRASH'):
+        if name == 'dump1030':
+            print('Fehler: Keine RTL-SDR-Geraete gefunden', file=sys.stderr); sys.exit(1)
         print('usb_open error -3', flush=True); sys.exit(1)
     if name == 'CellSearch':           # like the real one: a table, and then it ends
         time.sleep(.2)
@@ -90,6 +101,14 @@ try:
         print('Examining center frequency %g MHz ... try 0' % mhz)
         print('Detected the following cells:\nDPX CID A      fc   freq-offset RXPWR C nRB P  PR CrystalCorrectionFactor\nFDD 301 2 %6.5gM         -3.1k   -15 N  50 N one 0.99999600001600' % mhz if mhz == 796 else 'No LTE cells were found...', flush=True)
         sys.exit()
+    if name == 'rtl_sdr' and '-n' in a:   # a recording, and then it ends
+        open(a[-1], 'w').write('data'); sys.exit()
+    if name == 'dump1030':
+        for _ in range(3):
+            print('Mode A                                 t=1.0 us dt=1.0 us P1/P2=90/2 (33.1 dB, MAIN)\nMode S                                 t=2.0 us dt=1.0 us P1/P2=90/90 (0.0 dB, MODE-S)')
+            if '--chan' in a:
+                print('  [P6] 56 Bit HEX=00 UF=11 PR=0 II=5 APx=000000\n  [P6] 56 Bit HEX=00 UF=4 AA=ABC123 * PC=0 RR=0 DI=0 SD=0x5000 II=5 APx=000000')
+        sys.stdout.flush(); signal.pause()
     if '--write-json' in a:
         d = a[a.index('--write-json') + 1]
         json.dump({'aircraft': [{'hex': 'abc123', 'flight': 'TEST123 ', 'alt_baro': 35000, 'gs': 450.0}, {'hex': 'def456'}]}, open(d + '/aircraft.json', 'w'))

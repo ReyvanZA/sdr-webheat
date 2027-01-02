@@ -15,6 +15,7 @@ New requests go here first. They are planned at the start of the next round.
 | More decoders: redsea, dumpvdl2, Dire Wolf, rxx_lora, dec406 and DSD-FME. In the list, not installed. rtl-wmbus came with the water and heat meters | Built, waits for the owner |
 | Tools page: "For this scan" or "All", in groups, with the fitting tools marked. From a band or signal on the map to its tools | Built, waits for the owner |
 | Navigation beacons of aircraft (VOR, 108 to 118 MHz), with voracious | Built, waits for the owner |
+| Small aircraft on 978 MHz, with dump978, and the radar that asks aircraft who they are, on 1030 MHz, with dump1030 | Built, waits for the owner |
 | Readable results for navigation beacons: time, beacon, direction and signal, with a new row only when something changes | Built. The owner approved the example |
 | A page for each tool, with the configuration above the output. A tab in the menu with the tools that ran, and Close to take one off. Open in the list, Start and Stop on the page | Built, waits for the owner |
 | Suggestions for the configuration of a tool, from a scan that you choose there and from its makers | Built, waits for the owner |

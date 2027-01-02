@@ -71,3 +71,5 @@
 | 2027-01-01 | Reviewer | Voice scanner: after Stop, the last second of a call stayed in the browser and played at the next Start |
 | 2027-01-01 | Acceptance tester | Voice scanner: on a locked frequency, a call after a silence started with a loud bang |
 | 2027-01-01 | Reviewer | Meters on 169 MHz: with very large scan steps, a pager on 169.65 MHz could have been suggested as a meter. That change to the suggestions was taken out |
+| 2027-01-02 | Acceptance test | dump978: an aircraft showed twice a minute, with and without its name, because it sends its name only now and then. The simulated program always sent one. Now the name stays, and the test sends both kinds |
+| 2027-01-02 | Review | dump1030: without a dongle the page showed a German error, and a failure while learning was blamed on a weak radar |

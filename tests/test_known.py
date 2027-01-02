@@ -54,8 +54,8 @@ class Index(unittest.TestCase):
         self.assertEqual([k['at'][0][0] for k in r], sorted(k['at'][0][0] for k in r))
         pager = next(k for k in r if k['name'] == 'Emergency service pagers')
         self.assertEqual((pager['at'], pager['tools'][0]), ([[169.65, 169.65]], 'pagers'))
-        uat = next(k for k in r if '(UAT)' in k['name'])
-        self.assertEqual(uat['links'][0], ['dump978', 'console', 'https://github.com/flightaware/dump978'])
+        sigfox = next(k for k in r if k['name'] == 'Sigfox')
+        self.assertEqual(sigfox['links'][0], ['renard-phy', 'console', 'https://github.com/Jeija/renard-phy'])
 
 
 if __name__ == '__main__':

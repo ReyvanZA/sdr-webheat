@@ -23,7 +23,7 @@ PATH=/usr/local/sbin:/usr/local/bin:$PATH  # where the built tools are. "pct exe
 declare -A PROGRAM=([rtl433]=rtl_433 [dump1090]=dump1090-fa [ais-catcher]=AIS-catcher [multimon-ng]=multimon-ng
     [radiosonde]=radiosonde-auto-rx [wmbusmeters]=wmbusmeters [acarsdec]=acarsdec
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [direwolf]=direwolf [rxx-lora]=rtl_lora [dec406]=dec406_scan [dsd-fme]=dsd-fme
-    [dumphfdl]=dumphfdl [satdump]=satdump [masts]=CellSearch [voracious]=voracious)
+    [dumphfdl]=dumphfdl [satdump]=satdump [masts]=CellSearch [voracious]=voracious [dump978]=dump978-fa [dump1030]=dump1030)
 declare -A PACKAGE=([rtl433]=rtl-433 [dump1090]=dump1090-fa-minimal [multimon-ng]=multimon-ng [acarsdec]=acarsdec
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [dumphfdl]=dumphfdl [direwolf]=direwolf [satdump]=satdump)
 # exact versions, so that everybody builds the same: owner/name and the commit
@@ -37,9 +37,11 @@ MBELIB=lwvmobile/mbelib/archive/30dc79074ca022366a27d705b8023011d9600339   # its
 VORACIOUS=0.7.0   # from crates.io, which never changes a version
 RUST=1.100.1      # builds it. The checksums are in build_voracious
 LTE_SCANNER=JiaoXianjun/LTE-Cell-Scanner/archive/e7f71cbd4fa9f5ee5b97a58b2fb236ac13e4b8b1
+DUMP978=flightaware/dump978/archive/f40aa9a0d2d0a0067c0c628b44ba316f7049b8ce           # 11.1
+DUMP1030=davidkirberich/dump1030/archive/88fe98b972f79093ce8cfa1dbd73530b4a2027b1
 # What each tool is built from. Raise a version above, and the next run of this script replaces the tool.
 # The page reads the lines above too, to see if an update is ready: keep each on a line of its own (see sdr-scan/updates.py)
-declare -A BUILT_FROM=([wmbusmeters]="$WMBUSMETERS $RTL_WMBUS" [radiosonde]=$RADIOSONDE [rxx-lora]=$RXX_LORA [dec406]=$DEC406 [dsd-fme]="$DSD_FME $MBELIB" [masts]=$LTE_SCANNER [voracious]=$VORACIOUS)
+declare -A BUILT_FROM=([wmbusmeters]="$WMBUSMETERS $RTL_WMBUS" [radiosonde]=$RADIOSONDE [rxx-lora]=$RXX_LORA [dec406]=$DEC406 [dsd-fme]="$DSD_FME $MBELIB" [masts]=$LTE_SCANNER [voracious]=$VORACIOUS [dump978]=$DUMP978 [dump1030]=$DUMP1030)
 # Until January 2027 nothing was written down. These are the only versions that were ever used before that. Never change them
 declare -A FIRST=(
     [wmbusmeters]='wmbusmeters/wmbusmeters/archive/80ea82184569412d53060037ed8e9bd3af1b6b05 xaelsouth/rtl-wmbus/archive/05eeda0447f2a9b0a31da4194179a244c4b3ba75'
@@ -69,10 +71,12 @@ declare -A QUESTION=(
     [dec406]='Add dec406, for emergency beacons? It is built on this computer. That takes a few minutes.'
     [dsd-fme]="Add DSD-FME, for digital voice signals? It is built on this computer. That takes a few minutes. $PATENTS"
     [voracious]='Add voracious, for the navigation beacons of aircraft? It is built on this computer. That takes a few minutes and 1 GB of disk space for that time.'
+    [dump978]='Add dump978, for small aircraft in North America? It is built on this computer. That takes a few minutes.'
+    [dump1030]='Add dump1030, for the radar that asks aircraft who they are? It is built on this computer. That takes a few minutes.'
     [masts]='Add Mobile masts, for the masts of 4G, 2G and the railways? It needs about 1 GB, and a part is built on this computer.'
 )
 # the ones that are built come last
-TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump radiosonde wmbusmeters rxx-lora dec406 dsd-fme masts voracious)
+TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump radiosonde wmbusmeters rxx-lora dec406 dsd-fme masts voracious dump978 dump1030)
 
 LOG=/var/log/sdr-webheat-install.log
 HELP="https://github.com/$REPO/blob/main/docs/install.md"
@@ -124,6 +128,8 @@ Usage: sudo ./install.sh [options]
   --with-dec406         add dec406, for emergency beacons
   --with-dsd-fme        add DSD-FME, for digital voice signals
   --with-voracious      add voracious, for the navigation beacons of aircraft
+  --with-dump978        add dump978, for small aircraft in North America
+  --with-dump1030       add dump1030, for the radar that asks aircraft who they are
   --with-masts          add LTE-Cell-Scanner and gr-gsm, for mobile masts (about 1 GB)
   --port N              port of the web page (default 80)
   --keep-days N         days to keep the raw logs (default 180)
@@ -145,7 +151,7 @@ has_openwebrx() { [[ $(dpkg-query -W -f='${db:Status-Status}' openwebrx 2>/dev/n
 # one value from the settings file, or the default when it is not there
 setting()   { local v; v=$(sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -n 1); printf '%s' "${v:-$2}"; }
 has_tool()  { command -v "${PROGRAM[$1]}" >/dev/null && { [[ $1 != wmbusmeters ]] || command -v rtl_wmbus >/dev/null; } &&
-                { [[ $1 != masts ]] || command -v grgsm_scanner >/dev/null; }; }
+                { [[ $1 != masts ]] || command -v grgsm_scanner >/dev/null; } && { [[ $1 != dump1030 ]] || command -v dump1030-learn >/dev/null; }; }
 built_from() { sed -n "s/^$1=//p" "$VERSIONS" 2>/dev/null | tail -n 1; }
 remember()  {   # without a version: forget it
     { grep -v "^$1=" "$VERSIONS" 2>/dev/null || true; [[ -z ${2:-} ]] || echo "$1=$2"; } > "$TMP/versions"
@@ -259,7 +265,7 @@ compiler_off() {
     local new needed=()
     # what the built programs need to run stays, also when the system tidies up later
     local p built=()
-    for p in wmbusmeters rtl_lora dec406_scan dsd-fme CellSearch voracious; do [[ ! -x /usr/local/bin/$p ]] || built+=("/usr/local/bin/$p"); done
+    for p in wmbusmeters rtl_lora dec406_scan dsd-fme CellSearch voracious dump978-fa dump1030; do [[ ! -x /usr/local/bin/$p ]] || built+=("/usr/local/bin/$p"); done
     if (( ${#built[@]} )); then
         mapfile -t needed < <(ldd "${built[@]}" | awk '/=>/ {print $3}' | xargs -r readlink -f | xargs -r dpkg -S 2>/dev/null | cut -d: -f1 | sort -u)
     fi
@@ -341,6 +347,20 @@ build_dsd-fme() {
     fetch "$DSD_FME" "$TMP/dsd" && quiet cmake -S "$TMP/dsd" -B "$TMP/dsd/b" -DCMAKE_PREFIX_PATH="$TMP/mbe" -DCOLORSLOGS=OFF || return 1
     quiet make -C "$TMP/dsd/b" -j"$(jobs_at_once)" || return 1
     put "$TMP/dsd/b/dsd-fme"
+}
+
+build_dump978() {
+    compiler_on libsoapysdr-dev libboost-program-options-dev libboost-regex-dev libboost-filesystem-dev || return 1
+    fetch "$DUMP978" "$TMP/dump978" && quiet make -C "$TMP/dump978" -j"$(jobs_at_once)" dump978-fa VERSION=11.1 || return 1
+    put "$TMP/dump978/dump978-fa"
+}
+
+build_dump1030() {
+    compiler_on || return 1
+    fetch "$DUMP1030" "$TMP/dump1030" && quiet make -C "$TMP/dump1030" || return 1
+    # the part that learns how the dongle bends the signal. It uses the numpy of the system
+    sed '1s/.*/#!\/usr\/bin\/python3/' "$TMP/dump1030/tools/p6sim.py" > "$TMP/dump1030-learn" || return 1
+    put "$TMP/dump1030/dump1030" "$TMP/dump1030-learn"
 }
 
 build_voracious() {
@@ -446,7 +466,7 @@ main() {
         case $arg in
             --with-openwebrx)    owrx=yes only=1 ;;
             --with-rtl433|--with-dump1090|--with-ais-catcher|--with-multimon-ng|--with-radiosonde|--with-wmbusmeters|--with-acarsdec|\
-            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious) want[${arg#--with-}]=yes only=1 ;;
+            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious|--with-dump978|--with-dump1030) want[${arg#--with-}]=yes only=1 ;;
             --without-openwebrx) owrx=no ;;
             --port|--keep-days|--live-url)
                 (( $# )) || die "$arg needs a value."

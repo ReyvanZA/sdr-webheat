@@ -103,6 +103,7 @@ class Tool:
     sdrpp: str = ''                                 # how it connects to SDR++, if it can
     power: bool = True                              # it can put power on the aerial cable
     once: bool = False                              # it repeats itself: the same line at most once a minute
+    about: Callable[[str], str] | None = None       # with once: what a line is about, when the rest of it changes all the time
     own: Own | None = None
     options: tuple[Option, ...] = ()
     finish: float = 0                               # seconds that it may take to make its pictures after Stop. 0 = it makes none
@@ -118,6 +119,10 @@ class Tool:
 
     def hears(self, mhz: float) -> bool:
         return any(lo <= mhz <= hi for lo, hi in self.ranges())
+
+    def topic(self, line: str, text: str) -> str:
+        """What may show at most once a minute."""
+        return self.about(line) if self.about and text else text
 
 
 DETECT = Option('detect', 'Finding signals', (
@@ -142,6 +147,8 @@ GAPS = Option('gaps', 'Black lines in the picture', (('keep', 'Leave them', ()),
               'They appear where the signal was lost for a moment.')
 
 
+NAMES = Option('names', 'What to show', (('count', 'How many questions, and which kinds', ()), ('names', 'Also which aircraft are asked (experimental)', ('names',))),
+               'For the second choice, it first learns from your dongle. That takes about a minute, and there must be a radar that it hears well.')
 MODE = Option('mode', 'Kind of sound', (('auto', 'As usual for these frequencies', ()), ('am', 'AM', ('am',)), ('fm', 'FM, narrow', ('fm',)), ('wfm', 'FM, wide channels', ('wfm',))),
               'Aircraft use AM, and ships FM with wide channels. Most others use narrow FM.')
 PLAY = Option('play', 'What to play', (('voice', 'Only voices', ()), ('all', 'Every signal', ('-a',))),
@@ -238,6 +245,11 @@ def check_navigation(d: Dongle, seen: list[Dongle]) -> None:
         raise ValueError('This tool finds a dongle by its serial number, and that does not tell yours apart. Give each dongle a number of its own first, such as SDR1.')
 
 
+def check_radar(s: Settings) -> None:
+    if abs(int(s['ppm'])) > 200:
+        raise ValueError('This tool can correct the frequency by at most 200 ppm. Change Frequency correction in Settings, or choose another dongle.')
+
+
 def check_satellites(d: Dongle, seen: list[Dongle]) -> None:
     # it finds a dongle by its serial number only
     if d.twin or (not d.serial and len(seen) > 1):
@@ -330,6 +342,16 @@ def _navigation(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[l
     who = '?serial=%s&' % d.serial if PLAIN.fullmatch(d.serial) else '0?'
     # a beacon sends its name about every 10 seconds, so then nearly every line has it
     return [['voracious', 'rtlsdr://%sgain=%s&bias_tee=false' % (who, s['gain']), '--vor-freq', mhz, '--window', '10']]
+
+
+def _uat(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    # dump978 can open a dongle itself, but only through a driver that counts dongles in its own way. So rtl_sdr does it
+    return [['rtl_sdr', '-d', str(d.index), '-f', '978000000', '-s', '2083334', *_gain(s, '-g'), *_ppm(s), '-'],
+            ['dump978-fa', '--stdin', '--format', 'CU8', '--json-stdout', '--raw-stdout']]
+
+
+def _radar(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    return [[sys.executable, str(Path(__file__).with_name('radar.py')), str(d.index), s['gain'], s['ppm'], str(tmp), *NAMES.args(s)]]
 
 
 GRID = {'am': 25e3 / 3, 'fm': 6250, 'wfm': 12500}      # Hz from one channel to the next, in a range of your own
@@ -1034,6 +1056,75 @@ def read_aircraft(text: str) -> list[tuple[str, str]]:
     return out
 
 
+EMERGENCIES = {'general': 'emergency', 'medical': 'medical emergency', 'nordo': 'radio failure', 'unlawful': 'unlawful interference', 'downed': 'aircraft down'}
+CALLED: dict[str, str] = {}         # the names of aircraft on 978 MHz. They send it only now and then
+UAT_KINDS = {'vehicle': 'Vehicle', 'fixed_beacon': 'Beacon'}
+
+
+def read_uat(line: str) -> str:
+    """A line of dump978: JSON for an aircraft, or a raw message. A raw one with a + comes from a station on the ground."""
+    d = _object(line)
+    if d is None:
+        if line.startswith('+'):
+            return 'A station on the ground sends weather and traffic. This tool does not show what is in it.'
+        return line.strip() if re.search('error|exception', line, re.I) else ''
+    name, where = uat_name(d), uat_where(d)
+    if 'address' not in d or not (name or where):
+        return ''
+    out = ['%s (%s)' % (name, d['address']) if name else '%s %s' % (UAT_KINDS.get(str(d.get('address_qualifier')), 'Aircraft'), d['address']), where]
+    if isinstance(d.get('ground_speed'), (int, float)):
+        out.append('%.0f km/h' % (d['ground_speed'] * 1.852))
+    out.append(EMERGENCIES.get(str(d.get('emergency')), ''))
+    return ', '.join(filter(None, out))
+
+
+def uat_name(d: dict[str, Any]) -> str:
+    """Also when it came with an earlier message."""
+    who, name = str(d.get('address')), str(d.get('callsign') or '').strip()
+    if len(CALLED) > 5000:
+        CALLED.clear()
+    if name:
+        CALLED[who] = name
+    return CALLED.get(who, '')
+
+
+def uat_where(d: dict[str, Any]) -> str:
+    height = d.get('pressure_altitude', d.get('geometric_altitude'))
+    if d.get('airground_state') == 'ground':
+        return 'on the ground'
+    return '{:,.0f} m high'.format(height * .3048) if isinstance(height, (int, float)) else ''
+
+
+def uat_about(line: str) -> str:
+    """An aircraft tells where it is every second. An emergency is news at once."""
+    d = _object(line)
+    return line[:1] if d is None else '%s %s' % (d.get('address'), EMERGENCIES.get(str(d.get('emergency')), ''))
+
+
+def read_radar(line: str) -> str:
+    """What radar.py tells."""
+    d = _object(line)
+    if d is None:
+        return line.strip() if 'error' in line.lower() else ''
+    if 'step' in d:
+        return RADAR_STEPS[d['step']].format(**d)
+    if 'aircraft' in d:
+        return 'Aircraft %s is asked by radar' % str(d['aircraft']).lower()
+    if 'modes' not in d:
+        return ''
+    if not d['modes']:
+        return 'No radar heard. It goes on listening.'
+    kinds = [text % '{:,}'.format(d['modes'][k]) for k, text in RADAR_KINDS if d['modes'].get(k)]
+    who = '. Number of the radar: ' + ', '.join(d['radars']) if d['radars'] else ''
+    return 'Radar heard: {:,} questions in {} seconds ({}){}'.format(sum(d['modes'].values()), d['seconds'], '; '.join(kinds), who)
+
+
+RADAR_STEPS = {'record': 'Recording {seconds} seconds of radar, to learn from', 'learn': 'Learning from the recording', 'ready': 'Ready. From now on it also shows which aircraft are asked.',
+               'broken': 'The learning did not work, so it only counts: {why}',
+               'weak': 'It did not hear a radar well enough to learn from, so it only counts. Try another place for the aerial, or another gain, and start again.'}
+RADAR_KINDS = (('s', '%s Mode S, to single aircraft or for their address'), ('a', '%s Mode A, for the code'), ('c', '%s Mode C, for the height'))
+
+
 def _hz(f: list[int]) -> tuple[str, ...]:
     return tuple(map(str, f))
 
@@ -1078,6 +1169,10 @@ TOOLS = {t.id: t for t in (
     Tool('aircraft', 'Aircraft', 'dump1090', 'Lists the aircraft near you, with height and speed.', 'dump1090', (
         ('1090 MHz', ()),), ('dump1090-fa',), _dump1090, watch=watch_aircraft, group='Aircraft', spots=((1088, 1092),),
          options=(ADAPT,), advice=(('adapt', 'on', 'Its makers turn this on in their own package. It sets the gain so that the noise stays low.'),)),
+    Tool('uat', 'dump978', 'dump978', 'Lists small aircraft near you that use 978 MHz (UAT), with height and speed. This is in use in North America.', 'dump978', (
+        ('978 MHz', ()),), ('dump978-fa', 'rtl_sdr'), _uat, read_uat, group='Aircraft', spots=((977, 979),), power=False, once=True, about=uat_about),
+    Tool('radar', 'dump1030', 'dump1030', 'Hears the radar on the ground that asks aircraft who they are, and counts its questions. The answers of the aircraft are on 1090 MHz.', 'dump1030', (
+        ('1030 MHz', ()),), ('dump1030', 'dump1030-learn', 'rtl_sdr'), _radar, read_radar, group='Aircraft', spots=((1029, 1031),), power=False, options=(NAMES,)),
     Tool('ships', 'Ships', 'AIS-catcher', 'Shows ships and barges near you, with a map.', 'ais-catcher', (
         ('161.975 and 162.025 MHz', ()),), ('AIS-catcher',), _ais, read_ship, 8100, group='Ships and emergency beacons',
          spots=((161.95, 162.05),), options=(AGC, WIDTH), advice=tuple((k, v, 'Its makers advise to start with this.') for k, v in (('gain', 'auto'), ('agc', 'on'), ('width', '192')))),
@@ -1514,6 +1609,8 @@ class Tools:
             check_beacons(d, self.dongles.seen)
         if t.id == 'hfdl':
             check_hfdl(self.dongles.settings(d.serial))
+        if t.id == 'radar':
+            check_radar(self.dongles.settings(d.serial))
         if t.id == 'navigation':
             check_navigation(d, self.dongles.seen)
         if t.id == 'voice':
@@ -1691,9 +1788,10 @@ class Tools:
                 continue
             if t.once:
                 told = {k: v for k, v in told.items() if now - v < 60}
-                if text in told:
+                what = t.topic(line, text)
+                if what in told:
                     continue
-                told[text] = now
+                told[what] = now
             found = fresh(t, line, where, heard, shown, now)
             shown = found or shown
             self.say(text, found)

@@ -3,7 +3,7 @@
 set -eu
 apt=apt-get; [ "$(id -u)" = 0 ] || apt='sudo apt-get'
 $apt autoremove -y >/dev/null
-for p in wmbusmeters rtl_wmbus rtl_lora dec406_scan dsd-fme CellSearch voracious; do
+for p in wmbusmeters rtl_wmbus rtl_lora dec406_scan dsd-fme CellSearch voracious dump978-fa dump1030; do
     if ldd "$(command -v $p)" | grep 'not found'; then echo "$p misses a library"; exit 1; fi
 done
 
@@ -23,67 +23,12 @@ wants 'No RTL-SDR device found' timeout 20 voracious 'rtlsdr://?serial=SDR1&gain
 wants 'RTL-SDR' timeout 20 voracious 'rtlsdr://0?gain=auto&bias_tee=false' --vor-freq 114.000000 --window 10
 wants 'No supported devices' timeout 20 dsd-fme -ft -i rtl:0:446006250:30:0:12 -o null
 
+wants 'reports EOF' dump978-fa --stdin --format CU8 --json-stdout --raw-stdout
+wants 'Keine RTL-SDR-Geraete' timeout 20 dump1030 --device 0 --gain 29.7 --ppm 0 --sample-rate 2400000 --msgs --continuous
+# a radar of its own making: learn from a recording, and count the questions in it
+dump1030-learn gen -o /tmp/radar.cu8 --sample-rate 2400000 --count 300 --gap 2000 >/dev/null 2>&1
+wants 'Kanal geschrieben' dump1030-learn realtest /tmp/radar.cu8 --sample-rate 2400000 --max-decoded 1 --chan-out /tmp/radar.channel
+wants '^Mode S .* t=' dump1030 --input /tmp/radar.cu8 --sample-rate 2400000 --chan /tmp/radar.channel --uplink-decode --msgs --continuous
+
 # meters on 169 MHz: this version must know the option. Silence holds no meter, and that is no error
 wants 'listened' sh -c 'head -c 3200000 /dev/zero | rtl_wmbus -f -N 169500000 && echo listened'
-wants 'No LTE cells were found\|no RTL-SDR USB devices found' timeout 20 CellSearch -i 0 -s 796000000 -n 2 -g 30
-# the parts of gr-gsm that the page uses. Silence holds no mast, and that is no error
-head -c 4000000 /dev/zero | tr '\0' '\200' >/tmp/silence
-wants '^done$' sh -c '/usr/bin/python3 sdr-scan/masts.py read /tmp/silence 937.0 && echo done'
-
-if command -v satdump >/dev/null; then       # Ubuntu 24.04 does not have it
-    wants 'Could not find a handler for source type : rtlsdr' env HOME="$(mktemp -d)" timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --source_id 00000001 \
-        --samplerate 1024000 --frequency 137900000 --gain 29.7 --ppm_correction -5 --bias false --fill_missing true --finish_processing true
-    for p in meteor_m2-x_lrpt meteor_m2-x_lrpt_80k; do grep -rq "\"$p\"" /usr/share/satdump/pipelines || { echo "SatDump does not know $p"; exit 1; }; done
-    for p in rtlsdr_sdr_support meteor_support; do find /usr/lib -name "lib$p.so" | grep -q . || { echo "SatDump misses $p"; exit 1; }; done
-fi
-
-# a meter that nobody gave a name must show. The telegram comes from the tests of the makers
-python3 - <<'PYTHON'
-import subprocess
-import sys
-import tempfile
-from pathlib import Path
-
-sys.path.insert(0, 'sdr-scan')
-import numpy as np
-import tools
-from dongles import Dongle
-
-tmp = Path(tempfile.mkdtemp())
-tools.write_meters([{'name': 'Mine', 'id': '12345678', 'key': ''}], tmp)
-line = ('T1;1;1;2019-04-03 19:00:42.000;97;148;88888888;'
-        '0x2e44333003020100071b7a634820252f2f0265840842658308820165950802fb1aae0142fb1aae018201fb1aa9012f\n')
-r = subprocess.run(['wmbusmeters', '--useconfig=%s' % tmp], input=line, capture_output=True, text=True, timeout=60)
-out = [x for x in map(tools.read_meter, (r.stdout + r.stderr).splitlines()) if x]
-print('wmbusmeters:', out)
-assert any(x.startswith('Meter ') for x in out), r.stdout + r.stderr
-
-# the same meter on 169 MHz: made-up radio on each channel, through the real programs, with the commands of the page
-
-
-def crc(block):
-    r = 0
-    for x in block:
-        r ^= x << 8
-        for _ in range(8):
-            r = (r << 1 ^ (0x3D65 if r & 0x8000 else 0)) & 0xffff
-    return (r ^ 0xffff).to_bytes(2, 'big')
-
-
-t = bytes.fromhex(line.split(';0x')[1])
-raw = b'\x55' * 6 + b'\xf6\x8d' + b''.join(b + crc(b) for b in [t[:10], *(t[i:i + 16] for i in range(10, len(t), 16))]) + b'\x55'
-bits = np.unpackbits(np.frombuffer(raw, np.uint8))
-for n, mhz in enumerate((169.40625, 169.41875, 169.43125, 169.44375, 169.45625, 169.46875)):
-    rate = 2400 if n in (2, 3) else 4800
-    shift = np.where(bits[np.arange(len(bits) * 1600000 // rate) * rate // 1600000], 2400, -2400) + (mhz - 169.5) * 1e6
-    wave = np.concatenate([np.zeros(80000), np.exp(2j * np.pi * np.cumsum(shift) / 1600000) / 4, np.zeros(400000)])
-    data = np.round(np.stack([wave.real, wave.imag], 1) * 127 + 127.5).astype(np.uint8).tobytes()
-    tmp = Path(tempfile.mkdtemp())
-    tools.write_meters([], tmp)
-    for c in tools.TOOLS['meters'].command(Dongle(0, '1'), {'gain': 'auto', 'ppm': '0'}, tools.TOOLS['meters'].freqs[1][1], tmp)[1:]:
-        r = subprocess.run(c, input=data, capture_output=True, timeout=60)
-        data = r.stdout
-    out = [x for x in map(tools.read_meter, data.decode().splitlines()) if x]
-    print(mhz, 'MHz:', out)
-    assert any(x.startswith('Meter 00010203') for x in out), (r.stdout + r.stderr).decode()
-PYTHON

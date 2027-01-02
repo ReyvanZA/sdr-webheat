@@ -23,6 +23,8 @@
 - **voracious gets a corrected frequency.** It accepts a frequency correction and ignores it without a word.
 - **voracious never gets the setting for power on the aerial cable.** It turns the power off only when it ends by itself, so after Stop the power would stay on. A dongle whose own memory forces the power on still does that, in every program.
 - **A direction only shows when there is a beacon.** voracious prints one every time, also in noise. In simulated signals its `lock_quality` was below 0.01 without a beacon and above 0.4 with a usable one.
+- **rtl_sdr listens for dump978.** dump978 can open a dongle through SoapySDR, but that needs another driver and has its own way to find a dongle. With rtl_sdr, it is always the dongle that the page means.
+- **dump1030 counts first, and reads only when you ask for it.** It can read for which aircraft a question is, but it must first learn from a recording of this dongle. In simulated signals it read few questions, and some numbers were wrong. So the page calls it experimental, and shows an aircraft only when it was read twice.
 - **voracious is built with the Rust compiler of its makers.** Debian and Ubuntu have one that is too old. It has a fixed version and checksum, and stays in the temporary folder.
 - **Digital voice plays no sound.** The computer may not have a sound card. The page shows the kind of signal and its numbers.
 - **A frequency of your own is a number, checked by the server.** It must lie in the ranges of that tool. The app writes it into the command itself, so text from the page still never becomes part of a command.

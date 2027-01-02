@@ -175,8 +175,9 @@ GUIDE = {
     '900 MHz mobile, phones': How('Data (GSM, 4G or 5G)', '200 kHz for GSM, 5 to 20 MHz for the others', other=PHONE),
     'Aircraft distance (DME and TACAN)': How('Data (pulses)', '1 MHz for each channel', other='Channels are 1 MHz apart. In AM you hear a hiss of thousands of pulses a second, and the name of a beacon in Morse code.'),
     'Military data link (Link 16)': How('Data (pulses)', '3 MHz for each burst', other='There is nothing to listen to: it is encrypted, and changes frequency thousands of times a second.'),
-    'Small aircraft, North America (UAT)': How('Data (FSK)', '1.3 MHz', other='Tune to 978 MHz, with a sample rate of 2.083334 MHz. The decoder sets both itself when it has the dongle.'),
-    'Radar that asks aircraft who they are': How('Data (pulses)', '2 MHz or more', other='Tune to 1030 MHz, with a sample rate of at least 2 MHz. You need a view of the radar, because it sends a narrow beam that turns around.'),
+    'Small aircraft, North America (UAT)': How('Data (FSK)', '1.3 MHz', tool='Only 978 MHz, so there is no frequency to choose. Messages are short, so choose a fixed gain and raise it in steps.'),
+    'Radar that asks aircraft who they are': How('Data (pulses)', '2 MHz or more', tool='Only 1030 MHz, so there is no frequency to choose. You need a view of the radar, because it sends a narrow beam that turns around. '
+                                                     'Choose a fixed gain. Choose Also which aircraft are asked when it already counts many questions.'),
     'GPS, Galileo and others, second signals': How('Data (PSK)', '2 to 20 MHz', other=SKY + 'An active GPS aerial needs power over the cable, and one for these signals says L2 or L5.'),
     'Long range radar': How('Data (radar pulses)', '1 to 5 MHz', other=RADAR + ' It comes back each time that the aerial has turned around, about every 5 to 12 seconds.'),
     'Wireless microphones, 1.4 GHz': How('WFM', '100 to 200 kHz', other='Digital microphones only give noise.'),
