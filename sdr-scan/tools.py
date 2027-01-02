@@ -864,7 +864,7 @@ def read_beacon(line: str) -> str:
 
 
 URGENT = ('Routine', 'Safety', 'Urgency', 'Distress')
-TO_SHIPS = {0x00: 'message to all ships', 0x04: 'warning for an area', 0x11: 'message about the service', 0x13: 'coastal warning', 0x14: 'distress alert', 0x23: 'message about the service',
+TO_SHIPS = {0x00: 'message to all ships', 0x04: 'warning for an area', 0x11: 'message about the service', 0x13: 'coastal warning', 0x14: 'distress alert',
             0x24: 'warning for an area', 0x31: 'warning or forecast for a sea region', 0x34: 'search and rescue', 0x44: 'search and rescue', 0x73: 'chart correction'}
 OCEANS = ('Atlantic, west', 'Atlantic, east', 'Pacific', 'Indian Ocean')
 
@@ -875,19 +875,19 @@ def read_safety(line: str) -> str:
         return line.strip() if 'error' in line.lower() else ''
     if 'more' in d:
         return str(d['more'])
-    if 'state' in d:
+    if 'text' not in d:
         return safety_state(d)
     return '%s: %s, number %d%s\n%s' % (URGENT[d['urgent']], TO_SHIPS[d['kind']], d['number'], '' if d['whole'] else ', not complete', d['text'])
 
 
 def safety_state(d: dict[str, Any]) -> str:
-    if d['state'] == 'signal':
+    if d.get('state') == 'signal':
         return 'Signal found, %d dB above the noise.' % d['db'] + (' That is weak: parts of messages can be missing.' if d['db'] < 6 else '')
-    if d['state'] == 'reading':
+    if d.get('state') == 'reading':
         here = 'Reading the satellite of this region: %s. ' % OCEANS[d['satellite']]
         return here + ('This is a channel for single ships, and those messages do not show. Check the frequency correction of your dongle.' if d['channel'] == 2 else 'Messages show here when they are sent.')
     return {'lost': 'The signal is gone. It goes on looking.',
-            'none': 'No signal yet. It goes on looking. You need an aerial for 1.5 GHz with an amplifier, pointed at the satellite.'}.get(d['state'], '')
+            'none': 'No signal yet. It goes on looking. You need an aerial for 1.5 GHz with an amplifier, pointed at the satellite.'}.get(str(d.get('state')), '')
 
 
 def read_voice(line: str) -> str:

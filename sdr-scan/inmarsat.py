@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 import time
+from dataclasses import dataclass, field
 from typing import IO, Any
 
 import numpy as np
@@ -22,9 +23,10 @@ AWAY = 11000                            # Hz. How far off the signal may be. Squ
 CLEAR = 7.0                             # how far the signal must stand out. Noise alone gives up to 5
 PACK = 5000                             # bits at a time, as stdc_decoder wants them
 WAIT = 300                              # seconds after the last part, until a message shows without its end
-TO_ALL = {0x00, 0x04, 0x11, 0x13, 0x14, 0x23, 0x24, 0x31, 0x34, 0x44, 0x73}      # the kinds of message that are for every ship. Not FleetNET: that is for who pays for it
+KEEP = 12 * 3600                        # seconds that a message is remembered, to know its repeats and to fill in what was missing
+TO_ALL = {0x00, 0x04, 0x11, 0x13, 0x14, 0x24, 0x31, 0x34, 0x44, 0x73}      # the kinds of message that are for every ship. Not FleetNET: that is for who pays for it. Not 0x23 either: it may be for one receiver
 FIRST, SECOND, BOARD = 0xB1, 0xB2, 0x7D  # packets: the two halves of a part of a message, and what the satellite tells about itself
-ROOM = 440                              # letters in one line for the output of the app, which cuts at 500
+ROOM = 400                              # letters in one line for the output of the app, which cuts at 500. The heading goes before it
 Part = tuple[int, int]                  # number, and which half
 
 
@@ -95,10 +97,10 @@ class Bits:
         parts = (y * y).reshape(10, -1).sum(axis=1)
         middles = (np.arange(10) + .5) * len(n) / 10
         angles = np.unwrap(np.concatenate([[2 * self.lean], np.angle(parts)]))[1:] / 2
-        slope, start = np.polyfit(middles, angles, 1)
-        self.lean = float(start + slope * len(n))
-        self.hz += float(slope) * RATE / (2 * np.pi)
-        return start + slope * n
+        bend, slope, start = np.polyfit(middles, angles, 2)
+        self.lean = float(start + (slope + bend * len(n)) * len(n))
+        self.hz += float(slope + 2 * bend * len(n)) * RATE / (2 * np.pi)
+        return start + (slope + bend * n) * n
 
     def judge(self, out: Any) -> None:
         noise = float(np.mean(out.imag ** 2)) + 1e-12
@@ -109,46 +111,54 @@ class Bits:
 
 
 def clean(text: str) -> str:
-    """stdc_parser writes the end of a line as two, and other signs that are no text as a number, such as (2)."""
-    text = re.sub(r'^(\([0-9a-f]{1,2}\)|\s)+|(\((0|2|3|4|17)\)|\s)+$', '', text.replace('\n\n', '\n'))
-    return re.sub(r'\n{3,}', '\n\n', '\n'.join(x.rstrip() for x in text.split('\n')))
+    """stdc_parser writes the end of a line as two."""
+    return re.sub(r'\n{3,}', '\n\n', '\n'.join(x.rstrip() for x in text.replace('\n\n', '\n').split('\n'))).strip()
+
+
+@dataclass
+class Message:
+    urgent: int
+    heard: float = 0                    # when its last part came
+    end: int = 0                        # the number of its last part, 0 = not heard yet
+    shown: int = 0                      # how many parts it had when it was shown
+    parts: dict[Part, str] = field(default_factory=dict)
 
 
 class Messages:
-    """Puts the parts of each message together. They come between those of other messages, and every message comes more than once."""
+    """Puts the parts of each message together. They come between those of other messages. Every message comes more than once: a repeat
+    fills in what was missing, and shows only when it did."""
 
     def __init__(self) -> None:
-        self.parts: dict[tuple[int, int], dict[Part, str]] = {}      # of a message: its number and kind
-        self.about: dict[tuple[int, int], tuple[int, float]] = {}    # how urgent it is, and when its last part came
-        self.shown: dict[tuple[int, int], str] = {}                  # the whole ones
+        self.all: dict[tuple[int, int], Message] = {}      # by number and kind
 
     def add(self, d: dict[str, Any], now: float) -> dict[str, Any] | None:
-        """A packet of stdc_parser. Gives the message when this was its end."""
+        """A packet of stdc_parser. Gives the message when this was its end, or the part that was missing."""
         v = d['packetVars']
-        kind, half = int(v['messageType']), d['packetDescriptor']
+        kind, half, n = int(v['messageType']), d['packetDescriptor'], int(v['packetNo'])
         if kind not in TO_ALL:
             return None
         who = int(v['messageId']), kind
         text = d['payload']['data'] if d['payload']['presentation'] == 0 else ''
-        self.parts.setdefault(who, {})[int(v['packetNo']), half] = text
-        self.about[who] = int(v['priority']), now
-        return self.done(who) if half == SECOND and v['continuation'] == '0' else None
+        m = self.all.get(who)
+        if not m or m.parts.get((n, half), text) != text:       # the numbers start again after a while
+            m = self.all[who] = Message(int(v['priority']))
+        m.parts[n, half], m.heard = text, now
+        last = half == SECOND and v['continuation'] == '0'
+        m.end = n if last else m.end
+        return self.news(who, m) if last or m.end and len(m.parts) == 2 * m.end else None
 
-    def done(self, who: tuple[int, int], ended: bool = True) -> dict[str, Any] | None:
-        parts, (urgent, _) = self.parts.pop(who), self.about.pop(who)
-        want = [(n, h) for n in range(1, max(parts)[0] + 1) for h in (FIRST, SECOND)]
-        text, whole = clean(''.join(parts.get(p, '\0') for p in want) + '\0' * (not ended)), ended and all(p in parts for p in want)
-        if self.shown.get(who) == text or (not whole and who in self.shown) or not text.strip('\0'):
+    def news(self, who: tuple[int, int], m: Message) -> dict[str, Any] | None:
+        want = [(n, h) for n in range(1, (m.end or max(m.parts)[0]) + 1) for h in (FIRST, SECOND)]
+        text, whole = clean(''.join(m.parts.get(p, '\0') for p in want) + '\0' * (not m.end)), bool(m.end) and all(p in m.parts for p in want)
+        if len(m.parts) <= m.shown or not text.strip('\0'):
             return None
-        if whole:
-            self.shown[who] = text
-            if len(self.shown) > 1000:
-                del self.shown[next(iter(self.shown))]
-        return {'kind': who[1], 'number': who[0], 'urgent': urgent, 'whole': whole, 'text': re.sub('\0+', ' [...] ', text).strip()}
+        m.shown = len(m.parts)
+        return {'kind': who[1], 'number': who[0], 'urgent': m.urgent, 'whole': whole, 'text': re.sub('\0+', ' [...] ', text).strip()}
 
     def late(self, now: float) -> list[dict[str, Any]]:
         """Messages of which the end never came."""
-        return [m for m in [self.done(w, False) for w, (_, t) in list(self.about.items()) if now - t > WAIT] if m]
+        self.all = {w: m for w, m in self.all.items() if now - m.heard < KEEP}
+        return [x for x in [self.news(w, m) for w, m in self.all.items() if not m.end and now - m.heard > WAIT] if x]
 
 
 def pieces(text: str) -> list[str]:

@@ -71,3 +71,4 @@
 | 2027-01-01 | Reviewer | Voice scanner: after Stop, the last second of a call stayed in the browser and played at the next Start |
 | 2027-01-01 | Acceptance tester | Voice scanner: on a locked frequency, a call after a silence started with a loud bang |
 | 2027-01-01 | Reviewer | Meters on 169 MHz: with very large scan steps, a pager on 169.65 MHz could have been suggested as a meter. That change to the suggestions was taken out |
+| 2027-01-02 | Reviewer | Ship safety messages: a long warning could lose its last letters, because the heading made the line too long. And repeats of a damaged message showed again and again, without filling in what was missing |

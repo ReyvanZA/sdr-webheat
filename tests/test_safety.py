@@ -77,16 +77,26 @@ class Messages(unittest.TestCase):
         self.assertEqual((out['whole'], out['text']), (False, 'one goes  [...] here'))
         self.assertEqual(self.add(B, 2, 'ends')['text'], 'two ends')
 
-    def test_a_repeat_shows_only_when_it_has_more(self):
-        self.add(B, 1, 'end')
-        self.add(A, 1, 'start ')
-        whole = self.add(B, 1, 'end')
-        self.assertEqual((whole['whole'], whole['text']), (True, 'start end'))
-        self.add(A, 1, 'start ')
-        self.assertIsNone(self.add(B, 1, 'end'))
-        self.assertIsNone(self.add(B, 1, 'end'))              # damaged, and we had it whole
-        self.add(A, 1, 'a new one ')                          # numbers come back after a while
+    def test_a_repeat_shows_only_when_it_fills_something_in(self):
+        self.add(A, 1, 'one ', 1, '1')
+        self.add(B, 1, 'two ', 1, '1')
+        for _ in range(3):                     # the same piece is missing each time
+            self.add(A, 1, 'one ', 1, '1')
+            out = self.add(B, 1, 'four', 2)
+            self.assertEqual(out and out['text'], 'one two  [...] four' if _ == 0 else None)
+        whole = self.add(A, 1, 'three ', 2)
+        self.assertEqual((whole['whole'], whole['text']), (True, 'one two three four'))
+        for x in ((A, 1, 'one ', 1, '1'), (B, 1, 'two ', 1, '1'), (A, 1, 'three ', 2), (B, 1, 'four', 2)):
+            self.assertIsNone(self.add(*x))
+        self.add(A, 1, 'a new one ')           # the numbers start again after a while
         self.assertEqual(self.add(B, 1, 'with this number')['text'], 'a new one with this number')
+
+    def test_a_message_is_forgotten_after_half_a_day(self):
+        self.add(A, 1, 'x ')
+        self.assertTrue(self.add(B, 1, 'y'))
+        self.now += 13 * 3600
+        self.m.late(self.now)
+        self.assertEqual(self.add(B, 1, 'y')['text'], '[...] y')
 
     def test_a_message_without_an_end_shows_after_five_minutes(self):
         self.add(A, 1, 'start ', 1, '1')
@@ -98,20 +108,24 @@ class Messages(unittest.TestCase):
         for kind in range(256):
             self.add(A, kind, 'secret', kind=kind)
             self.assertEqual(bool(self.add(B, kind, 'text', kind=kind)), kind in tools.TO_SHIPS, hex(kind))
-        self.assertFalse({0x02, 0x72} & tools.TO_SHIPS.keys())        # FleetNET
+        self.assertFalse({0x02, 0x23, 0x33, 0x72} & tools.TO_SHIPS.keys())        # FleetNET
 
     def test_data_that_is_no_text_does_not_show_as_letters(self):
         self.add(A, 1, 'x#~', form=7)
         self.assertIsNone(self.add(B, 1, '$(1f)', form=7))
 
-    def test_lines_and_signs_of_stdcdec(self):
-        self.assertEqual(inmarsat.clean('(2)SECURITE  \n\nWIND (10) KNOTS\n\n\n\n\n\nEND (3)\n\n'), 'SECURITE\nWIND (10) KNOTS\n\nEND')
+    def test_lines_of_stdcdec(self):
+        self.assertEqual(inmarsat.clean('SECURITE  \n\nWIND (10) KNOTS\n\n\n\n\n\nPART (2)\n\n'), 'SECURITE\nWIND (10) KNOTS\n\nPART (2)')
 
     def test_a_long_message_comes_in_parts_and_loses_nothing(self):
         for text in ('word ' * 400, 'x' * 1500, '\n'.join('line %d' % i for i in range(300))):
             p = inmarsat.pieces(text)
             self.assertTrue(len(p) > 2 and all(0 < len(x) <= inmarsat.ROOM for x in p))
             self.assertEqual(''.join(p).replace('\n', ''), text.replace('\n', ''))
+            # and with the longest heading, it still fits in a line of the output
+            for kind in tools.TO_SHIPS:
+                said = told(inmarsat.show, {'kind': kind, 'number': 65535, 'urgent': 3, 'whole': False, 'text': text})
+                self.assertLess(max(len(tools.read_safety(json.dumps(x))) for x in said), 500)
 
 
 class Lines(unittest.TestCase):
