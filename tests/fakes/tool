@@ -82,6 +82,25 @@ try:
             say('I', 'Synchronization, Freq ' + ('137.737500 Mhz', '137.287500 Mhz')[i % 2])
             say('I', 'SCID 114, Week Number 2043, Time Of Week 500694, Time 2019/03/08 19:04:36 - X 386369 Y 241635 Z 836599 - X -8363.663 Y -8372.149 Z -8368.991 - Lon -116.0, Lat 45.0, Alt 715.3 - Az 317.9 El -51.9 Range 10906.9')
             time.sleep(.3)
+    if name == 'satdump' and a[1].startswith('inmarsat') and not os.environ.get('FAKE_CRASH'):       # the files that the real one makes of a test signal
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        kind, packets = ('ACARS', [{'plane_reg': '.N0CALL', 'label': 'H1', 'message': 'MADE UP MESSAGE FOR A TEST'}, {'plane_reg': '.XX-TST', 'label': '_d', 'message': ''}]) if 'aero' in a[1] else (
+            'EGC Message', [{'service_code_b': 0x44, 'service_code_and_address_name': 'SafetyNET, SAR Coordination to a Circular Area', 'priority': 'Urgency', 'message': 'PAN PAN\r\nMADE UP VESSEL OVERDUE.\r\n'},
+                            {'service_code_b': 0x02, 'service_code_and_address_name': 'FleetNET, Group Call', 'priority': 'Routine', 'message': 'FOR SUBSCRIBERS'}])
+        for d in (kind, 'Bulletin Board'):
+            os.mkdir(a[2] + '/' + d)
+        for i in range(9 ** 9):
+            say('E', 'Invalid CRC!')
+            say('I', 'Progress inf%, Viterbi BER : 1.0%, Lock : ' + ('NOSYNC' if os.environ.get('FAKE_LOST') else 'SYNCED'))
+            json.dump({'pkt_name': 'Bulletin Board'}, open(a[2] + '/Bulletin Board/%d.json' % i, 'w'))
+            json.dump(packets[i % 2], open(a[2] + '/%s/%d.json' % (kind, i), 'w'))
+            time.sleep(.3)
+    if name == 'rtl_sdr' and a[-1] == '-' and int(a[a.index('-f') + 1]) > 15e8:      # a recording with a signal 400 Hz above its channel, or only noise
+        import numpy as np
+        n = int(a[a.index('-n') + 1]); rate = int(a[a.index('-s') + 1]); r = np.random.default_rng(1)
+        x = np.repeat(r.choice([-1, 1], n * 1200 // rate + 1), rate // 1200 + 1)[:n] * np.exp(2j * np.pi * 100400 / rate * np.arange(n)) * (0 if os.environ.get('FAKE_NO_PASS') else 1)
+        sys.stdout.buffer.write((np.stack([x.real, x.imag], 1) * 2 + r.normal(127.5, 10, (n, 2))).clip(0, 255).astype(np.uint8).tobytes())
+        sys.exit()
     if name == 'satdump' and not os.environ.get('FAKE_CRASH'):
         begin = time.time()
         while True:
@@ -89,7 +108,7 @@ try:
                 signal.pause()
             over = time.time() - begin > float(os.environ.get('FAKE_PASS', 1e9))
             say('I', 'Progress 0%, SNR : 7.123456dB, Peak SNR: 9.1dB')
-            say('I', 'Progress 0%, Viterbi : SYNCED BER : 0.01, Deframer : ' + ('NOSYNC' if over else 'SYNCED'))
+            say('I', 'Progress 0%, Viterbi : SYNCED BER : 0.01, Deframer : ' + ('NOSYNC' if over else 'SYNCED') + (', Frames : 7' if 'hrpt' in a[1] else ''))
             time.sleep(.3)
     if os.environ.get('FAKE_CRASH'):
         print('usb_open error -3', flush=True); sys.exit(1)

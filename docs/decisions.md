@@ -52,6 +52,11 @@
 - **Orbcomm shows where a satellite is above the earth, and not where you find it in the sky.** SatDump can work that out too, but only when it knows where the receiver is. The app does not ask for that.
 - **An Orbcomm channel only counts when a satellite was heard there at least twice, and in a fifth of its latest 20 reports or more.** In the text of SatDump, the channel comes just before the place of the satellite. When a part is damaged, the place can follow the channel of another satellite.
 - **For Orbcomm, the app throws away the raw data that SatDump saves.** It is of no use here, and can grow by 100 MB or more a day.
+- **SatDump is one tool, and the output comes first.** The owner chose this. SatDump can do many things, and each has its own frequencies and settings.
+- **For Inmarsat, the app first looks where the signal really is.** SatDump only reads these signals when it is tuned within 300 Hz, and a dongle is often 1500 Hz off at these frequencies. The app records 3 seconds with rtl_sdr, tunes SatDump to what it finds, and looks again after a minute without a signal.
+- **Messages for paying groups of ships are left out.** The rest is for everyone at sea.
+- **The channels for aircraft messages come from the public list of a listener** (thebaldgeek.github.io). They change now and then, so a frequency of your own is possible.
+- **For Orbcomm and Inmarsat, SatDump gets no way to the internet.** It wants the orbits of satellites at the start, which are of no use there, and waits for ever when that website does not answer. For pictures the app first checks that the website answers.
 - **The app watches whether SatDump still works.** When the dongle is gone, SatDump stays and keeps telling that all is well. So the app looks whether the dongle is still there, and whether SatDump still uses the processor.
 - **The app does not predict passes.** The owner wants to do the setup without help from the app. The app only notices that a satellite is gone: three minutes without picture data. One of the two satellites fades for a minute or two during a pass.
 - **One setting says how long the output files of all tools stay, and it starts at 1 day.** The owner chose this. It replaces the limit of 30 satellite passes. Maps and raw logs are not output files. An update from a version without this setting deletes older satellite pictures.

@@ -60,8 +60,7 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | Aircraft messages | Short texts between aircraft and airlines (ACARS) | [acarsdec](https://github.com/f00b4r0/acarsdec) |
 | Ships | Ships and barges on a map (AIS) | [AIS-catcher](https://github.com/jvde-github/AIS-catcher) |
 | Weather balloons | Balloons on a map (radiosondes) | [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx) |
-| Weather satellites | Pictures of the earth from the Meteor-M satellites, to download (LRPT) | [SatDump](https://github.com/SatDump/SatDump) |
-| Orbcomm satellites | Which ones you hear, what place each is above, and its channels | [SatDump](https://github.com/SatDump/SatDump) |
+| Satellites | Pictures of the earth to download, which Orbcomm satellites pass, and messages for ships and aircraft (Inmarsat) | [SatDump](https://github.com/SatDump/SatDump) |
 | Water and heat meters | Meters nearby that send by radio (wireless M-Bus), on 868 or 169 MHz | [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) |
 | Pagers | Pager messages (POCSAG and FLEX) | [multimon-ng](https://github.com/EliasOenal/multimon-ng) |
 | Mobile masts | The masts of 4G, 2G and the railways near you | [LTE-Cell-Scanner](https://github.com/JiaoXianjun/LTE-Cell-Scanner) and [gr-gsm](https://github.com/ptrkrysik/gr-gsm) |

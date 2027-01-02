@@ -6,6 +6,7 @@ ever reaches a command, and nothing here installs software.
 import base64
 import binascii
 import configparser
+import http.client
 import json
 import os
 import queue
@@ -16,10 +17,13 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 import uuid
 import zipfile
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from itertools import accumulate
 from pathlib import Path
 from typing import IO, Any, Callable, Iterable, NamedTuple, Protocol
 
@@ -86,6 +90,20 @@ class Own:
 
 
 @dataclass(frozen=True)
+class Output:
+    """What a program with several kinds of output makes. Someone picks one, and then sees only the frequencies and settings of that one."""
+    label: str
+    freqs: tuple[tuple[str, tuple[str, ...]], ...]
+    spots: tuple[tuple[float, float], ...]
+    command: Callable[[Dongle, Settings, tuple[str, ...], Path], list[list[str]]]
+    read: Callable[[str], str]
+    result: Callable[[str, str], Result | None] | None = None
+    options: tuple[Option, ...] = ()
+    own: Own | None = None
+    finish: float = 0
+
+
+@dataclass(frozen=True)
 class Tool:
     id: str
     title: str
@@ -111,6 +129,19 @@ class Tool:
     advice: tuple[tuple[str, str, str], ...] = ()   # what its makers or users advise: 'gain' or the key of an option, the value, and why
 
     live: bool = False                              # it sends sound to the page, and listens to the words in BUTTONS
+    outputs: tuple[Output, ...] = ()                # when it has more than one. Their frequencies together are the list in freqs
+
+    def output(self, freq: int) -> int:
+        """The output that has this number in the list of frequencies."""
+        ends = accumulate(len(o.freqs) for o in self.outputs)
+        return next((i for i, end in enumerate(ends) if freq < end), 0)
+
+    def at(self, freq: int) -> 'Tool':
+        """This tool as it works for one frequency of the list."""
+        if not self.outputs:
+            return self
+        o = self.outputs[self.output(freq)]
+        return replace(self, spots=o.spots, command=o.command, read=o.read, result=o.result, options=o.options, own=o.own, finish=o.finish)
 
     def ranges(self) -> tuple[tuple[float, float], ...]:
         """Where a frequency of your own may be."""
@@ -135,7 +166,9 @@ RDS = Option('names', 'Names of the kinds of program', (('world', 'Europe and mo
 
 
 SIGNAL = Option('signal', 'Kind of signal', (('72k', 'Standard (72k)', ('meteor_m2-x_lrpt',)), ('80k', 'Faster (80k)', ('meteor_m2-x_lrpt_80k',))),
-                'Meteor satellites normally use the standard one.')
+                'For 137 MHz only. Meteor satellites normally use the standard one.')
+SPEEDS = {'600': 'inmarsat_aero_6', '1200': 'inmarsat_aero_12', '10500': 'inmarsat_aero_105'}
+SPEED = Option('speed', 'Speed of the messages', (('auto', 'As usual for this frequency', ()), *((k, k + ' bit/s', (v,)) for k, v in SPEEDS.items())), 'Change it only for a frequency of your own.')
 PASSES = Option('passes', 'When a satellite has passed', (('next', 'Make the pictures, and listen for the next one', ()), ('stop', 'Wait until I choose Stop', ())),
                 'With pictures after each pass, you can leave it on all day. The daily scan waits then.')
 GAPS = Option('gaps', 'Black lines in the picture', (('keep', 'Leave them', ()), ('fill', 'Also make a picture with them filled in', ('--fill_missing', 'true'))),
@@ -360,18 +393,43 @@ def _masts(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[s
     return [[sys.executable, str(Path(__file__).with_name('masts.py')), f[0], str(d.index), s['gain'], s['ppm'], str(tmp), *f[1:]]]
 
 
-def _satdump(d: Dongle, s: Settings, f: tuple[str, ...]) -> list[str]:
+def _satdump(d: Dongle, s: Settings, rate: str = '1024000') -> list[str]:
     gain = ['--agc', 'true'] if s['gain'] == 'auto' else ['--gain', s['gain']]
-    return ['--source', 'rtlsdr', *(['--source_id', d.serial] if d.serial else []), '--samplerate', '1024000', *f, *gain,
+    return ['--source', 'rtlsdr', *(['--source_id', d.serial] if d.serial else []), '--samplerate', rate, *gain,
             '--ppm_correction', s['ppm'], '--bias', 'true' if s['bias'] == 'on' else 'false']
 
 
+ORBITS = os.environ.get('SDR_ORBITS', 'http://celestrak.org/robots.txt')      # the website with the orbits of satellites
+OFFLINE = ['env', 'http_proxy=http://127.0.0.1:9', 'https_proxy=http://127.0.0.1:9']       # a place where nobody answers, so that a program gives up at once
+
+
+def answers(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=5):
+            return True
+    except (urllib.error.HTTPError, http.client.HTTPException):       # also an answer
+        return True
+    except OSError:
+        return False
+
+
 def _satellites(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
-    return [['satdump', 'live', *SIGNAL.args(s), str(tmp), *_satdump(d, s, f), *GAPS.args(s), '--finish_processing', 'true']]
+    hz, rate, *kind = f
+    # it gets the orbits first, and would wait forever for a website that does not answer
+    return [[*([] if answers(ORBITS) else OFFLINE), 'satdump', 'live', *(kind or SIGNAL.args(s)), str(tmp), *_satdump(d, s, rate), '--frequency', hz, *GAPS.args(s), '--finish_processing', 'true']]
 
 
 def _orbcomm(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
-    return [[sys.executable, str(Path(__file__).with_name('orbcomm.py')), str(tmp), *_satdump(d, s, f)]]
+    return [[sys.executable, str(Path(__file__).with_name('orbcomm.py')), str(tmp), *_satdump(d, s), '--frequency', *f]]
+
+
+def _inmarsat(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    return [[sys.executable, str(Path(__file__).with_name('inmarsat.py')), str(tmp), f[1], f[0], str(d.index), *_satdump(d, s)]]
+
+
+def _aero(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
+    hz, pipeline, *own = f
+    return _inmarsat(d, s, (hz, *(SPEED.args(s) if own else ()), pipeline), tmp)
 
 
 UNITS = {'temperature_C': ('temperature', ' °C'), 'temperature_F': ('temperature', ' °F'), 'humidity': ('humidity', '%'),
@@ -997,8 +1055,8 @@ def read_satellite(line: str) -> str:
     strength = re.search(r'SNR : (-?[\d.]+)dB', text)
     if strength:
         return NOISE + '%.0f dB' % float(strength[1])
-    if 'Deframer : ' in text:
-        return DATA if text.endswith(' SYNCED') else NO_DATA
+    if 'Deframer : ' in text:            # some kinds also count the frames
+        return DATA if re.search(r'Deframer : SYNCED\b', text) else NO_DATA
     if text.startswith('Name  : '):
         return 'Satellite: ' + text[8:]
     return 'Making the pictures' if text.startswith('Writing images') else ''
@@ -1027,6 +1085,34 @@ def read_orbcomm(line: str) -> str:
 def orbcomm_result(line: str, where: str) -> Result | None:
     said = _orbcomm_said(line)
     return Result((Cell('Satellite', first_up(said[0])), Cell('Above', said[1], said[2]), Cell('Heard on', said[3]))) if said else None
+
+
+def read_inmarsat(line: str) -> str:
+    d = _object(line)
+    if d is None:
+        return read_satellite(line) if SATDUMP.fullmatch(line) else _trouble(line)
+    if 'strength' in d:
+        if d['strength'] is None:
+            return 'No signal yet. Aim the aerial at the satellite. This looks again every few seconds.'
+        return 'Signal found, %.0f dB, %d Hz from where it should be' % (d['strength'], d['off'])
+    return ': '.join(x for x in (str(d.get('aircraft') or d.get('priority') or ''), ' '.join(str(d.get('text', '')).split())) if x)
+
+
+URGENT = {'Distress': 'fire', 'Urgency': 'care'}
+
+
+def ship_result(line: str, where: str) -> Result | None:
+    d = _object(line)
+    if not d or 'priority' not in d:
+        return None
+    text, service, level = (str(d.get(k, '')) for k in ('text', 'service', 'priority'))
+    about = service.partition(', ')[2] or service
+    return Result((Cell('Urgency', level, tone=URGENT.get(level, '')), Cell('About', about), Cell('Message', ' '.join(text.split()))), (('As received', text[:4000]),))
+
+
+def aero_result(line: str, where: str) -> Result | None:
+    d = _object(line)
+    return acars_result(json.dumps({**d, 'tail': d.get('aircraft')}), where) if d and 'aircraft' in d else None
 
 
 def watch_sondes(tmp: Path) -> list[tuple[str, str]]:
@@ -1100,6 +1186,35 @@ HFDL = (_band(', day and night', '8825 8834 8843 8885 8886 8894 8912 8921 8927 8
         _band(', mostly by day', '13264 13270 13276 13303 13312 13315 13321 13324 13342 13351'), _band(', mostly by day', '17901 17912 17916 17919 17922 17928 17934 17958 17967 17985'),
         _band(', mostly by day', '21928 21931 21934 21937 21949 21955 21982 21990 21997'))
 AUTO = 'Automatic is the standard setting of its makers.'
+# channels of the aircraft messages for each satellite, by speed, and where the satellite is. From the list of a listener
+# (thebaldgeek.github.io/L-Band.html). They change now and then, so a frequency of your own is possible
+AERO = (('25° E', {'600': (1545.12, 1545.13), '1200': (1545.125,), '10500': (1546.0125, 1546.0275)}),
+        ('54° W', {'600': (1545.025, 1545.03, 1545.035, 1545.04), '10500': (1546.055, 1546.07)}),
+        ('83° E', {'600': (1545.0768, 1545.0817, 1545.0868, 1545.1564, 1545.1615, 1545.1819), '10500': (1546.0361, 1546.086, 1546.1012, 1546.1167)}),
+        ('98° W', {'600': (1545.05, 1545.06, 1545.065, 1545.08, 1545.085, 1545.09, 1545.1, 1545.17, 1545.175), '1200': (1545.075,), '10500': (1546.005, 1546.02, 1546.0625, 1546.0775)}),
+        ('143.5° E', {'600': (1545.025, 1545.03, 1545.035, 1545.04, 1545.045, 1545.055, 1545.095, 1545.135, 1545.14, 1545.145, 1545.15, 1545.155, 1545.18, 1545.21), '1200': (1545.07,),
+                      '10500': (1546.005, 1546.035, 1546.055, 1546.07, 1546.085)}))
+
+
+def _own_aero(f: list[int]) -> tuple[str, ...]:
+    near = min((abs(mhz * 1e6 - f[0]), speed) for _, all_ in AERO for speed, channels in all_.items() for mhz in channels)
+    return str(f[0]), SPEEDS[near[1] if near[0] < 1000 else '600' if f[0] < 1546000000 else '10500'], 'own'
+
+
+SATELLITES = (
+    Output('Weather pictures (Meteor and MetOp)', (
+        ('137.9 MHz, Meteor', ('137900000', '1024000')), ('137.1 MHz, Meteor', ('137100000', '1024000')),
+        ('1700 MHz, Meteor, sharper, with a dish', ('1700000000', '2400000', 'meteor_hrpt')), ('1701.3 MHz, MetOp, sharper, with a dish', ('1701300000', '2560000', 'metop_ahrpt'))),
+           ((137.04, 137.16), (137.84, 137.96), (1698.8, 1702.6)), _satellites, read_satellite, options=(PASSES, SIGNAL, GAPS), finish=900),
+    Output('Which Orbcomm satellites pass', (('137.2 to 137.8 MHz, all channels', ('137500000',)),), ((137.2, 137.8),), _orbcomm, read_orbcomm, orbcomm_result),
+    Output('Safety messages for ships (Inmarsat-C)', (
+        ('1537.7 MHz, western Atlantic, satellite at 98° W', ('1537700000', 'inmarsat_std_c')), ('1541.45 MHz, eastern Atlantic, satellite at 54° W', ('1541450000', 'inmarsat_std_c')),
+        ('1537.1 MHz, Indian Ocean, satellite at 25° E', ('1537100000', 'inmarsat_std_c')), ('1541.45 MHz, Pacific, satellite at 143.5° E', ('1541450000', 'inmarsat_std_c'))),
+           ((1537, 1542),), _inmarsat, read_inmarsat, ship_result),
+    Output('Messages for aircraft (Inmarsat Aero)', tuple(('%.10g MHz, %s bit/s, satellite at %s' % (mhz, speed, place), ('%.0f' % (mhz * 1e6), SPEEDS[speed])) for place, all_ in AERO for speed, channels in all_.items() for mhz in channels),
+           ((1545, 1547),), _aero, read_inmarsat, aero_result, (SPEED,), Own(_own_aero, 2.5)),
+)
+
 TOOLS = {t.id: t for t in (
     Tool('webrx', 'Live receiver', 'OpenWebRX+', 'Listen live and see the signals move.', 'openwebrx', (), ()),
     Tool('rtl433', 'Sensors and remotes', 'rtl_433', 'Reads weather sensors, doorbells and other small devices.', 'rtl433', (
@@ -1119,13 +1234,9 @@ TOOLS = {t.id: t for t in (
          own=Own(_flag, 12.5), options=(PAGERS,), result=pager_result),
     Tool('sondes', 'Weather balloons', 'radiosonde_auto_rx', 'Finds weather balloons and follows them on a map.', 'radiosonde', (('400.05 to 406 MHz', ()),), ('radiosonde-auto-rx',), _sondes, read_sonde, 5000, watch_sondes,
          group='Weather balloons and satellites', spots=((400.05, 406),), own=Own(_mhz, 10, 5, 6, 'It then no longer searches, and misses balloons on other frequencies.')),
-    Tool('satellites', 'Weather satellites', 'SatDump', 'Receives pictures of the earth from the Meteor-M satellites. One passes over a few times a day, for about 10 minutes. '
-         'After that, the pictures show below.', 'satdump', (('137.9 MHz', ('--frequency', '137900000')), ('137.1 MHz', ('--frequency', '137100000'))),
-         ('satdump',), _satellites, read_satellite, group='Weather balloons and satellites', spots=((137.04, 137.16), (137.84, 137.96)), finish=300,
-         options=(PASSES, SIGNAL, GAPS)),
-    Tool('orbcomm', 'Orbcomm satellites', 'SatDump', 'Shows which Orbcomm satellites you hear, what place on earth each is above, and its channels. They carry short messages of trackers on '
-         'containers and machines. Those messages stay unreadable.', 'satdump', (('137.2 to 137.8 MHz, all channels', ('--frequency', '137500000')),),
-         ('satdump',), _orbcomm, read_orbcomm, group='Weather balloons and satellites', spots=((137.2, 137.8),), result=orbcomm_result),
+    Tool('satellites', 'Satellites', 'SatDump', 'Receives satellites. First choose the output that you want: pictures of the earth, which satellites pass, or messages for ships or '
+         'aircraft. Then you see the frequencies for it.', 'satdump', tuple(f for o in SATELLITES for f in o.freqs), ('satdump', 'rtl_sdr'), group='Weather balloons and satellites',
+         spots=tuple(x for o in SATELLITES for x in o.spots), options=tuple(x for o in SATELLITES for x in o.options), outputs=SATELLITES),
     Tool('meters', 'Water and heat meters', 'wmbusmeters', 'Reads the meters that it hears. You can give a meter a name, or the '
          'key that it needs.', 'wmbusmeters', (
              ('868.95 MHz', ('868625000', '-s')),
@@ -1230,8 +1341,14 @@ def checked_mhz(t: Tool, values: object) -> list[float]:
     return out
 
 
+def about_own(t: Tool) -> dict[str, Any] | None:
+    """What the page must know of a frequency of your own."""
+    return {**{k: getattr(t.own, k) for k in ('raster', 'most', 'width', 'hint', 'span')}, 'ranges': t.ranges()} if t.own else None
+
+
 def listens(t: Tool, c: dict[str, Any]) -> str:
     """What was chosen in the configuration c, for the page."""
+    t = t.at(c['freq'])
     if c['mhz'] and t.own and t.own.span:
         return '%.10g to %.10g MHz' % tuple(c['mhz'])
     if c['mhz']:
@@ -1241,6 +1358,7 @@ def listens(t: Tool, c: dict[str, Any]) -> str:
 
 def frequency(t: Tool, c: dict[str, Any]) -> tuple[str, ...]:
     """The arguments for what was chosen in the configuration c."""
+    t = t.at(c['freq'])
     if t.own and c['mhz']:
         return t.own.args([round(x * 1e6) for x in c['mhz']])
     return t.freqs[c['freq']][1] if t.freqs else ()
@@ -1454,6 +1572,7 @@ class Tools:
         self.procs: list[subprocess.Popen[str]] = []
         self.pictures = Pictures(data / 'pictures')
         self.now = ''                     # the folder in there that a tool fills now
+        self.allowed = 0.                 # seconds that it may take to finish that
         self.passes = 0                   # since it was started
         self.goes_on = False              # after a satellite has passed
         self.passed = False               # a satellite is gone: make its pictures, and then listen for the next one
@@ -1503,7 +1622,7 @@ class Tools:
         if dongle and dongle not in {d.serial for d in self.dongles.seen} | set(self.dongles.conf['dongles']):
             raise ValueError('This dongle is not known.')
         old = self.config(t)
-        mine = {'dongle': dongle, 'freq': n, 'mhz': checked_mhz(t, q['mhz']) if q.get('mhz') else [], 'options': checked_options(t, q.get('options'), old['chosen']),
+        mine = {'dongle': dongle, 'freq': n, 'mhz': checked_mhz(t.at(n), q['mhz']) if q.get('mhz') else [], 'options': checked_options(t, q.get('options'), old['chosen']),
                 'gain': checked_gain(q.get('gain'), old['gain'], q.get('sure'))}
         if t.id == 'meters':
             mine['meters'] = self.meters() if q.get('meters') is None else self.checked_meters(q['meters'], q.get('seen'))
@@ -1529,9 +1648,11 @@ class Tools:
         return SOUNDS[sound_kind(c['chosen'], frequency(t, c))] if t.live else ''
 
     def describe(self, t: Tool) -> dict[str, Any]:
+        now = t.at(self.config(t)['freq'])
         return {'id': t.id, 'title': t.title, 'program': t.program, 'what': t.what, 'flag': t.flag, 'freqs': [f[0] for f in t.freqs],
-                'port': t.port, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'results': bool(t.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': self.pictures.runs(self.now) if t.finish else None, 'waits': self.id == t.id and self.used != self.wanted(t),
-                'own': t.own and {'raster': t.own.raster, 'most': t.own.most, 'width': t.own.width, 'hint': t.own.hint, 'span': t.own.span, 'ranges': t.ranges()},
+                'port': t.port, 'group': t.group, 'spots': t.spots, 'sdrpp': t.sdrpp, 'installed': self.installed(t), 'advice': t.advice, 'results': bool(now.result), 'live': t.live, 'kind': self.kind if self.id == t.id else self.heard_as(t), 'pictures': (self.pictures.runs(self.now) or (None if not now.finish else [])) if now.finish or t.outputs else None, 'waits': self.id == t.id and self.used != self.wanted(t),
+                'own': about_own(now), 'outputs': [{'label': o.label, 'freqs': [i for i in range(len(t.freqs)) if t.outputs[t.output(i)] is o], 'options': [x.key for x in o.options], 'spots': o.spots,
+                                                    'own': about_own(replace(t, spots=o.spots, own=o.own))} for o in t.outputs],
                 'options': [{'key': o.key, 'label': o.label, 'hint': o.hint, 'choices': [c[:2] for c in o.choices]} for o in t.options], **self.config(t)}
 
     def say(self, text: str, found: Result | None = None) -> None:
@@ -1555,7 +1676,7 @@ class Tools:
             check_navigation(d, self.dongles.seen)
         if t.id == 'voice':
             check_voice(d, self.dongles.seen)
-        if t.id in ('satellites', 'orbcomm'):
+        if t.id == 'satellites':
             check_satellites(d, self.dongles.seen)
 
     def start(self, tool: str, stop_scan: bool) -> None:
@@ -1582,7 +1703,7 @@ class Tools:
             self.ending.clear()
             if self.holds:
                 self.scans.hold()
-            self.worker = threading.Thread(target=self.run, args=(t, d, s, frequency(t, c)), daemon=True)
+            self.worker = threading.Thread(target=self.run, args=(t.at(c['freq']), d, s, frequency(t, c)), daemon=True)
             self.worker.start()
 
     def finishing(self) -> bool:
@@ -1647,7 +1768,7 @@ class Tools:
                 self.say('This tool cannot put power on the aerial cable. It listens without.')
             command = t.command
             if t.finish:
-                self.goes_on, self.passes = s['passes'] == 'next', 0
+                self.goes_on, self.passes, self.allowed = s['passes'] == 'next', 0, t.finish
                 self.receive(lambda out: self.follow(t, command(d, self.still(t, d, s), freq, out), out, s))
             else:
                 self.follow(t, command(d, s, freq, tmp), tmp, s)
@@ -1887,7 +2008,7 @@ class Tools:
             for p in self.procs:
                 if p.poll() is None:
                     p.terminate()
-            limit = self.find(self.id).finish if self.now else 0
+            limit = self.allowed if self.now else 0
             mark, last = self.mark, self.procs[-1] if self.now and self.procs else None
         if w and wait:
             w.join(limit or 10)

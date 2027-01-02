@@ -104,6 +104,15 @@ def judge(key: str, value: object) -> dict[str, str]:
     return {'value': v, 'show': r.show(v), 'why': r.risk(v), 'best': r.best, 'bestShow': r.show(r.best), 'name': r.name}
 
 
+def listed() -> list[tuple[str, str, str]]:
+    """Number, product and serial of each dongle. rtl_test lists them before it refuses a name that does not exist. It does not disturb a scan."""
+    try:
+        r = subprocess.run(['rtl_test', '-d', 'no-such-dongle'], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return re.findall(r'^\s*(\d+):\s+(.*?), SN: ?(.*)$', r.stdout + r.stderr, re.M)
+
+
 class Dongles:
     """conf is the app's settings dict; write saves it."""
 
@@ -122,13 +131,7 @@ class Dongles:
         self.older: Callable[[int], list[Any]] = lambda days: []      # the output files that are older
 
     def look(self) -> list[Dongle]:
-        """rtl_test lists every dongle before it refuses a name that does not exist. It does not disturb a scan."""
-        try:
-            r = subprocess.run(['rtl_test', '-d', 'no-such-dongle'], capture_output=True, text=True, timeout=15)
-        except (OSError, subprocess.TimeoutExpired):
-            self.seen = []
-            return self.seen
-        found = re.findall(r'^\s*(\d+):\s+(.*?), SN: ?(.*)$', r.stdout + r.stderr, re.M)
+        found = listed()
         serials = [s.strip() for _, _, s in found]
         self.seen = [Dongle(int(i), s + (' (%d)' % (serials[:n].count(s) + 1) if s in serials[:n] else ''), p.strip(), serials.count(s) > 1,
                             as_index(s) not in (-1, int(i)) and as_index(s) < len(found))

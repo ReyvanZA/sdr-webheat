@@ -87,7 +87,7 @@ dialog{background:#1a1a28;color:#eee;border:1px solid #55557a;border-radius:12px
 <p class="err" id="wwhy" role="alert"></p><p id="wwhat"></p><p class="soft" id="wsd"></p>
 <section id="wconf" aria-labelledby="wch"><h3 id="wch">Configuration</h3>
 <div id="cno" class="card" style="border-color:#ffb86b" hidden><span>To install it, run this on the computer that runs SDR WebHeat:</span><code id="cc"></code><div class="bar"><button id="ccopy">Copy the command</button><button id="cagain">Check again</button></div></div>
-<div id="wcols"><div id="wform"><div class="two"><label class="f">Frequency<select id="cf"></select></label><label class="f" id="cob"><span id="cobn"></span><input id="co" inputmode="decimal" autocomplete="off"><span class="soft" id="coh"></span></label><label class="f">Dongle<select id="cd"></select></label><label class="f">Gain<select id="cg"></select><span class="soft" id="cgh"></span></label></div><div class="two" id="copts"></div>
+<div id="wcols"><div id="wform"><div class="two"><label class="f" id="cub">Output<select id="cu"></select></label><label class="f">Frequency<select id="cf"></select></label><label class="f" id="cob"><span id="cobn"></span><input id="co" inputmode="decimal" autocomplete="off"><span class="soft" id="coh"></span></label><label class="f">Dongle<select id="cd"></select></label><label class="f">Gain<select id="cg"></select><span class="soft" id="cgh"></span></label></div><div class="two" id="copts"></div>
 <div id="cmb" style="display:grid;gap:10px" hidden><strong>Meters with a name or a key</strong><span class="soft">Optional. The number has 8 digits: it is printed on the meter, and it is in the log. Some meters encrypt their readings. You then need the key from your supplier.</span><div id="cml" style="display:grid;gap:12px"></div><div class="bar"><button id="cmadd">Add a meter</button></div></div>
 <p class="err" role="alert"></p><div class="bar"><button id="csave">Save</button><span class="soft" id="csay" role="status"></span></div></div>
 <div id="wsug"><h3>Suggestions</h3><label class="f" id="wsb">From this scan<select id="ws"></select></label><p class="soft" id="wsn"></p><ul id="wlist"></ul></div></div></section>
@@ -387,7 +387,7 @@ function likely(q) {   // by frequency only, so "may fit" and never "is"
   const r = [q.lo, q.hi], uses = S.plan.filter(b => q.peak ? b[1] <= q.peak && q.peak <= b[2] : meet(r, [b[1], b[2]])).sort((a, b) => a[2] - a[1] - b[2] + b[1]), c = clock({kind: A.steady ? 'always' : '', lo: q.lo, hi: q.hi, mhz: q.peak || (q.lo + q.hi) / 2});
   $('ause').textContent = (uses.length ? 'This part of the spectrum is mostly used for: ' + uses.map(b => b[0]).join(', ') + '.' : 'No known use in the list of bands.') + (c ? ' It is at a multiple of a common clock, so it can also be ' + c.replace('maybe ', '') + '.' : '');
   const fits = T ? T.tools.filter(t => t.spots.some(x => meet(x, r))) : []; $('alt').textContent = !T ? 'Loading the tools.' : fits.length ? 'These tools may fit. This looks at the frequency only: a scan holds no sound or data, so only a tool can show what it is.' : 'No decoder in the list of tools for this frequency.';
-  $('atools').replaceChildren(...fits.map(t => { const b = el('button', t.title + (t.installed ? '' : ' (not installed)')); b.setAttribute('aria-label', 'Open ' + t.title); b.onclick = () => openTool(t.id); return b; }));
+  $('atools').replaceChildren(...fits.map(t => { const b = el('button', t.title + (t.installed ? '' : ' (not installed)')); b.setAttribute('aria-label', 'Open ' + t.title); b.onclick = () => openTool(t.id, [r]); return b; }));
 }
 function dayChart(d) {
   const air = measure === 'air', seen = d.filter(x => x.s), W = Math.max(680, $('agr').clientWidth), H = 260, L = 44, B = 28, T0 = 10, w = (W - L) / d.length, bar = Math.min(48, Math.max(3, w - 2));
@@ -449,7 +449,7 @@ function whatCell(k) {   // what it is, and how to listen to it
   add('Mode', h.mode + '. '); d.lastChild.append(el('b', 'Bandwidth: '), h.width + '.'); for (const t of toolsFor(k)) { const text = t.id === 'webrx' ? h.live : t.id === 'scanner' ? h.scan : h.tool; add(t.title, text || 'Nothing else to set.'); } if (h.other) add('To receive it', h.other); return d;
 }
 function toolCell(k) {
-  const d = el('div', undefined, 'bar'), l = toolsFor(k); for (const t of l) { const b = el('button', t.title); b.setAttribute('aria-label', 'Open ' + t.title); b.onclick = () => openTool(t.id); d.append(b); if (!t.installed) d.append(el('span', 'Not installed', 'no')); }
+  const d = el('div', undefined, 'bar'), l = toolsFor(k); for (const t of l) { const b = el('button', t.title); b.setAttribute('aria-label', 'Open ' + t.title); b.onclick = () => openTool(t.id, k.at); d.append(b); if (!t.installed) d.append(el('span', 'Not installed', 'no')); }
   for (const [name, kind, url] of k.links) { const a = el('a', name + ' \u2197', 'ext'); a.append(el('small', kind)); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('aria-label', name + ', ' + kind + ', opens its own site in a new tab'); d.append(a); }
   if (!l.length && !k.links.length) d.append(el('span', 'None', 'soft')); return d;
 }
@@ -628,7 +628,7 @@ let ran = []; try { ran = JSON.parse(sessionStorage.getItem('ran') || '[]'); } c
 const at = () => page() === 'tool' ? location.hash.slice(6) : '', toolOf = id => T && T.tools.find(t => t.id === id);
 function keepRan(list) { ran = list; try { sessionStorage.setItem('ran', JSON.stringify(ran)); } catch (e) {} }
 const base = () => S.parts.find(m => m.name === from) || S.maps.find(m => m.name === from) || chosen();
-const meet = (a, b) => a[0] < b[1] && a[1] > b[0], numbers = text => text.includes(' to ') ? [] : (text.match(/\d+(\.\d+)?/g) || []).map(Number).filter(n => n > 24);   // the frequencies in a choice of the list
+const meet = (a, b) => a[0] < b[1] && a[1] > b[0], numbers = text => text.includes(' to ') ? [] : (text.replace(/[\d.]+(\u00b0| bit\/s)/g, '').match(/\d+(\.\d+)?/g) || []).map(Number).filter(n => n > 24);   // the frequencies in a choice of the list
 const some = l => l.slice(0, 3).map(span).join(', ') + (l.length > 3 ? ' and more' : '');
 function fit(t, m) {   // null, or why the tool fits: a signal on its frequencies counts for more than the range alone
   if (!t.spots.length) return {rank: 0, text: 'Fits every scan'};
@@ -658,11 +658,12 @@ function menu() {   // a tab with the name of a tool. Its list has the tools tha
   $('tdrop').replaceChildren(...mine.map(x => { const e = el('button', toolOf(x).title); if (x === T.running) e.append(el('span', 'Running', 'yes')); if (x === at()) e.setAttribute('aria-current', 'page'); e.onclick = () => { $('tdrop').hidePopover(); openTool(x); }; return e; }));
 }
 $('tdrop').addEventListener('beforetoggle', e => { if (e.newState !== 'open') return; const b = $('tmenu').getBoundingClientRect(), d = $('tdrop'); d.style.minWidth = b.width + 'px'; d.style.top = b.bottom + 4 + 'px'; d.style.left = Math.max(8, Math.min(b.left, innerWidth - Math.max(b.width, 290) - 8)) + 'px'; });
-async function openTool(id) {   // the fields hold one tool, so ask before another one takes them
-  if (dirty && form !== id) { if (await ask('Leave without saving?', ['You changed the configuration of ' + toolOf(form).title + '.'], 'Leave without saving', 'Go back') !== 'yes') { go('tool=' + form); return; } dirty = false; } go('tool=' + id);
+let wish = {};   // the frequencies that the next tool page is opened for
+async function openTool(id, at) {   // the fields hold one tool, so ask before another one takes them
+  if (dirty && form !== id) { if (await ask('Leave without saving?', ['You changed the configuration of ' + toolOf(form).title + '.'], 'Leave without saving', 'Go back') !== 'yes') { go('tool=' + form); return; } dirty = false; } wish = {id, at}; go('tool=' + id);
 }
 function card({t, f}) {
-  const c = el('section', undefined, 'card' + (t.id === T.running ? ' on' : '') + (f && f.rank ? ' fit' : '')), b = el('div', undefined, 'bar'), o = el('button', 'Open'); o.setAttribute('aria-label', 'Open ' + t.title); o.onclick = () => openTool(t.id); b.append(o);
+  const c = el('section', undefined, 'card' + (t.id === T.running ? ' on' : '') + (f && f.rank ? ' fit' : '')), b = el('div', undefined, 'bar'), o = el('button', 'Open'); o.setAttribute('aria-label', 'Open ' + t.title); o.onclick = () => openTool(t.id, focusOn && [focusOn.range]); b.append(o);
   c.append(el('h4', t.title), el('span', [...(t.program === t.title ? [] : [t.program]), ...(t.listens ? [t.listens] : [])].join(', '), 'soft'), el('p', t.what)); if (f) c.append(el('span', f.text, f.rank ? 'fits' : 'soft')); if (f && f.off) c.append(el('span', 'It is set to a frequency outside this range. Open it to change that.', 'no'));
   c.append(el('span', t.id === T.running ? 'Running now' : t.installed ? '\u2713 Installed' : '\u2296 Not installed', t.installed ? 'yes' : 'no'), b); return c;
 }
@@ -688,7 +689,7 @@ function drawTool() {
   const st = on && T.finishing ? 'Making the pictures' : on ? 'Running' + (t.listens ? '' : ' now') : ''; if ($('wst').textContent !== st) $('wst').textContent = st;
   $('wgo').textContent = on ? 'Stop' : 'Start'; const off = S.daily && (S.paused || S.held); $('wres').hidden = $('wresh').hidden = !off; const so = !off ? '' : S.held ? T.running && !on ? 'The daily scan waits for another tool: ' + toolOf(T.running).title + '. Resume scan ends that tool and goes on with the daily scan.' : 'The daily scan waits for the tool. Stop ends only the tool. Resume scan ends the tool and goes on with the daily scan.' : 'The daily scan is stopped for today. Resume scan goes on with it now. Tomorrow it starts by itself.'; if ($('wresh').textContent !== so) $('wresh').textContent = so; $('wres').disabled = busy || on && T.finishing; $('wgo').disabled = !t.installed || busy || on && T.finishing; $('wclose').disabled = busy || on && T.finishing; $('wwhy').textContent = refused.id === t.id ? refused.why : '';
   $('cno').hidden = t.installed; $('cc').textContent = 'curl -fsSL ' + REPO + ' | sudo bash -s -- --with-' + t.flag; $('wcols').hidden = web; $('wconf').hidden = web && t.installed;
-  if (form !== t.id || !dirty && saved !== settingsOf(t)) fillTool(t); const later = on && t.waits; $('csave').textContent = on ? 'Apply' : 'Save'; $('csave').disabled = busy || on && (T.finishing || !dirty && !later);
+  if (form !== t.id || !dirty && saved !== settingsOf(t)) fillTool(t); openedFor(t); const later = on && t.waits; $('csave').textContent = on ? 'Apply' : 'Save'; $('csave').disabled = busy || on && (T.finishing || !dirty && !later);
   $('csay').textContent = dirty ? on ? 'Changed. Apply saves it and starts the tool again.' : 'Changed. Start also saves it.' : later ? 'Saved, but not in use yet. Apply starts the tool again.' : told.id !== t.id ? '' : on ? 'Applied.' : 'Saved.'; suggestions(t);
   drawHow(t); drawResults(t); drawPictures(t, on); drawRadio();
   $('lp').hidden = !on || !(t.port || web); $('lp').textContent = web ? 'Open the live receiver' : 'Open the map'; $('ls').disabled = !lines.length; const box = $('log'), end = box.scrollHeight - box.scrollTop - box.clientHeight < 40, key = t.id + (lines.length ? lines.at(-1)[0] : '');
@@ -734,11 +735,19 @@ function meterRow(m) {   // the page never gets a key back, only whether there i
 }
 $('cmadd').onclick = () => { const r = meterRow(); $('cml').append(r); r.querySelector('input').focus(); };
 const settingsOf = t => JSON.stringify([t.dongle, t.freq, t.mhz, t.gain, t.chosen, t.meters]);
+const outputOf = t => t.outputs[+$('cu').value], ownOf = t => t.outputs.length ? outputOf(t).own : t.own;
+function fillFreqs(t) {   // the frequencies and settings of the chosen output
+  const o = outputOf(t), own = ownOf(t); $('cf').replaceChildren(...t.freqs.flatMap((f, i) => !o || o.freqs.includes(i) ? [new Option(f, i)] : []), ...(own ? [new Option(own.span ? 'Own range' : 'Own frequency', 'own')] : []));
+  $('co').value = ''; $('cob').hidden = true; $('cobn').textContent = own?.span ? 'Own range (MHz), such as 118 to 137' : 'Own frequency (MHz)';
+  $('coh').textContent = own ? 'Between ' + own.ranges.map(s => s[0] + ' and ' + s[1]).join(', or ') + '.' + (own.span ? ' At most ' + own.width + ' MHz wide.' : own.most > 1 ? ' At most ' + own.most + ', with ; between them, and at most ' + own.width + ' MHz apart.' : '') + (own.hint ? ' ' + own.hint : '') : '';
+  const l = [...$('copts').children]; for (const x of l) x.hidden = !!o && !o.options.includes(x.querySelector('select').dataset.o); $('copts').hidden = l.every(x => x.hidden);
+}
+$('cu').oninput = () => fillFreqs(toolOf(form));
 function fillTool(t) {   // the saved settings
   form = t.id; saved = settingsOf(t); filled = ''; dirty = false; $('wform').querySelector('.err').textContent = '';
-  $('cf').replaceChildren(...t.freqs.map((f, i) => new Option(f, i)), ...(t.own ? [new Option(t.own.span ? 'Own range' : 'Own frequency', 'own')] : [])); $('cf').value = t.mhz.length ? 'own' : t.freq; $('co').value = t.mhz.join(t.own?.span ? ' to ' : '; '); $('cobn').textContent = t.own?.span ? 'Own range (MHz), such as 118 to 137' : 'Own frequency (MHz)'; $('cob').hidden = !t.mhz.length;
-  $('coh').textContent = t.own ? 'Between ' + t.own.ranges.map(s => s[0] + ' and ' + s[1]).join(', or ') + '.' + (t.own.span ? ' At most ' + t.own.width + ' MHz wide.' : t.own.most > 1 ? ' At most ' + t.own.most + ', with ; between them, and at most ' + t.own.width + ' MHz apart.' : '') + (t.own.hint ? ' ' + t.own.hint : '') : '';
-  $('copts').hidden = !t.options.length; $('copts').replaceChildren(...t.options.map(o => { const l = el('label', o.label, 'f'), s = el('select'); s.dataset.o = o.key; s.append(...o.choices.map(([v, x]) => new Option(x, v))); s.value = t.chosen[o.key]; l.append(s); if (o.hint) l.append(el('span', o.hint, 'soft')); return l; }));
+  const out = t.outputs.findIndex(o => o.freqs.includes(t.freq)); $('cub').hidden = out < 0; $('cu').replaceChildren(...t.outputs.map((o, i) => new Option(o.label, i))); $('cu').value = out;
+  $('copts').replaceChildren(...t.options.map(o => { const l = el('label', o.label, 'f'), s = el('select'); s.dataset.o = o.key; s.append(...o.choices.map(([v, x]) => new Option(x, v))); s.value = t.chosen[o.key]; l.append(s); if (o.hint) l.append(el('span', o.hint, 'soft')); return l; }));
+  fillFreqs(t); $('cf').value = t.mhz.length ? 'own' : t.freq; $('co').value = t.mhz.join(t.own?.span ? ' to ' : '; '); $('cob').hidden = !t.mhz.length;
   $('cmb').hidden = t.id !== 'meters'; cseen = (t.meters || []).map(m => m.id); $('cml').replaceChildren(...(t.meters || []).map(meterRow)); if (t.id === 'meters' && !t.meters.length) $('cml').append(meterRow());
   if (t.id !== 'webrx') fillDongles(t);
 }
@@ -752,11 +761,11 @@ function gainNote() {   // what "As in Settings" means, and a caution for a high
   $('cgh').textContent = v === '' ? 'Now ' + d.values.gain.show + '.' : +v > 40 ? 'Caution. Strong signals nearby can overload the dongle.' : 'Only for this tool.';
 }
 function readTool() {   // a comma can be a decimal sign: 466,075
-  const own = $('cf').value === 'own', mhz = own ? (toolOf(form).own?.span ? $('co').value.replace(/from|to|mhz\.?|[-\u2013\u2014]/gi, ' ').trim() : $('co').value).split(/[;\s]+|,\s+/).flatMap(x => x.includes('.') ? x.split(',') : x.replace(',', '.')).filter(Boolean).map(Number) : []; if (own && !mhz.length) return null;
-  const was = toolOf(form); return {id: form, dongle: filled ? $('cd').value : was.dongle, freq: own ? was.freq : +$('cf').value, mhz, gain: filled ? $('cg').value : was.gain, options: Object.fromEntries([...$('copts').querySelectorAll('select')].map(s => [s.dataset.o, s.value])), ...(form === 'meters' ? {meters: [...$('cml').children].map(r => r.read()).filter(Boolean), seen: cseen} : {})};
+  const own = $('cf').value === 'own', mhz = own ? (ownOf(toolOf(form))?.span ? $('co').value.replace(/from|to|mhz\.?|[-\u2013\u2014]/gi, ' ').trim() : $('co').value).split(/[;\s]+|,\s+/).flatMap(x => x.includes('.') ? x.split(',') : x.replace(',', '.')).filter(Boolean).map(Number) : []; if (own && !mhz.length) return null;
+  const was = toolOf(form); return {id: form, dongle: filled ? $('cd').value : was.dongle, freq: own ? outputOf(was)?.freqs[0] ?? was.freq : +$('cf').value, mhz, gain: filled ? $('cg').value : was.gain, options: Object.fromEntries([...$('copts').querySelectorAll('select')].map(s => [s.dataset.o, s.value])), ...(form === 'meters' ? {meters: [...$('cml').children].map(r => r.read()).filter(Boolean), seen: cseen} : {})};
 }
 async function saveTool(sure = []) {
-  const q = readTool(), id = form, err = $('wform').querySelector('.err'); if (!q) { err.textContent = toolOf(id).own.span ? 'Fill in a range in MHz, such as 118 to 137.' : 'Fill in a frequency in MHz.'; $('co').focus(); return false; } const r = await act('tool/config', {...q, sure}, $('wform'));
+  const q = readTool(), id = form, err = $('wform').querySelector('.err'); if (!q) { err.textContent = ownOf(toolOf(id)).span ? 'Fill in a range in MHz, such as 118 to 137.' : 'Fill in a frequency in MHz.'; $('co').focus(); return false; } const r = await act('tool/config', {...q, sure}, $('wform'));
   if (r.risks) { err.textContent = ''; const x = r.risks.gain; return await ask('Are you sure?', [x.name + ': ' + x.show, x.why, 'Recommended: ' + x.bestShow], 'Go back', 'Yes, use mine anyway', true) === 'no' && saveTool(['gain']); }
   if (r.error) return false; err.textContent = ''; T.tools = r.tools; told = {id}; if (at() === id) { fillTool(toolOf(id)); drawTool(); } return true;
 }
@@ -768,9 +777,10 @@ function toolScans(t) { return !t ? [] : [...S.maps, ...S.parts.filter(p => !S.m
 function toolScan(t) { const l = toolScans(t), b = base(), is = n => l.find(m => m.name === n); return t && is(scanOf[t.id]) || b && is(b.name) || l[0]; }
 const strong = s => s.db.toFixed(0) + ' dB above normal, ' + (s.kind === 'always' ? 'always there' : s.times === 1 ? 'seen once' : 'seen ' + s.times + ' times');
 function suggest(t, m) {   // from the signals on its frequencies: a choice of the list where one fits, or else a frequency of your own
+  if (t.outputs.length) return t.outputs.flatMap((o, out) => suggest({...t, ...o, outputs: [], freqs: o.freqs.map(i => t.freqs[i]), only: o.freqs.length === 1}, m).map(x => ({...x, title: o.label + ': ' + x.title, set: x.set && {out, ...x.set, ...('freq' in x.set ? {freq: o.freqs[x.set.freq]} : {})}}))).sort((a, b) => b.worth - a.worth).slice(0, 6);
   const fm = t.group === 'Broadcast' || t.id === 'navigation', worth = s => (focusOn && meet([s.lo, s.hi], focusOn.range) ? 1e4 : 0) - (s.kind === 'always' && !fm ? 1e3 : 0) + s.db;   // most tools listen for signals that come and go. FM stations and navigation beacons never stop
   const all = sig.signals.filter(s => !clock(s) && t.spots.some(r => meet([s.lo, s.hi], r))).sort((a, b) => worth(b) - worth(a)), list = t.freqs.map(numbers), room = t.own ? t.own.raster / 2000 : .02, hit = new Map(), rest = [];
-  if (!all.length) return []; if (t.freqs.length < 2 && !t.own) return all.slice(0, 3).map(s => ({title: s.mhz.toFixed(2) + ' MHz', why: 'Signal seen: ' + strong(s) + '. The tool already listens here.'}));
+  if (!all.length) return []; if (t.freqs.length < 2 && !t.own) return all.slice(0, t.only ? 1 : 3).map(s => ({title: s.mhz.toFixed(2) + ' MHz', why: 'Signal seen: ' + strong(s) + (t.only ? '.' : '. The tool already listens here.'), ...(t.only && {set: {freq: 0}}), worth: worth(s)}));
   const spans = t.freqs.map(x => x.match(/^([\d.]+) to ([\d.]+) MHz/)); if (spans.every(Boolean)) return spans.map((r, i) => ({i, got: all.filter(s => meet([s.lo, s.hi], [+r[1], +r[2]]))})).filter(x => x.got.length).sort((a, b) => worth(b.got[0]) - worth(a.got[0]) || a.i - b.i).map(({i, got}) => ({title: t.freqs[i], why: (got.length === 1 ? 'Signal' : got.length + ' signals') + ' seen there. Strongest at ' + got[0].mhz.toFixed(3) + ' MHz: ' + strong(got[0]) + '.', set: {freq: i}}));   // a choice is a whole range
   const step = m.step || 1e3, vague = [];   // vague: the steps are too large to tell which of the listed frequencies it is
   for (const s of all) { const [f, g] = [...new Set(list.flat())].filter(f => s.lo - room <= f && f <= s.hi + room).sort((a, b) => Math.abs(a - s.mhz) - Math.abs(b - s.mhz)); if (f === undefined) rest.push(s); else if (g !== undefined && Math.abs(f - g) * 1e3 < step - .01) vague.push(s); else if (!hit.has(f)) hit.set(f, s); }
@@ -783,7 +793,7 @@ function suggest(t, m) {   // from the signals on its frequencies: a choice of t
     if (t.own.most === 1) for (const [f, s] of [...own].slice(0, 5)) out.push({title: f + ' MHz', why: 'Signal seen: ' + strong(s) + '.', set: {mhz: [f]}, worth: worth(s)});
     else if (own.size) { const mine = []; for (const [f] of [...own, ...hit].sort((a, b) => worth(b[1]) - worth(a[1]))) if (mine.length < t.own.most && Math.max(f, ...mine) - Math.min(f, ...mine) <= t.own.width) mine.push(f); mine.sort((a, b) => a - b); out.push({title: mine.join(', ') + ' MHz', why: 'Signals seen on ' + (mine.length === 1 ? 'this frequency.' : 'all of these.') + (t.own.hint ? ' ' + t.own.hint : ''), set: {mhz: mine}, worth: worth([...own.values()][0])}); }
   }
-  if (!out.length) out.push({title: 'Signals near ' + all.slice(0, 3).map(s => s.mhz.toFixed(2)).join(', ') + ' MHz', why: 'They are too wide for this tool, or not on a frequency that it knows.'});
+  if (!out.length) out.push({title: 'Signals near ' + all.slice(0, 3).map(s => s.mhz.toFixed(2)).join(', ') + ' MHz', why: 'They are too wide for this tool, or not on a frequency that it knows.', worth: -1e9});
   return out.sort((a, b) => b.worth - a.worth).slice(0, 6);
 }
 function suggestions(t) {
@@ -791,12 +801,19 @@ function suggestions(t) {
   const names = JSON.stringify([t.id, l.map(x => [x.name, x.title])]); if ($('ws').dataset.sign !== names) { $('ws').dataset.sign = names; $('ws').replaceChildren(...l.map(x => new Option(x.title + (x.step ? ', ' + x.step + ' kHz steps' : '') + (x.comment ? '. ' + x.comment : ''), x.name))); } if (m) $('ws').value = m.name; $('wsb').hidden = !l.length;
   $('wsn').textContent = !m ? 'No scan covers the frequencies of this tool yet: ' + t.spots.map(span).join(', ') + '. Make one with Scan now to get a suggestion.' : !ready ? 'Loading' : !found.length ? sig.sweeps ? 'No signals on the frequencies of this tool in this scan. A scan can miss short messages, so the tool may still hear some.' : 'This scan has no list of signals.' : found.some(x => x.set) ? 'A signal may fit. Several kinds of signals can share a frequency.' : '';
   const name = (k, v) => k === 'gain' ? 'Gain: ' + (v === 'auto' ? 'automatic' : v + ' dB') : (o => o.label + ': ' + o.choices.find(c => c[0] === v)[1])(t.options.find(o => o.key === k)), rows = [...found, ...t.advice.map(([k, v, why]) => ({title: name(k, v), why, set: {[k]: v}}))], q = readTool();
-  const now = ([k, v]) => k === 'freq' ? $('cf').value === String(v) : k === 'mhz' ? $('cf').value === 'own' && !!q && [...q.mhz].sort((a, b) => a - b).join() === v.join() : k === 'gain' ? $('cg').value === v : $('copts').querySelector('[data-o=' + k + ']').value === v;
+  const now = ([k, v]) => k === 'out' ? $('cu').value === String(v) : k === 'freq' ? $('cf').value === String(v) : k === 'mhz' ? $('cf').value === 'own' && !!q && [...q.mhz].sort((a, b) => a - b).join() === v.join() : k === 'gain' ? $('cg').value === v : $('copts').querySelector('[data-o=' + k + ']').value === v;
   const view = rows.map(x => ({...x, on: !!x.set && Object.entries(x.set).every(now)})), sign = JSON.stringify([t.id, view, !!filled]); if ($('wlist').dataset.sign === sign) return; $('wlist').dataset.sign = sign;
   $('wlist').replaceChildren(...view.map(x => { const i = el('li'), s = el('span'); s.append(el('strong', x.title), el('span', x.why, 'soft')); i.append(s); if (x.set) { const b = el('button', x.on ? 'Chosen' : 'Use'); b.disabled = x.on || !filled; b.setAttribute('aria-label', b.textContent + ' ' + x.title); b.onclick = () => useIt(x.set); i.append(b); } return i; }));
 }
+function openedFor(t) {   // from a signal: the output and the frequency that belong to it, unless it is already set to one
+  const at = wish.id === t.id && wish.at; wish = {}; if (!at || !t.outputs.length) return;
+  const away = l => Math.min(...l.flatMap(v => at.map(([a, b]) => Math.max(a - v, v - b, 0)))), out = t.outputs.findIndex(o => o.spots.some(x => at.some(y => meet(x, y) || y[0] === y[1] && x[0] <= y[0] && y[0] <= x[1]))), o = t.outputs[out], q = readTool(); if (!o) return;
+  const far = i => t.freqs[i].includes(' to ') ? 0 : away(numbers(t.freqs[i])); if (q && o.freqs.includes(q.freq) && !(q.mhz.length ? away(q.mhz) : far(q.freq))) return;
+  const [a, b] = at[0], middle = (a + b) / 2, narrow = at.length === 1 && b - a < .1, by = i => narrow ? Math.abs(middle - (numbers(t.freqs[i])[0] ?? middle)) : far(i), freq = o.freqs.reduce((x, y) => by(y) < by(x) ? y : x);
+  useIt({out, ...(o.own && narrow && far(freq) > .003 ? {mhz: [+(Math.round(middle * 1e3 / o.own.raster) * o.own.raster / 1e3).toFixed(5)]} : {freq})});   // no channel of the list is near: a frequency of your own
+}
 function useIt(set) {   // fills in the field. Save or Start keeps it
-  for (const [k, v] of Object.entries(set)) { if (k === 'mhz') { $('cf').value = 'own'; $('co').value = v.join('; '); } else (k === 'freq' ? $('cf') : k === 'gain' ? $('cg') : $('copts').querySelector('[data-o=' + k + ']')).value = v; }
+  for (const [k, v] of Object.entries(set)) { if (k === 'out') { $('cu').value = v; fillFreqs(toolOf(form)); } else if (k === 'mhz') { $('cf').value = 'own'; $('co').value = v.join('; '); } else (k === 'freq' ? $('cf') : k === 'gain' ? $('cg') : $('copts').querySelector('[data-o=' + k + ']')).value = v; }
   $('wform').dispatchEvent(new Event('input'));
 }
 $('ws').onchange = () => { scanOf[form] = $('ws').value; drawTool(); heard(); };

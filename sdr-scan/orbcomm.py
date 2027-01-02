@@ -61,6 +61,12 @@ class Sky:
         return {'satellite': number, 'lat': float(m[3]), 'lon': float(m[2]), 'km': round(float(m[4])), 'mhz': on}
 
 
+def alone() -> dict[str, str]:
+    """SatDump first gets the orbits of all satellites from a website, and would wait forever when that does not answer. They are of no use here, so it gives up at once."""
+    nobody = 'http://127.0.0.1:9'
+    return {**os.environ, 'http_proxy': nobody, 'https_proxy': nobody, 'no_proxy': ''}
+
+
 def work(pid: int) -> float:
     """Seconds of processor time that a program used."""
     x = Path('/proc/%d/stat' % pid).read_text().rpartition(')')[2].split()
@@ -90,7 +96,7 @@ def guard(p: subprocess.Popen[str]) -> None:
             before, since = now, time.monotonic()
 
 
-def end(p: subprocess.Popen[str]) -> None:
+def end(p: subprocess.Popen[Any]) -> None:
     """Friendly first: then it takes the power off the aerial cable."""
     p.terminate()
     try:
@@ -108,7 +114,7 @@ def main(folder: str, options: list[str]) -> int:
     signal.signal(signal.SIGTERM, stop)
     (Path(folder) / (PIPELINE + '_plotter.frm')).symlink_to('/dev/null')      # it keeps all that it receives, up to 100 MB or more a day
     sky = Sky()
-    with subprocess.Popen(['satdump', 'live', PIPELINE, folder, *options], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace') as p:
+    with subprocess.Popen(['satdump', 'live', PIPELINE, folder, *options], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', env=alone()) as p:
         try:
             threading.Thread(target=guard, args=(p,), daemon=True).start()
             assert p.stdout

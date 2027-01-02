@@ -36,7 +36,10 @@ New requests go here first. They are planned at the start of the next round.
 | Choose the interval for Scan now, and show how long one pass takes | Built, waits for the owner |
 | Weather satellites with SatDump. You do the setup and choose when it runs. The pictures are on the page, to download | Built, waits for the owner |
 | Leave SatDump on: make the pictures after each pass, and listen for the next one | Built, waits for the owner |
-| Orbcomm satellites with SatDump, as a tool of its own that the signal index names: which satellite you hear, where it is, and its channels | Built, waits for the owner |
+| Orbcomm satellites with SatDump: which satellite you hear, where it is, and its channels | Built, waits for the owner |
+| Every signal of the signal index that linked to the website of SatDump opens SatDump in the app: messages for ships and aircraft from Inmarsat satellites, and weather satellites on 1.7 GHz | Built, waits for the owner |
+| SatDump is one tool. First choose the output, then the list shows only the frequencies of that output | Built, waits for the owner |
+| When you open SatDump from a signal, the output and frequency of that signal are filled in, and you can change them there | Built, waits for the owner |
 | Analyse one band or signal: Analyse on the map, and an Analysis page that is always in the menu, with the time on air and the strength per 15 or 30 minutes, 1, 3 or 6 hours | Built, waits for the owner |
 | Keep the map page as you left it when you go to another page and back: the map, the selected band or signal, and the place in the picture | Built, waits for the owner |
 | Choose a previous scan on the Analysis page, and then one of its bands | Built, waits for the owner |

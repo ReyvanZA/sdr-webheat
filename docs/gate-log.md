@@ -72,3 +72,5 @@
 | 2027-01-01 | Acceptance tester | Voice scanner: on a locked frequency, a call after a silence started with a loud bang |
 | 2027-01-01 | Reviewer | Orbcomm satellites: a channel that a satellite had left stayed in its list until the end of the pass |
 | 2027-01-01 | Reviewer | Meters on 169 MHz: with very large scan steps, a pager on 169.65 MHz could have been suggested as a meter. That change to the suggestions was taken out |
+| 2027-01-02 | Own test with the real SatDump | Inmarsat: SatDump read nothing when the dongle was 500 Hz off, which is normal for a dongle at these frequencies. The app now looks for the signal first |
+| 2027-01-02 | Tests | SatDump as one tool: the time to finish the pictures was lost after Stop, so the pictures were cut off |

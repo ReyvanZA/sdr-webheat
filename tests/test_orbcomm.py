@@ -14,6 +14,7 @@ import known  # noqa: E402
 import orbcomm  # noqa: E402
 import tools  # noqa: E402
 
+ORBCOMM = {'id': 'satellites', 'freq': 4}
 LINE = 'Satellite FM114: above 45.0° N, 116.0° W, 715 km high, heard on '
 
 
@@ -31,17 +32,22 @@ def place(number=114, lon=-116.0, lat=45.0, km=715.3):
 
 
 def log(a):
-    return [x[2] for x in a.ask('tool?after=0&of=orbcomm')[1]['log']]
+    return [x[2] for x in a.ask('tool?after=0&of=satellites')[1]['log']]
+
+
+def start(a):
+    assert a.ask('tool/config', ORBCOMM)[0] == 200
+    return a.ask('tool/start', {'id': 'satellites'})
 
 
 class OnThePage(unittest.TestCase):
     def test_a_satellite_shows_with_its_place_and_channels(self):
         with App() as a:
-            self.assertEqual(a.ask('tool/start', {'id': 'orbcomm'})[0], 200)
+            self.assertEqual(start(a)[0], 200)
             a.until(lambda: LINE + '137.2875 and 137.7375 MHz' in log(a), 'both channels')
             self.assertEqual(sum(x.startswith('Satellite') for x in log(a)), 2, 'not every packet, only what is new')
             self.assertFalse([x for x in log(a) if 'curl' in x])
-            r = a.ask('tool?after=0&of=orbcomm')[1]['results'][-1][2]
+            r = a.ask('tool?after=0&of=satellites')[1]['results'][-1][2]
             self.assertEqual([c[:3] for c in r[0]], [['Satellite', 'FM114', ''], ['Above', '45.0° N, 116.0° W', '715 km high'], ['Heard on', '137.2875 and 137.7375 MHz', '']])
             c, = [c for c in a.commands() if c.startswith('satdump')]
             for part in ('live orbcomm_stx_auto_plotter ', '--source_id 00000001', '--frequency 137500000', '--gain 29.7', '--bias false'):
@@ -51,29 +57,29 @@ class OnThePage(unittest.TestCase):
 
     def test_stop_gives_the_dongle_to_a_scan_at_once(self):
         with App() as a:
-            a.ask('tool/start', {'id': 'orbcomm'})
+            start(a)
             a.until(lambda: any(x.startswith(LINE) for x in log(a)), 'a satellite')
             a.ask('tool/stop', {})
             self.assertEqual(a.ask('tool')[1]['running'], '')
             self.assertEqual(a.ask('start', {'band': '9', 'minutes': 2})[0], 200)
             a.scanning()
-            self.assertEqual(a.ask('tool/start', {'id': 'orbcomm'})[0], 409, 'it asks before it stops a scan')
+            self.assertEqual(start(a)[0], 409, 'it asks before it stops a scan')
             self.assertNotIn('CLASH', ' '.join(a.commands()))
 
     def test_it_ends_when_the_dongle_gives_nothing_any_more(self):
         with App(SDR_SILENT='2') as a:          # the stand-in for SatDump hardly uses the processor, as the real one without a dongle
-            a.ask('tool/start', {'id': 'orbcomm'})
+            start(a)
             a.until(lambda: a.ask('tool')[1]['running'] == '', 'the end')
             self.assertIn('SatDump gets nothing from the dongle any more.', log(a))
             self.assertFalse(list(a.data.glob('commands.log.dongle*')))
 
     def test_the_signal_index_names_this_tool(self):
         k = next(k for k in known.INDEX if k.name == 'Orbcomm satellites')
-        self.assertEqual((k.tools, k.links), (('orbcomm',), ()))
+        self.assertEqual((k.tools, k.links), (('satellites',), ()))
 
     def test_dongles_with_one_number_are_refused(self):
         with App(FAKE_DONGLES='00000001,00000001') as a:
-            code, r = a.ask('tool/start', {'id': 'orbcomm'})
+            code, r = start(a)
             self.assertNotEqual(code, 200)
             self.assertIn('number', r['error'])
 
