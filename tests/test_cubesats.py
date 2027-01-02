@@ -1,6 +1,8 @@
 """Amateur satellites: the choice of a satellite, what gr_satellites gets, and what it prints."""
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from helper import ROOT, App
 
@@ -30,6 +32,11 @@ def started(a, name, **more):
 
 
 class Choice(unittest.TestCase):
+    def test_the_program_does_not_look_for_a_way_to_keep_memory_that_can_clash(self):
+        with tempfile.TemporaryDirectory() as home:          # the first way that GNU Radio tries gives an address back and takes it again
+            tools.TOOLS['cubesats'].command(tools.Dongle(0, '1'), {'gain': 'auto', 'ppm': '0', 'bias': 'off', 'room': 'wide'}, tools.CUBESATS[0][1], Path(home))
+            self.assertEqual((Path(home) / '.gnuradio' / 'prefs' / 'vmcircbuf_default_factory').read_text(), 'gr::vmcircbuf_mmap_shm_open_factory')
+
     def test_every_satellite_is_in_the_bands_that_the_owner_asked_for_and_listed_once(self):
         self.assertEqual(len(NAMES), len(set(NAMES)))
         self.assertGreater(len(NAMES), 70)

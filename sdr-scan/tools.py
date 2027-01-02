@@ -589,6 +589,9 @@ ROOM = Option('room', 'Shift of the frequency', (('wide', 'Follow most of a pass
 def _cubesat(d: Dongle, s: Settings, f: tuple[str, ...], tmp: Path) -> list[list[str]]:
     """gr_satellites can send what it hears to databases, together with a place. Its own default for that is yes, so it gets a home where it is no."""
     who, hz, rate, signals, content = f
+    # Without a choice, GNU Radio first tries a kind of memory whose address another thread can take. This one needs /dev/shm, which systemd always makes
+    (tmp / '.gnuradio' / 'prefs').mkdir(parents=True)
+    (tmp / '.gnuradio' / 'prefs' / 'vmcircbuf_default_factory').write_text('gr::vmcircbuf_mmap_shm_open_factory')
     (tmp / '.gr_satellites').mkdir()
     (tmp / '.gr_satellites' / 'config.ini').write_text('[Groundstation]\ncallsign =\nlatitude = 0\nlongitude = 0\nsubmit_tlm = no\n')
     if signals:
