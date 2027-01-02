@@ -38,7 +38,7 @@ with contextlib.redirect_stdout(out):
     channels.main([str(tmp / 'channels.json'), str(tmp / 'recordings')])
 said = [json.loads(x) for x in out.getvalue().splitlines() if x.startswith('{')]
 calls = {d['ended']: d['seconds'] for d in said if 'ended' in d}
-kept = {c['name']: c['seconds'] for c in Recordings(tmp / 'recordings', lambda: 24).describe(9)['calls']}
+kept = {c['name']: c['seconds'] for c in Recordings(tmp / 'recordings').describe(9)['calls']}
 print('calls:', calls, 'recordings:', kept)
 assert calls.keys() == kept.keys() == {'One "x"; {é', 'Two'}, out.getvalue()[-3000:]
 assert all(1.5 < s < 2.6 for s in (*calls.values(), *kept.values()))
