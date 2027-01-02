@@ -25,7 +25,7 @@ The tests use a simulated dongle. The rules for changes are in [CLAUDE.md](../.c
 | `sdr-scan/outputs.py` | Deletes old files that the tools saved. A new tool that saves files adds its folder to `FOLDERS` there |
 | `sdr-scan/listen.py` | The voice scanner: finds who talks, and makes the sound |
 | `sdr-scan/channels.py` | The fixed channels: runs RTLSDR-Airband, and passes on its sound and who talks |
-| `sdr-scan/recordings.py` | The recordings of the fixed channels: the list, and deleting what is too old |
+| `sdr-scan/recordings.py` | The recordings of the fixed channels: the list, and deleting the oldest when the disk is almost full |
 | `sdr-scan/updates.py` | Looks for newer versions of the tools, if someone turned that on |
 | `sdr-scan/index.html` | The web page |
 | `setup/` | Files for the install script: the service, the rule that lets the app restart OpenWebRX+, and the parts of the balloon tracker |
