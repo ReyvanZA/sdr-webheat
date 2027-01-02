@@ -6,6 +6,7 @@ ever reaches a command, and nothing here installs software.
 import base64
 import binascii
 import configparser
+import csv
 import json
 import os
 import queue
@@ -19,7 +20,9 @@ import time
 import uuid
 import zipfile
 from collections import deque
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
+from functools import partial
 from itertools import accumulate
 from pathlib import Path
 from typing import IO, Any, Callable, Iterable, NamedTuple, Protocol
@@ -789,27 +792,118 @@ def amateur_news(line: str) -> tuple[str, str] | None:
     return kind, ' '.join(''.join(chr(ord(c) - 1) for c in text).split()) or 'No text'
 
 
-def pager_result(line: str, where: str) -> Result | None:
+class Names(NamedTuple):
+    """The list of your own: who has a pager, and what the words in a message mean. Words are in small letters."""
+    pagers: dict[tuple[str, int], str]              # flex or pocsag, and the number. The same number is another pager in the other network
+    places: dict[tuple[str, ...], str]
+    kinds: dict[tuple[str, ...], str]
+
+
+WORD = re.compile(r'[^\W_]+')
+MOST_WORDS = 8                                      # in one line of the list
+
+
+def read_names(text: str) -> Names:
+    """Each line: flex or pocsag (a pager), place or kind, then what is in the message, then what to show."""
+    if '\ufffd' in text:
+        raise ValueError('The file has letters that cannot be read. Save it as UTF-8.')
+    out = Names({}, {}, {})
+    for n, line in enumerate(text.removeprefix('\ufeff').splitlines(), 1):
+        if line.strip() and not line.startswith('#'):
+            try:                          # one line at a time: a quote that never ends stays on its own line
+                add_name(out, [x.strip() for x in next(csv.reader([line], strict=True))])
+            except (ValueError, csv.Error) as e:
+                raise ValueError('Line %d: %s.' % (n, e)) from e
+    if not any(out):
+        raise ValueError('This list is empty.')
+    return out
+
+
+def add_name(names: Names, row: list[str]) -> None:
+    if len(row) != 3 or row[0].lower() not in ('flex', 'pocsag', 'place', 'kind'):
+        raise ValueError('write it as place,TSTVIL,Testville. The first word is flex, pocsag, place or kind')
+    what, sent, show = row[0].lower(), row[1], row[2]
+    if not show.isprintable() or not 1 <= len(show) <= 100:
+        raise ValueError('the text to show must have 1 to 100 characters')
+    if what in ('flex', 'pocsag'):
+        if not re.fullmatch('[0-9]{1,10}', sent):
+            raise ValueError('the number of a pager has only digits, at most 10')
+        names.pagers[what, int(sent)] = show
+        return
+    words = tuple(w.casefold() for w in WORD.findall(sent))
+    if not 1 <= len(words) <= MOST_WORDS:
+        raise ValueError('the part in the message must have 1 to %d words' % MOST_WORDS)
+    (names.places if what == 'place' else names.kinds)[words] = show
+
+
+def spotted(text: str, known: dict[tuple[str, ...], str], capital: bool = False) -> list[str]:
+    """What the list knows in this text, in order. The longest goes first, and no word counts twice. capital: a word in small letters is no name."""
+    words, found, taken = WORD.findall(text), {}, set[int]()
+    for size in range(MOST_WORDS, 0, -1):
+        for i in range(len(words) - size + 1):
+            part, here = words[i:i + size], set(range(i, i + size))
+            show = known.get(tuple(w.casefold() for w in part))
+            if show and not taken & here and (not capital or any(w[0].isupper() for w in part)):
+                found[i] = show
+                taken |= here
+    return list(dict.fromkeys(found[i] for i in sorted(found)))
+
+
+def or_not(head: str, text: str) -> Cell:
+    return Cell(head, text) if text else Cell(head, 'No %s found' % head.lower(), tone='soft')
+
+
+def named(text: str, names: Names) -> tuple[Cell, Cell]:
+    """The kind and the place in a message. The place comes after the street, which can have the name of another place."""
+    return or_not('Kind', ', '.join(spotted(text, names.kinds))), or_not('Place', ''.join(spotted(text, names.places, True)[-1:]))
+
+
+def who_has(line: str, numbers: list[int], names: Names | None) -> tuple[str, str]:
+    """The names for these pagers, at most three, and each number with its name."""
+    net = 'flex' if line.startswith('FLEX') else 'pocsag'
+    known = {n: names.pagers[net, n] for n in numbers if (net, n) in names.pagers} if names else {}
+    who = list(dict.fromkeys(known[n] for n in numbers if n in known))
+    return ', '.join(who[:3]) + (' and %d more' % (len(who) - 3) if len(who) > 3 else ''), ', '.join('%07d' % n + (' (%s)' % known[n] if n in known else '') for n in numbers)
+
+
+def how_many(numbers: list[int]) -> str:
+    return '1 pager' if len(numbers) == 1 else '%d pagers' % len(numbers)
+
+
+def pager_result(line: str, where: str, names: Names | None = None) -> Result | None:
     line = line.strip()
     parts = pager_parts(line)
     if not parts:
         return None
-    pagers, kind, text = ['%07d' % n for n in parts[0]], parts[1], parts[2]
-    count = '1 pager' if len(pagers) == 1 else '%d pagers' % len(pagers)
-    everything = (('Pagers', ', '.join(pagers)), ('As received', line[:4000]))
-    if where == CALL_OUTS:
-        cells, details = call_out(text)
-        return Result((*cells, Cell('Sent to', count)), (*details, *everything))
-    news = None
+    numbers, kind, text = parts
+    count = how_many(numbers)
     if where.startswith(AMATEURS):
-        news = amateur_news(line)
-        kind, text = news or (kind, text)
-        text = text.translate(GERMAN)
-    who = Cell('Pager', count if len(pagers) > 3 else ', '.join(pagers) or 'Not known')
-    return Result((who, Cell('Message', text), Cell('Kind', kind)), everything if len(pagers) > 3 else everything[1:] if news else ())
+        return amateur_result(line, numbers, kind, text, count)
+    who, each = who_has(line, numbers, names)
+    everything = (('Pagers', each), ('As received', line[:4000]))
+    if where == CALL_OUTS:
+        (service, urgency, message), details = call_out(text)
+        more = named(message.text, names) if names else ()
+        return Result((service, urgency, *more, message, Cell('Sent to', who or count, count if who else '')), (*details, *everything))
+    pager, last = pager_cell(numbers, count), Cell('Kind', kind)
+    if not names:
+        return Result((pager, Cell('Message', text), last), everything if len(numbers) > 3 else ())
+    about, place = named(text, names)
+    return Result((Cell('Pager', who, pager.text) if who else pager, place, Cell('Message', text), last if about.tone else about), everything if len(numbers) > 3 else ())
 
 
-def call_out(text: str) -> tuple[tuple[Cell, ...], tuple[tuple[str, str], ...]]:
+def pager_cell(numbers: list[int], count: str) -> Cell:
+    return Cell('Pager', count if len(numbers) > 3 else ', '.join('%07d' % n for n in numbers) or 'Not known')
+
+
+def amateur_result(line: str, numbers: list[int], kind: str, text: str, count: str) -> Result:
+    news = amateur_news(line)
+    kind, text = news or (kind, text)
+    everything = (('Pagers', ', '.join('%07d' % n for n in numbers)), ('As received', line[:4000]))
+    return Result((pager_cell(numbers, count), Cell('Message', text.translate(GERMAN)), Cell('Kind', kind)), everything if len(numbers) > 3 else everything[1:] if news else ())
+
+
+def call_out(text: str) -> tuple[tuple[Cell, Cell, Cell], tuple[tuple[str, str], ...]]:
     """The parts of a message of emergency services. What does not fit the pattern stays as it was sent."""
     details: list[tuple[str, str]] = []
     fire, care = FIRE.fullmatch(text), AMBULANCE.fullmatch(text)
@@ -826,7 +920,7 @@ def call_out(text: str) -> tuple[tuple[Cell, ...], tuple[tuple[str, str], ...]]:
     last = LAST.fullmatch(rest)
     if last:
         rest = last[1]
-        details.append(('Number at the end', last[2]))
+        details.append(('Units' if service == 'Fire service' else 'Number at the end', last[2]))      # a fire service ends with the units that it sends. The others have no such rule that we know
     tone = {'Fire service': 'fire', 'Ambulance': 'care'}.get(service, '')
     return (Cell('Service', service, tone=tone), urgency, Cell('Message', rest)), tuple(details)
 
@@ -2255,6 +2349,7 @@ class Tools:
         self.resume = True
         self.ending = threading.Event()
         self.procs: list[subprocess.Popen[str]] = []
+        self.list = data / 'pager-list.csv'
         self.pictures = Pictures(data / 'pictures')
         self.now = ''                     # the folder in there that a tool fills now
         self.allowed = 0.                 # seconds that it may take to finish that
@@ -2282,7 +2377,42 @@ class Tools:
         if t.id == 'channels':
             out['channels'] = self.channels()
             out['listens'] = together(out['channels'])
+        if t.id == 'pagers':
+            out['list'] = self.conf.get('pager_list')
         return out
+
+    def set_list(self, text: object) -> None:
+        """The list with names for the pagers: the whole file, or None to remove it. It counts from the next start."""
+        if text is None:
+            with self.lock:
+                self.conf['pager_list'] = None
+                self.write()
+                self.list.unlink(missing_ok=True)
+            return
+        if not isinstance(text, str):
+            raise ValueError('Choose a file.')
+        names = read_names(text)
+        with self.lock:                   # two windows at once: the file and what the page says about it stay together
+            new = self.list.with_suffix('.new')
+            try:
+                new.write_text(text, encoding='utf8')
+                new.replace(self.list)
+            except OSError as e:
+                with suppress(OSError):
+                    new.unlink()
+                raise ValueError('The list could not be saved: %s.' % e.strerror) from e
+            self.conf['pager_list'] = {'pagers': len(names.pagers), 'places': len(names.places), 'kinds': len(names.kinds), 'id': uuid.uuid4().hex}
+            self.write()
+
+    def with_names(self, t: Tool) -> Tool:
+        """The pager tool, reading with the list of your own."""
+        if t.id != 'pagers' or not self.conf.get('pager_list'):
+            return t
+        try:
+            return replace(t, result=partial(pager_result, names=read_names(self.list.read_text(encoding='utf8'))))
+        except (OSError, ValueError) as e:
+            self.say('Your list cannot be read, so names and places do not show. Load it again. (%s)' % e)
+            return t
 
     def channels(self) -> list[dict[str, Any]]:
         return list(self.conf['tools'].get('channels', {}).get('channels', []))
@@ -2471,6 +2601,7 @@ class Tools:
                         self.say('The scan did not stop in time. Try again.')
                     return
             self.say('Starting ' + t.program)
+            t = self.with_names(t)
             if t.command is None:
                 self.say('Ready. Open OpenWebRX+ to listen.')
                 self.ending.wait()

@@ -29,8 +29,12 @@ class Pagers(unittest.TestCase):
     def test_a_call_out_of_the_fire_service(self):
         line = HEAD + '002029583 000100001 000100002|ALN|P 2 BXX-04 Smoke Example Square Testville 139999'
         self.assertEqual(pager(line), {'Service': 'Fire service', 'Urgency': 'Priority 2', 'Message': 'Smoke Example Square Testville', 'Sent to': '2 pagers'})
-        self.assertEqual(tools.pager_result(line, CALL_OUTS).details, (('Radio channel', 'BXX-04 (Fire service)'), ('Number at the end', '139999'),
+        self.assertEqual(tools.pager_result(line, CALL_OUTS).details, (('Radio channel', 'BXX-04 (Fire service)'), ('Units', '139999'),
                          ('Pagers', '0100001, 0100002'), ('As received', line)))
+
+    def test_only_the_fire_service_is_known_to_end_with_its_units(self):
+        for channel, label in (('BXX-01 ', 'Units'), ('AXX-01 ', 'Number at the end'), ('', 'Number at the end')):
+            self.assertIn((label, '139999'), tools.pager_result(HEAD + '000100001|ALN|P 1 ' + channel + 'Example Lane 139999', CALL_OUTS).details)
 
     def test_call_outs_of_ambulances(self):
         for text, urgency, message in (('A1 13999 Example Lane 1234 Testville 199999', 'A1', 'Example Lane 1234 Testville'), ("A2 St John's Nbr: 199999", 'A2', "St John's"),
@@ -90,6 +94,121 @@ class Pagers(unittest.TestCase):
     def test_a_line_that_is_no_message_gives_no_result(self):
         for line in ('', 'FLEX: test message', 'multimon-ng 1.3.0', 'FLEX|', 'POCSAG512: ', 'FLEX|x|y|z|abc|ALN|text'):
             self.assertIsNone(tools.pager_result(line, CALL_OUTS), line)
+
+
+OWN_LIST = """# made up
+flex,0100001,Example crew 1
+flex,0100002,"Example crew 2, north"
+flex,0100003,Example crew 1
+pocsag,0100001,Other crew
+place,Testville,Testville
+place,TSTVIL,Testville
+place,Upper Testville,Upper Testville
+place,'s-Sample,'s-Sample
+place,Low,Low
+kind,Smoke,Something burns
+kind,Smoke shop,Shop fire
+kind,LEVEL: 1,Large incident level 1
+"""
+
+
+class OwnList(unittest.TestCase):
+    """What a list of your own adds to the messages."""
+    names = tools.read_names(OWN_LIST)
+
+    def cells(self, text, where=CALL_OUTS, to='000100001'):
+        return {c.head: c.text for c in tools.pager_result(HEAD + to + '|ALN|' + text, where, self.names).cells}
+
+    def test_kind_place_and_who(self):
+        self.assertEqual(self.cells('P 2 BXX-04 (LEVEL: 1) Smoke shop Example Square Testville 139999'), {
+            'Service': 'Fire service', 'Urgency': 'Priority 2', 'Kind': 'Large incident level 1, Shop fire', 'Place': 'Testville',
+            'Message': '(LEVEL: 1) Smoke shop Example Square Testville', 'Sent to': 'Example crew 1'})
+
+    def test_the_place(self):
+        for text, place in (('A1 Example Lane TSTVIL : 19999', 'Testville'), ('A1 Testville Road Upper Testville', 'Upper Testville'), ("A1 'S-SAMPLE Lane", "'s-Sample"),
+                            ('A1 TESTVILLE low wall', 'Testville'), ('A1 Testvilleroad', 'No place found'), ('A1 Example Lane', 'No place found')):
+            self.assertEqual(self.cells(text)['Place'], place, text)
+
+    def test_without_a_known_word_nothing_is_guessed(self):
+        self.assertEqual(self.cells('Test for all', to='000100009'), {'Service': 'Not known', 'Urgency': 'Not given', 'Kind': 'No kind found', 'Place': 'No place found', 'Message': 'Test for all', 'Sent to': '1 pager'})
+
+    def test_many_pagers(self):
+        r = tools.pager_result(HEAD + '000100001 000100002 000100003 000100009|ALN|x', CALL_OUTS, self.names)
+        self.assertEqual(r.cells[-1][:3], ('Sent to', 'Example crew 1, Example crew 2, north', '4 pagers'), 'each name once')
+        self.assertIn(('Pagers', '0100001 (Example crew 1), 0100002 (Example crew 2, north), 0100003 (Example crew 1), 0100009'), r.details)
+        many = tools.read_names(''.join('flex,%d,Crew %d\n' % (i, i) for i in range(1, 9)))
+        self.assertEqual(tools.pager_result(HEAD + ' '.join('%09d' % i for i in range(1, 9)) + '|ALN|x', CALL_OUTS, many).cells[-1].text, 'Crew 1, Crew 2, Crew 3 and 5 more')
+
+    def test_other_frequencies_and_pocsag(self):
+        r = tools.pager_result('POCSAG1200: Address:  100001  Function: 3  Alpha:   Smoke at Testville', '466.075 MHz', self.names)
+        self.assertEqual([c[:3] for c in r.cells], [('Pager', 'Other crew', '0100001'), ('Place', 'Testville', ''), ('Message', 'Smoke at Testville', ''), ('Kind', 'Something burns', '')])
+        r = tools.pager_result('POCSAG1200: Address:  100009  Function: 3  Alpha:   Hello', '466.075 MHz', self.names)
+        self.assertEqual([c.text for c in r.cells], ['0100009', 'No place found', 'Hello', 'Text'])
+
+    def test_radio_amateurs_are_left_alone(self):
+        line = 'POCSAG1200: Address:  100001  Function: 3  Alpha:   Smoke at Testville'
+        where = tools.TOOLS['pagers'].freqs[1][0]
+        self.assertEqual(tools.pager_result(line, where, self.names), tools.pager_result(line, where))
+
+    def test_a_wrong_line_is_named(self):
+        for text, why in (('place,A,B\ntown,C,D', 'Line 2'), ('place,A', 'Line 1'), ('flex,abc,Crew', 'Line 1'), ('pocsag,\u0663,Crew', 'Line 1'), ('place,A,', 'Line 1'), ('place,-,B', 'Line 1'), ('kind,a b c d e f g h i,X', 'Line 1'),
+                          ('place,A,' + 'x' * 101, 'Line 1'), ('', 'empty'), ('# only a remark', 'empty'), ('place,\ufffd,B', 'UTF-8'), ('place,A,B\nplace,"A,B\nplace,A,B', 'Line 2'), ('place,A,B\x1b', 'Line 1')):
+            with self.assertRaisesRegex(ValueError, why, msg=repr(text[:30])):
+                tools.read_names(text)
+        self.assertEqual(tools.read_names('\ufeffPlace, A , B \r\n\r\n').places, {('a',): 'B'}, 'as a spreadsheet saves it')
+
+
+class LoadList(unittest.TestCase):
+    def test_a_repeat_shows_once_with_a_list_too(self):
+        t, heard = tools.replace(tools.TOOLS['pagers'], result=tools.partial(tools.pager_result, names=tools.read_names(OWN_LIST))), {}
+        found = [tools.fresh(t, 'FLEX|2026-12-31 13:02:11|1600/2/K/A|07.%d|000100001|ALN|Smoke' % n, '466.075 MHz', heard, None, n / 100) for n in (125, 126)]
+        self.assertEqual([x is None for x in found], [False, True])
+
+    def test_a_disk_that_is_full_gives_a_reason_and_keeps_the_old_list(self):
+        with App() as a:
+            self.assertEqual(a.ask('tool/list', {'text': OWN_LIST})[0], 200)
+            (a.data / 'pager-list.new').mkdir()         # it cannot write its file here
+            (a.data / 'pager-list.new' / 'x').touch()
+            code, r = a.ask('tool/list', {'text': 'place,A,B'})
+            self.assertEqual((code, r.get('error', '')[:27]), (400, 'The list could not be saved'))
+            self.assertEqual((a.data / 'pager-list.csv').read_text(), OWN_LIST)
+
+    def test_load_use_replace_and_remove(self):
+        with App() as a:
+            def pagers():
+                return next(t for t in a.ask('tool')[1]['tools'] if t['id'] == 'pagers')
+
+            def heads():
+                found = a.until(lambda: a.ask('tool?of=pagers')[1]['results'], 'a message', 60)
+                return [c[0] for c in found[-1][2][0]], [c[1] for c in found[-1][2][0]]
+            self.assertIsNone(pagers()['list'])
+            self.assertEqual(a.ask('tool/start', {'id': 'pagers'})[0], 200)
+            self.assertEqual(heads()[0], ['Service', 'Urgency', 'Message', 'Sent to'])
+            code, r = a.ask('tool/list', {'text': OWN_LIST})
+            self.assertEqual(code, 200, r)
+            self.assertEqual({k: pagers()['list'][k] for k in ('pagers', 'places', 'kinds')}, {'pagers': 4, 'places': 5, 'kinds': 3})
+            self.assertTrue(pagers()['waits'], 'Apply starts to use it')
+            self.assertEqual(a.ask('tool/restart', {'id': 'pagers'})[0], 200)
+            self.assertEqual(heads(), (['Service', 'Urgency', 'Kind', 'Place', 'Message', 'Sent to'],
+                                       ['Fire service', 'Priority 2', 'Something burns', 'Testville', 'Smoke Example Square Testville', 'Example crew 1, Example crew 2, north']))
+            was = pagers()['list']
+            for bad in ({'text': 'town,A,B'}, {'text': 5}, {}):
+                self.assertEqual(a.ask('tool/list', bad)[0], 400)
+            self.assertEqual(pagers()['list'], was, 'a wrong file changes nothing')
+            self.assertEqual(a.ask('tool/config', {'id': 'pagers', 'freq': 0, 'options': {'kind': 'flex'}})[0], 200)
+            self.assertEqual(pagers()['list'], was, 'other settings leave it alone')
+            a.stop()
+            a.start()
+            self.assertEqual(pagers()['list'], was, 'it stays after a restart of the app')
+            self.assertEqual(a.ask('tool/list', {'text': None})[0], 200)
+            self.assertIsNone(pagers()['list'])
+            self.assertFalse((a.data / 'pager-list.csv').exists())
+
+    def test_a_large_list_fits_and_other_requests_stay_small(self):
+        with App() as a:
+            big = ''.join('flex,%d,Example crew number %d\n' % (i, i) for i in range(90000))
+            self.assertEqual(a.ask('tool/list', {'text': big})[0], 200)
+            self.assertEqual(a.ask('tool/config', {'id': 'pagers', 'x': 'x' * 5000})[0], 415)
 
 
 class Sensors(unittest.TestCase):
