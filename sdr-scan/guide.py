@@ -25,7 +25,9 @@ FADES = 'Try SAM when the sound fades in and out.'
 MORSE = 'Morse code is at the bottom of the band: choose CW, 0.2 to 0.5 kHz wide.'
 LOWER = MORSE + ' For data, choose USB.'
 DIGITAL = 'For digital voice, choose DMR, D-Star or YSF instead.'
-OWN = 'Choose Own frequency and fill in the channel. Leave Kind of signal on the first choice for DMR, P25 and YSF. Choose NXDN, dPMR, D-STAR or M17 yourself.'
+MODES = 'Leave Digital mode on the first choice for DMR, P25 and YSF. Choose NXDN, dPMR, D-STAR or M17 yourself.'
+TYPE = 'Choose this signal type, and then a range. The tool tries each channel in it for about a second. ' + MODES
+CALLS = 'Choose this signal type, and then a calling channel or a range. ' + MODES
 DATA = 'The receiver sets the bandwidth itself.'
 MASTS = 'Choose 4G and the band as the frequency. The tool listens to the middle of each block, so you set no bandwidth.'
 LORA = 'The tool sets bandwidth and spreading factor (SF) together with the frequency.'
@@ -90,17 +92,17 @@ GUIDE = {
     'Aircraft data link (VDL2)': How('Data (D8PSK)', '25 kHz', 'Choose VDL2. ' + DATA, 'Start with 136.975 MHz. The gain that its maker advises is about 40 dB.', pick={'vdl2': '136.975 MHz'}),
     # ---- 137 to 174 MHz
     'Weather satellites, pictures (Meteor)': How('Data (QPSK)', '150 kHz', '', 'Choose the output "Weather pictures", 137.9 or 137.1 MHz, and the standard kind of signal (72k). You need an aerial with a free view of the sky, such as a V-shaped dipole.', pick={'satellites': KEEP}),
-    'Military and land mobile, 138 to 144 MHz': How('AM', AIR, 'Two-way radio on the ground uses NFM, 12.5 kHz wide. For digital voice, choose DMR or P25.', OWN, scan='Choose Own range, from 138 to 144 MHz. It plays AM. For radios on the ground, choose FM, narrow at Kind of sound.', pick={'scanner': 'own 138 to 144', 'voice': 'own'}),
+    'Military and land mobile, 138 to 144 MHz': How('AM', AIR, 'Two-way radio on the ground uses NFM, 12.5 kHz wide. For digital voice, choose DMR or P25.', TYPE, scan='Choose Own range, from 138 to 144 MHz. It plays AM. For radios on the ground, choose FM, narrow at Kind of sound.', pick={'scanner': 'own 138 to 144', 'voice': '138 to 139 MHz'}),
     'Space radar GRAVES': How('USB', SSB, 'Tune 1 kHz below it, to 143.049 MHz. You then hear each meteor as a tone.'),
-    'Amateur 2 m': How('NFM', FM, 'For far contacts around 144.3 MHz, choose USB, 2.7 kHz wide. ' + DIGITAL, OWN,
-        scan='Choose 144 to 146 MHz. For 146 to 148 MHz, choose 146 to 156 MHz.', pick={'scanner': '144 to 146 MHz', 'voice': OWN_MHZ}),
+    'Amateur 2 m': How('NFM', FM, 'For far contacts around 144.3 MHz, choose USB, 2.7 kHz wide. ' + DIGITAL, CALLS,
+        scan='Choose 144 to 146 MHz. For 146 to 148 MHz, choose 146 to 156 MHz.', pick={'scanner': '144 to 146 MHz', 'voice': '145.375 MHz'}),
     'Amateur radio positions (APRS)': How('NFM', FM, 'Choose Packet. ' + DATA, 'Choose 144.8 MHz or 144.39 MHz. For the other channels, use OpenWebRX+.', pick={'aprs': KEEP}),
     'Space station, amateur radio': How('NFM', '16 kHz', 'Choose Packet on 145.825 MHz, and SSTV with FM for pictures. The frequency shifts up to 3.5 kHz during a pass, and up to 10 kHz on 437.8 MHz.', scan='Choose 144 to 146 MHz. To hear only the space station, press Lock when it stops there.', pick={'scanner': '144 to 146 MHz'}),
     'Amateur satellites': How('NFM, USB or CW', '16 kHz in NFM, 2.7 kHz in USB', 'It differs for each satellite. The frequency shifts during a pass: up to 3.5 kHz on 145 MHz and 10 kHz on 435 MHz. Keep retuning in USB and CW.',
                               'Choose the satellite: the tool sets frequency, kind of signal and bandwidth. You need an aerial with a free view of the sky. A V-shaped dipole works, with each arm 49 cm long for 145 MHz or 16 cm for 435 MHz. '
                               'Leave Shift of the frequency on the first choice, unless the satellite is weak.', scan='Choose 144 to 146 MHz or 430 to 440 MHz. It plays only satellites that send FM.', pick={'cubesats': KEEP, 'scanner': '144 to 146 MHz'}),
-    'Land mobile, 2 m band': How('NFM', FM, 'Set the squelch just above the noise. For digital voice, choose DMR or NXDN instead.', OWN,
-        scan='Choose 146 to 156 MHz. For 162 to 174 MHz, choose Own range.', pick={'scanner': '146 to 156 MHz', 'voice': OWN_MHZ}),
+    'Land mobile, 2 m band': How('NFM', FM, 'Set the squelch just above the noise. For digital voice, choose DMR or NXDN instead.', TYPE,
+        scan='Choose 146 to 156 MHz. For 162 to 174 MHz, choose Own range.', pick={'scanner': '146 to 156 MHz', 'voice': '150 to 151 MHz'}),
     'Pagers, other channels': How('NFM', FM, 'Choose Page. ' + DATA, 'Choose Own frequency and fill in the channel. Leave Kind of messages on FLEX and POCSAG.', pick={'pagers': OWN_MHZ}),
     'Ships and ports, voice': How('NFM', '16 kHz', 'Channels are 25 kHz apart. Set the squelch just above the noise.',
         scan='Choose 156 to 162 MHz.', pick={'scanner': '156 to 162 MHz'}),
@@ -118,18 +120,18 @@ GUIDE = {
     'Alarm sensors, 345 MHz': How('Data (OOK)', '250 kHz', '', 'Choose 345 MHz.', pick={'rtl433': '345 MHz'}),
     'Weather balloons': How('NFM', '12.5 kHz, or 25 kHz for the types M10 and M20', 'Choose the type: Sonde RS41, DFM9, DFM17, MTS01, M10 or M20. ' + DATA, 'It searches the whole band and finds the type by itself. Fill in a frequency of your own only when you know where a balloon is.', pick={'sondes': '400.05 to 406 MHz'}),
     'Emergency beacons (406 MHz)': How('Data (phase modulation)', '3 kHz for each channel', '', 'It scans the whole band, so there is nothing to choose. It works only with one dongle.'),
-    'Land mobile, 70 cm band': How('NFM', FM, 'Set the squelch just above the noise. For digital voice, choose DMR or NXDN instead.', OWN,
-        scan='Choose 440 to 470 MHz. For 406 to 430 MHz, choose Own range.', pick={'scanner': '440 to 470 MHz', 'voice': OWN_MHZ}),
-    'Amateur 70 cm': How('NFM', FM, 'For far contacts around 432.2 MHz, choose USB, 2.7 kHz wide. ' + DIGITAL, OWN,
+    'Land mobile, 70 cm band': How('NFM', FM, 'Set the squelch just above the noise. For digital voice, choose DMR or NXDN instead.', TYPE,
+        scan='Choose 440 to 470 MHz. For 406 to 430 MHz, choose Own range.', pick={'scanner': '440 to 470 MHz', 'voice': '440 to 441 MHz'}),
+    'Amateur 70 cm': How('NFM', FM, 'For far contacts around 432.2 MHz, choose USB, 2.7 kHz wide. ' + DIGITAL, CALLS,
         scan='Choose 430 to 440 MHz. Repeaters in the United States are above 440 MHz: choose 440 to 470 MHz there.', pick={'scanner': '430 to 440 MHz', 'voice': '433.45 MHz'}),
     'Sensors and remotes, 433 MHz': How('Data (OOK or FSK)', '250 kHz', 'Choose ISM on 433.92 MHz. ' + DATA, 'Choose 433.92 MHz. Start with gain on Automatic. If you miss a sensor, try another choice at Finding signals.', pick={'rtl433': '433.92 MHz'}),
     'LoRa positions, 433 MHz': How('LoRa, SF12', '125 kHz', 'Choose LoRa APRS. ' + DATA, 'Choose APRS positions, 433.775 MHz. ' + LORA, pick={'lora': 'APRS positions'}),
     'Amateur pagers (DAPNET)': How('NFM', FM, 'Choose Page. ' + DATA, 'Choose 439.9875 MHz, and leave Kind of messages on FLEX and POCSAG.', pick={'pagers': '439.9875 MHz'}),
     'Walkie-talkies (PMR446)': How('NFM', FM, 'The channels are 12.5 kHz apart, from 446.00625 MHz. For digital ones, choose DMR.',
-                                   'Choose one of the 16 channels. Digital walkie-talkies use DMR without a base station or dPMR: choose that as the kind of signal.',
-        scan='Choose 446 to 446.2 MHz.', pick={'scanner': '446 to 446.2 MHz', 'voice': '446.00625 MHz'}),
-    'Radios on board ships': How('NFM', FM, 'For digital ones, choose DMR.', 'Choose Own frequency and fill in the channel. Digital ones use DMR without a base station or dPMR: choose that as the kind of signal.',
-        scan='Choose 440 to 470 MHz.', pick={'scanner': '440 to 470 MHz', 'voice': 'own; kind=dmr'}),
+                                   'Choose this signal type, and then all 16 channels or one of them. Digital walkie-talkies use DMR without a base station or dPMR: choose that as the digital mode.',
+        scan='Choose 446 to 446.2 MHz.', pick={'scanner': '446 to 446.2 MHz', 'voice': 'All 16 channels'}),
+    'Radios on board ships': How('NFM', FM, 'For digital ones, choose DMR.', 'Choose this signal type, and then all 10 channels or one of them. Digital ones use DMR without a base station or dPMR: choose that as the digital mode.',
+        scan='Choose 440 to 470 MHz.', pick={'scanner': '440 to 470 MHz', 'voice': 'All 10 channels'}),
     'Walkie-talkies, North America (FRS and GMRS)': How('NFM', '12.5 to 20 kHz',
         scan='Choose 440 to 470 MHz.', pick={'scanner': '440 to 470 MHz'}),
     # ---- 470 MHz to 1.8 GHz
@@ -232,7 +234,7 @@ GUIDE = {
     'Animal trackers': How('USB', '1 to 3 kHz', 'Each beep lasts only a few hundredths of a second. Tune 1 kHz below the transmitter to hear it as a tone.'),
     'Walkie-talkies, 150 MHz (MURS)': How('NFM', '12.5 to 20 kHz', scan='Choose 146 to 156 MHz.', pick={'scanner': '146 to 156 MHz'}),
     'New data channels for ships (VDES)': How('Data (PSK or QAM)', '25 to 100 kHz', other='Short bursts that sound like noise in NFM. We found no program for it yet.'),
-    'Railway radio, North America': How('NFM', FM, 'The channels are 15 kHz apart, and 7.5 kHz for the newer ones. For digital voice, choose NXDN.', 'Choose Own frequency and fill in the channel. Choose NXDN, 6.25 kHz as the kind of signal.', scan='Choose Own range, from 160.1 to 161.57 MHz, and FM, narrow at Kind of sound.', pick={'scanner': 'own 160.1 to 161.57; mode=fm', 'voice': 'own; kind=nxdn48'}),
+    'Railway radio, North America': How('NFM', FM, 'The channels are 15 kHz apart, and 7.5 kHz for the newer ones. For digital voice, choose NXDN.', 'Choose this signal type, and then all 96 channels or one of them. Leave Digital mode on NXDN, 6.25 kHz.', scan='Choose Own range, from 160.1 to 161.57 MHz, and FM, narrow at Kind of sound.', pick={'scanner': 'own 160.1 to 161.57; mode=fm', 'voice': 'All 96 channels'}),
     'Brake data of trains (EOT)': How('NFM', FM, other='The last wagon sends on 457.9375 MHz and the locomotive on 452.9375 MHz. In the east of the United States, one railway uses 161.115 MHz. It reaches a few kilometres, and you hear a short rasp each minute.'),
     'Digital TV, Japan and South America (ISDB-T)': How('Data (ISDB-T)', '6 MHz, or 0.43 MHz for the part for phones', other='It takes a TV receiver for ISDB-T, because a program needs the full 6 MHz at once.'),
     'Digital TV, China (DTMB)': How('Data (DTMB)', '8 MHz', other='It takes a TV receiver for DTMB, because a program needs the full 8 MHz at once.'),
@@ -255,7 +257,7 @@ GUIDE = {
     'Medical monitors in hospitals, North America': How('Data (FSK)', '12.5 kHz to 1.5 MHz', other='There is nothing to listen to. They are weak, and the contents are private.'),
     '700 MHz mobile, North America, phones': How('Data (4G or 5G)', '5 to 10 MHz for each network', other=PHONE),
     '700 MHz mobile, North America, masts': How('Data (4G or 5G)', '5 to 10 MHz for each network', '', 'Choose 4G around 700 MHz. Of this band, it listens only to 763 MHz. For the others, LTE-Cell-Scanner can take frequencies that you choose.', pick={'masts': '4G around 700 MHz'}),
-    'Emergency services and companies, 700 to 900 MHz': How('NFM', FM, 'For digital voice, choose P25.', OWN + ' It takes 764 to 776, 851 to 869 and 935 to 941 MHz.', scan='Choose Own range, such as 851 to 861 MHz. It plays only voices that are not digital.', pick={'scanner': 'own 851 to 861', 'voice': 'own'}),
+    'Emergency services and companies, 700 to 900 MHz': How('NFM', FM, 'For digital voice, choose P25.', CALLS + ' It takes 764 to 776, 851 to 869 and 935 to 941 MHz.', scan='Choose Own range, such as 851 to 861 MHz. It plays only voices that are not digital.', pick={'scanner': 'own 851 to 861', 'voice': '769.24375 MHz'}),
     '850 MHz mobile, phones': How('Data (4G or 5G)', '5 to 20 MHz for each network', other=PHONE),
     '850 MHz mobile, masts': How('Data (4G or 5G)', '5 to 20 MHz for each network', other='The scanner finds masts with 4G only. Choose the frequencies of this band yourself.'),
     'Warnings of trains, China (LBJ)': How('NFM', FM, 'Choose Page. ' + DATA),

@@ -104,4 +104,9 @@
 | 2027-01-02 | The owner, on the real server | The Analysis page said that Weather satellites was on air all night. It was noise, which is higher from about 134 MHz on. The tests only had noise that is the same everywhere |
 | 2027-01-02 | Reviewer | The new noise floor still took the first 3 MHz after a sudden rise of the noise for a signal, and lost mobile masts near the edge of a scan. The test had a slow rise, and did not look there |
 | 2027-01-02 | Acceptance tester | Close on a SatDump that runs: it stops slowly, so it came back in the list of tools in the menu |
+| 2027-01-02 | The owner | DSD-FME offered only 433.45 MHz and walkie-talkies, and explained the other signals in a table below. A signal of Analysis also did not reach it |
+| 2027-01-02 | Browser test | A band of 3 MHz opened DSD-FME on the radios of ships, because they have 0.08 MHz in the middle of it |
+| 2027-01-02 | Reviewer | The button of Amateur 70 cm in the signal index opened DSD-FME on Land mobile. And a signal on a scan became the calling channel nearest to it, or did not carry over when a few channels far apart were chosen |
+| 2027-01-02 | Acceptance tester | A digital mode that someone chose in DSD-FME went back to the usual one after choosing another channel of the same type |
+| 2027-01-02 | Check on GitHub | Amateur satellites: gr-satellites printed an error at some starts, because GNU Radio gave a memory address back and another thread took it. It tried again and went on. It now uses a kind of memory without that gap |
 | 2027-01-02 | Reviewer | Own list for pagers: its error line came first in the form, so errors of all other tools went to a hidden place. Also: a repeat showed twice, a full disk looked like a lost connection, and a number was read as the same pager in two networks |

@@ -54,6 +54,11 @@ if name == 'rtl_lora' and '--ppm' in a:
     print('Use: rtl_lora'); sys.exit(1)
 if name == 'dsd-fme':
     i = a[a.index('-i') + 1].split(':')[1]
+    if '-Y' in a:                      # it goes through a list, and hears something on the last channel but one
+        rows = open(a[a.index('-C') + 1]).read().split()
+        open(log, 'a').write('CHANNELS ' + ' '.join(rows) + '\n')
+        for x in rows[1:-1]:
+            print('\nTuning to %s Hz. (Center Frequency: %d Hz.) ' % (x.split(',')[1], int(x.split(',')[1]) + 252000), flush=True)
 if name == 'voracious':                # it finds a dongle by its serial number
     sn = a[0].partition('serial=')[2].split('&')[0]
     i = str(os.environ.get('FAKE_DONGLES', '00000001').split(',').index(sn)) if sn else '0'
