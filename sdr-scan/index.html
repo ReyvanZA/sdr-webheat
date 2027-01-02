@@ -66,7 +66,7 @@ dialog{background:#1a1a28;color:#eee;border:1px solid #55557a;border-radius:12px
 <div class="bar" style="align-items:flex-end"><label class="f" style="flex:0 1 440px">Find a frequency, band or comment<input id="q" type="search" placeholder="433.92, or FM radio"></label><label class="f">Kind of scan<select id="qk"><option value="">All</option><option value="daily">Daily scan</option><option value="manual">Scan now</option></select></label><button id="qx" hidden>Clear</button></div>
 <p id="qn" role="status"></p><div id="ptbox"><table id="pt"></table></div></main>
 <main id="vindex" hidden><h2>Signal index</h2><p>What is on the air from 500 kHz to 1.8 GHz, and the tool that reads it. This is mostly the European use. A blue button opens the site of another tool. SDR WebHeat does not use that tool for this signal, and it is not tested with it.</p>
-<p class="soft">Below 24 MHz a long wire or a loop aerial works best, and OpenWebRX+ needs direct sampling on, in the settings of the receiver. An RTL-SDR Blog V3 needs the Q branch. A V4 works without direct sampling. The live receiver calls NFM “FM”.</p>
+<p class="soft">Below 24 MHz a long wire or a loop aerial works best, and OpenWebRX+ needs direct sampling on, in the settings of the receiver. An RTL-SDR Blog V3 needs the Q branch. A V4 works without direct sampling. OpenWebRX+ calls NFM “FM”.</p>
 <div class="bar" style="align-items:flex-end"><label class="f" style="flex:0 1 440px">Find a frequency or a signal<input id="iq" type="search" placeholder="433.92, 518 kHz or ships"></label><label class="f">Kind<select id="ik"><option value="">All</option></select></label><label class="f">Tool<select id="it"><option value="">All signals</option><option value="yes">With a tool in this app</option><option value="link">With a link to another tool</option><option value="no">Without any tool</option></select></label><button id="ix" hidden>Clear</button></div>
 <p id="in" role="status"></p><div id="ibox" hidden><table id="itb"></table></div></main>
 <main id="vanalysis" hidden><div class="bar"><h2 id="at">Analysis</h2><span class="soft" id="am"></span></div>
@@ -753,8 +753,8 @@ function suit(t, all) {   // fills them in. all: someone chose another band. Els
   const set = belongs(t); for (const [k, v] of Object.entries(set)) if (all || suited[k] !== v) { if (k !== 'gain') $('copts').querySelector('[data-o=' + k + ']').value = v; else if (filled === t.id) $('cg').value = v; else wantGain = v; } suited = set;
 }
 function choose(t, pick) {   // a signal of the index: its frequency and settings. Start or Save keeps them
-  const own = pick === 'own'; $('cf').value = own ? 'own' : t.freqs.findIndex(f => f.startsWith(pick)); if (own) $('co').value = ''; suit(t, true); $('wform').dispatchEvent(new Event('input')); light = true;
-  const q = readTool(); if (q && JSON.stringify([q.freq, q.mhz, q.gain, q.options]) === JSON.stringify([t.freq, t.mhz, t.gain, t.chosen])) { dirty = false; drawTool(); } if (own) $('co').focus();
+  const own = pick === 'own', typed = dirty && !light; $('cf').value = own ? 'own' : t.freqs.findIndex(f => f.startsWith(pick)); if (own) $('co').value = ''; suit(t, true); $('wform').dispatchEvent(new Event('input')); light = !typed;
+  const q = readTool(); if (!typed && q && JSON.stringify([q.freq, q.mhz, q.gain, q.options]) === JSON.stringify([t.freq, t.mhz, t.gain, t.chosen])) { dirty = false; drawTool(); } if (own) $('co').focus();
 }
 async function fillDongles(t) {
   const show = d => { const mine = dirty && filled === t.id, had = mine ? $('cd').value : t.dongle, g = mine ? $('cg').value : wantGain ?? t.gain; filled = t.id; $('cd').replaceChildren(new Option('Automatic', ''), ...d.dongles.filter(x => x.serial).map(x => new Option(x.name + ', serial ' + x.serial, x.serial))); $('cd').value = had; if (!$('cd').value) $('cd').value = '';
@@ -776,7 +776,7 @@ async function saveTool(sure = []) {
 }
 $('wform').addEventListener('input', e => { dirty = true; light = false; if (e.target === $('cf')) suit(toolOf(form), true); $('cob').hidden = $('cf').value !== 'own'; gainNote(); drawTool(); }); $('csave').onclick = () => { const t = toolOf(at()); if (t.id === T.running) doing(() => startTool(t)); else saveTool(); };
 $('co').onchange = () => { suit(toolOf(form), false); gainNote(); drawTool(); };
-$('cmadd').addEventListener('click', () => { dirty = true; drawTool(); }); $('cml').addEventListener('click', e => { if (e.target.closest('button')) { dirty = true; drawTool(); } });
+$('cmadd').addEventListener('click', () => { dirty = true; light = false; drawTool(); }); $('cml').addEventListener('click', e => { if (e.target.closest('button')) { dirty = true; light = false; drawTool(); } });
 
 // what a scan says about the settings of a tool
 function toolScans(t) { return !t ? [] : [...S.maps, ...S.parts.filter(p => !S.maps.some(m => m.name === p.name))].filter(m => m.ranges.some(r => t.spots.some(s => meet(r, s)))); }

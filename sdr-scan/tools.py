@@ -1086,7 +1086,7 @@ TOOLS = {t.id: t for t in (
     Tool('pagers', 'Pagers and data', 'multimon-ng', 'Reads pager messages.', 'multimon-ng', (
              ('169.65 MHz', ('-f', '169.65M')),), ('multimon-ng', 'rtl_fm'), _pager,
          group='Pagers, voice and amateur radio', spots=((148.3, 148.9), (152, 153.5), (157.7, 158.8), (169.4, 169.8), (454, 454.5), (465.9, 466.3), (929, 932)),
-         own=Own(_flag, 12.5), options=(PAGERS,), result=pager_result),
+         own=Own(_flag, 12.5), options=(PAGERS,), bands=((1, 1800, 'kind', 'all'),), result=pager_result),
     Tool('sondes', 'Weather balloons', 'radiosonde_auto_rx', 'Finds weather balloons and follows them on a map.', 'radiosonde', (('400.05 to 406 MHz', ()),), ('radiosonde-auto-rx',), _sondes, read_sonde, 5000, watch_sondes,
          group='Weather balloons and satellites', spots=((400.05, 406),), own=Own(_mhz, 10, 5, 6, 'It then no longer searches, and misses balloons on other frequencies.')),
     Tool('satellites', 'Weather satellites', 'SatDump', 'Receives pictures of the earth from the Meteor-M satellites. One passes over a few times a day, for about 10 minutes. '
@@ -1138,7 +1138,7 @@ TOOLS = {t.id: t for t in (
         ('146 to 156 MHz, two-way radio', ('146000000:156000000:6250', 'fm')), ('440 to 470 MHz, two-way radio', ('440000000:470000000:6250', 'fm')),
         ('225 to 380 MHz, military aircraft', ('225000000:380000000:25000', 'am'))), ('rtl_test',), _scanner, read_scanner,
          group='Pagers, voice and amateur radio', spots=((26.965, 27.405), (118, 137), (144, 162), (225, 380), (430, 470)),
-         own=Own(_span, 6.25, 2, 200, 'A wider range takes longer to go across.', ((24, 1766),), span=True), options=(MODE, PLAY, WAIT), bands=((24, 1766, 'mode', 'auto'),), live=True),
+         own=Own(_span, 6.25, 2, 200, 'A wider range takes longer to go across.', ((24, 1766),), span=True), options=(MODE, PLAY, WAIT), bands=((1, 1800, 'mode', 'auto'),), live=True),
     Tool('aprs', 'Amateur radio positions', 'Dire Wolf', 'Reads positions and short messages of radio amateurs (APRS).', 'direwolf', (
         ('144.8 MHz, Europe', ('-f', '144.8M')), ('144.39 MHz, North America', ('-f', '144.39M'))), ('direwolf', 'rtl_fm'), _aprs, read_aprs,
          group='Pagers, voice and amateur radio', spots=((144.38, 144.4), (144.79, 144.81)), sdrpp='sound over UDP, for example port 7355'),

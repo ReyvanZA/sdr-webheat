@@ -101,7 +101,7 @@ GUIDE = {
     'Ships and ports, voice': How('NFM', '16 kHz', 'Channels are 25 kHz apart. Set the squelch just above the noise.',
         scan='Choose 156 to 162 MHz.', pick={'scanner': '156 to 162 MHz'}),
     'Distress calls nearby, data (DSC)': How('NFM', '16 kHz', 'You hear the calls as short rasps. The DSC decoder of OpenWebRX+ is only for the slower calls on shortwave.'),
-    'Ship positions (AIS)': How('NFM', '12.5 to 25 kHz', 'Choose AIS. ' + DATA, 'It hears both channels at the same time. Start with gain on Automatic, RTL AGC on, and a tuner bandwidth of 192 kHz.'),
+    'Ship positions (AIS)': How('NFM', '12.5 to 25 kHz', 'Choose AIS. ' + DATA, 'It hears both channels at the same time. Start with gain on Automatic, RTL AGC on, and a tuner bandwidth of 192 kHz.', pick={'ships': '161.975'}),
     'Weather radio, North America': How('NFM', '16 kHz', 'Channels are 25 kHz apart.'),
     'Emergency service pagers': How('NFM', FM, 'Choose Page. ' + DATA, 'Choose 169.65 MHz, and leave Kind of messages on FLEX and POCSAG.', pick={'pagers': '169.65 MHz'}),
     'Wireless microphones and hearing aids': How('WFM', '100 to 200 kHz', 'Use NFM for hearing aids with a narrow signal.'),
@@ -142,7 +142,7 @@ GUIDE = {
     'Sensors and meters, North America': How('Data (OOK or FSK)', '250 kHz to 1 MHz', '', 'Choose 915 MHz. The tool then listens 1 MHz wide.', pick={'rtl433': '915 MHz'}),
     'Railway (GSM-R), masts': How('Data (GSM)', '200 kHz for each channel', '', 'Choose Railway (GSM-R). The tool goes through all channels by itself.', pick={'masts': 'Railway'}),
     '900 MHz mobile, masts': How('Data (GSM)', '200 kHz for each channel', '', 'Choose 2G. The tool goes through all channels by itself.', pick={'masts': '2G'}),
-    'Aircraft positions (ADS-B)': How('Data (pulses)', '2 MHz', 'Choose ADSB on 1090 MHz. The profile needs a sample rate of 2.4 MHz.', 'Only 1090 MHz, so there is no frequency to choose. Turn on Gain that adapts.'),
+    'Aircraft positions (ADS-B)': How('Data (pulses)', '2 MHz', 'Choose ADSB on 1090 MHz. The profile needs a sample rate of 2.4 MHz.', 'Only 1090 MHz, so there is no frequency to choose. Turn on Gain that adapts.', pick={'aircraft': '1090 MHz'}),
     'Amateur 23 cm': How('NFM', FM, 'For far contacts around 1296.2 MHz, choose USB, 2.7 kHz wide.'),
     '1400 MHz mobile, masts': How('Data (4G)', '5 to 20 MHz for each network', '', MASTS, pick={'masts': '4G around 1400 MHz'}),
     # ---- without a tool in this app

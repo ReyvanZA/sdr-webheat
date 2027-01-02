@@ -54,7 +54,7 @@ class Guide(unittest.TestCase):
 
     def test_a_button_of_the_index_chooses_the_frequency_of_that_signal(self):
         for name, h in guide.GUIDE.items():
-            many = {x for x in SIGNALS[name].tools if len(tools.TOOLS[x].freqs) > 1 or tools.TOOLS[x].own}
+            many = {x for x in SIGNALS[name].tools if len(tools.TOOLS[x].freqs) > 1 or tools.TOOLS[x].own or tools.TOOLS[x].advice and x != 'webrx'}
             self.assertEqual(set(h.pick), many, name)
             for x, want in h.pick.items():
                 t = tools.TOOLS[x]
