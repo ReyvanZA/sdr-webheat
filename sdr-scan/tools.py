@@ -1197,7 +1197,7 @@ TOOLS = {t.id: t for t in (
          'After that, the pictures show below.', 'satdump', (('137.9 MHz', ('--frequency', '137900000')), ('137.1 MHz', ('--frequency', '137100000'))),
          ('satdump',), _satellites, read_satellite, group='Weather balloons and satellites', spots=((137.04, 137.16), (137.84, 137.96)), finish=300,
          options=(PASSES, SIGNAL, GAPS)),
-    Tool('cubesats', 'Amateur satellites', 'gr-satellites', 'Reads the data of one small satellite of radio amateurs or a university: choose it under Configuration. It shows packets while that satellite '
+    Tool('cubesats', 'gr-satellites', 'gr-satellites', 'Reads the data of one small satellite of radio amateurs or a university: choose it under Configuration. It shows packets while that satellite '
          'passes over, which takes about 10 minutes. Many satellites give readable values, others only numbers.', 'gr-satellites', CUBESATS, ('gr_satellites', 'rtl_fm'), _cubesat, read_cubesat,
          group='Weather balloons and satellites', spots=((145.8, 146), (435, 438)), options=(ROOM,), keep=20000),     # one packet can take 200 lines, and a pass has many
     Tool('meters', 'Water and heat meters', 'wmbusmeters', 'Reads the meters that it hears. You can give a meter a name, or the '
