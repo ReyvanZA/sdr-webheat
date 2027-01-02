@@ -2403,7 +2403,7 @@ class Tools:
             elif self.pictures.kept(self.now):
                 self.say('It received data, but no pictures came out. You can download the data.')
             elif self.passed or self.ending.is_set():       # else it broke, and the satellite is not to blame
-                self.say('No pictures this time. The signal was too weak, or no satellite passed over.')
+                self.say('No pictures this time. ' + ('There was a signal, but it was too weak, or held no whole picture.' if self.passed else 'The signal was too weak, or no satellite passed over.'))
             if self.ending.is_set() or not self.passed:
                 return
 
