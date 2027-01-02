@@ -29,7 +29,7 @@ class Guide(unittest.TestCase):
         for name, h in guide.GUIDE.items():
             self.assertRegex(h.mode, r'^(AM|USB|LSB|CW|NFM|WFM|DAB|LoRa|Noise|Data \()', name)
             self.assertRegex(h.width, r'\d ?[kM]Hz', name)
-            decoder = set(SIGNALS[name].tools) - {'webrx', 'scanner'}
+            decoder = set(SIGNALS[name].tools) - {'webrx', 'scanner', 'channels'}
             self.assertEqual(bool(h.tool), bool(decoder), name)
             self.assertEqual(bool(h.scan), 'scanner' in SIGNALS[name].tools, name)
             self.assertFalse(h.live and 'webrx' not in SIGNALS[name].tools, name)
@@ -41,7 +41,7 @@ class Guide(unittest.TestCase):
 
     def test_what_it_says_to_choose_can_be_chosen(self):
         for name, h in guide.GUIDE.items():
-            for t in (tools.TOOLS[x] for x in SIGNALS[name].tools if x not in ('webrx', 'scanner')):
+            for t in (tools.TOOLS[x] for x in SIGNALS[name].tools if x not in ('webrx', 'scanner', 'channels')):
                 labels = ' '.join(label for label, _ in t.freqs)
                 for mhz in re.findall(r'Choose (?:[A-Z]\w+ [a-z]+, )?(\d+(?:\.\d+)?)(?: or (\d+\.\d+))?(?: MHz)', h.tool):
                     for x in filter(None, mhz):

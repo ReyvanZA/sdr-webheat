@@ -72,6 +72,7 @@ One dongle, many uses. Start a tool in the page, and the scan makes room for it.
 | LoRa packets | Packets of Meshtastic, LoRaWAN and others | [rxx_lora](https://github.com/xdab/rxx_lora) |
 | Emergency beacons | Beacons on 406 MHz (COSPAS-SARSAT) | [dec406](https://github.com/moricef/dec406) |
 | Voice scanner | Goes across a range such as aircraft voice, and plays who talks in your browser | Part of this app |
+| Fixed channels | Listens to a few channels at the same time, plays them in your browser and records the calls | [RTLSDR-Airband](https://github.com/rtl-airband/RTLSDR-Airband) |
 | Digital voice | Which signals are on the air (DMR and others), without sound | [DSD-FME](https://github.com/lwvmobile/dsd-fme) |
 
 <img src="docs/images/tools.png" alt="The Tools page of SDR WebHeat, with rtl_433, dump1090, AIS-catcher and more" width="900">

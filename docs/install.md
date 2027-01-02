@@ -97,6 +97,7 @@ curl -fsSL https://raw.githubusercontent.com/ReyvanZA/sdr-webheat/main/install.s
 | `--with-dec406` | Emergency beacons | Is built on your computer. Works with one dongle only |
 | `--with-dsd-fme` | Digital voice | Is built on your computer. Read the [patent notice](https://github.com/lwvmobile/mbelib#readme) of its makers first |
 | `--with-voracious` | Navigation beacons | Is built on your computer. Needs 1 GB of free disk space while it builds. Not for 32-bit computers |
+| `--with-channels` | Fixed channels | Is built on your computer |
 | `--with-masts` | Mobile masts | Needs about 1 GB of disk space, far more than the other tools, and at least 4 GB free before you start. A part is built on your computer |
 
 What is only needed for building is removed again.
