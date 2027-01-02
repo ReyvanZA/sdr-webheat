@@ -105,6 +105,17 @@ One tool can run at a time. If a scan is using the dongle, the page asks before 
 
 **Results.** multimon-ng (pagers), rtl_433 (sensors) and acarsdec (aircraft messages) show each message in plain words above the output, newest first. **Details** gives the rest. A sensor often sends a message several times in a row: the results show it once. On 169.65 MHz, a pager channel of emergency services, the page also shows the service and the urgency. The name of a sensor is the type that rtl_433 recognises, which can differ from the brand on the box.
 
+**Your own list for pagers.** On the page of multimon-ng, choose a file under **Your own list**. The results then also show the kind of message, the place, and who the message is for. It is a text file (CSV, saved as UTF-8, at most 5 MB) with one thing per line: what it is, what is in the message, and what to show:
+
+```
+flex,0100001,Example crew 1
+pocsag,0100001,Other crew
+place,TSTVIL,Testville
+kind,Smoke shop,Shop fire
+```
+
+Capital letters and punctuation make no difference, and only whole words count. The longest match goes first. When a message has more than one place, the last one shows, because the street comes before the place. That is right for most messages, but a street that is named after another place can be wrong when the real place is not on your list. In the same way, a street with a word from your list in its name can give a wrong kind. A pager has a line with flex or pocsag, for the network that it is in, because the same number is another pager in the other one. **Details** always has the whole line of a call-out as it was received. The list stays on your own computer, and a new file replaces the old one. While the tool runs, **Apply** starts to use it. The pagers of radio amateurs (439.9875 MHz) don't use the list.
+
 **Aircraft messages in the results.** The page explains position reports, arrival forecasts, positions for air traffic control and the permission to cross the ocean. Any other message stays as it was sent, and so does a damaged one. A repeat within a few seconds shows once. Times inside a message are UTC. Positions are latitude, longitude. Airports and points on the route show as the codes in the message.
 
 **How to listen.** Below the configuration is a list of the signals of that tool, with the mode (such as USB, LSB or NFM), the bandwidth and what to set. A decoder sets the mode and bandwidth by itself. For OpenWebRX+ you choose them yourself.

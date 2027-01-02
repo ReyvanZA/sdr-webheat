@@ -81,3 +81,4 @@ New requests go here first. They are planned at the start of the next round.
 | Days to keep output files: one setting for the files of all tools, normally 1 day | Built, waits for the owner |
 | Each tool has the name of its program, with what it is for underneath. Choosing a band, or a signal in the signal index, also fills in the settings for it | Built |
 | In the menu: Tools as a list, with all tools and the tools that ran, in place of a tab with the name of a tool. Scans as a list, with Scan now and Daily scan in the same words | Built, waits for the owner |
+| More about each pager message, as plain text: the kind, the place, and who it is for. From a list that you load yourself, for FLEX and POCSAG | Built, waits for the owner |
