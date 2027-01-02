@@ -33,6 +33,9 @@ wants '^done$' sh -c '/usr/bin/python3 sdr-scan/masts.py read /tmp/silence 937.0
 if command -v satdump >/dev/null; then       # Ubuntu 24.04 does not have it
     wants 'Could not find a handler for source type : rtlsdr' env HOME="$(mktemp -d)" timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --source_id 00000001 \
         --samplerate 1024000 --frequency 137900000 --gain 29.7 --ppm_correction -5 --bias false --fill_missing true --finish_processing true
+    # without a home folder that it can write to, it complains and goes on
+    wants 'Error initializing log file' env HOME=/proc/no-home timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000
+    wants 'Could not find a handler for source type : rtlsdr' env HOME=/proc/no-home timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000
     for p in meteor_m2-x_lrpt meteor_m2-x_lrpt_80k; do grep -rq "\"$p\"" /usr/share/satdump/pipelines || { echo "SatDump does not know $p"; exit 1; }; done
     for p in rtlsdr_sdr_support meteor_support; do find /usr/lib -name "lib$p.so" | grep -q . || { echo "SatDump misses $p"; exit 1; }; done
 fi

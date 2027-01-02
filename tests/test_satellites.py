@@ -33,6 +33,14 @@ def done(a):
 
 
 class Pictures(unittest.TestCase):
+    def test_a_user_without_a_home_folder(self):
+        with App(HOME='/proc/no-home') as a:       # as on a server where the user of the app is older than the app
+            receive(a)
+            self.assertFalse([x for x in log(a) if 'Error' in x])
+            self.assertTrue((a.data / '.config' / 'satdump').is_dir())
+            a.ask('tool/stop', {})
+            done(a)
+
     def test_stop_makes_the_pictures_and_the_page_gives_them(self):
         with App(FAKE_PICTURES='3') as a:
             self.assertEqual(tool(a)['pictures'], [])
