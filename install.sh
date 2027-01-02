@@ -24,7 +24,7 @@ declare -A PROGRAM=([rtl433]=rtl_433 [dump1090]=dump1090-fa [ais-catcher]=AIS-ca
     [radiosonde]=radiosonde-auto-rx [wmbusmeters]=wmbusmeters [acarsdec]=acarsdec
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [direwolf]=direwolf [rxx-lora]=rtl_lora [dec406]=dec406_scan [dsd-fme]=dsd-fme
     [dumphfdl]=dumphfdl [satdump]=satdump [masts]=CellSearch [voracious]=voracious
-    [gr-satellites]=gr_satellites)
+    [gr-satellites]=gr_satellites [waving-z]=wave-in)
 declare -A PACKAGE=([rtl433]=rtl-433 [dump1090]=dump1090-fa-minimal [multimon-ng]=multimon-ng [acarsdec]=acarsdec
     [redsea]=redsea [dumpvdl2]=dumpvdl2 [dumphfdl]=dumphfdl [direwolf]=direwolf [satdump]=satdump
     [gr-satellites]=gr-satellites)
@@ -36,12 +36,13 @@ RXX_LORA=xdab/rxx_lora/archive/e0d8a1b4765ce1dadcf906216f8e61f192213d63
 DEC406=moricef/dec406/archive/c4e91f8bac49c0c16f060ba8f556dcd1f98a8431
 DSD_FME=lwvmobile/dsd-fme/archive/7dd2a43b4c4c426f6d01c16bf6d08e3716ac20b6
 MBELIB=lwvmobile/mbelib/archive/30dc79074ca022366a27d705b8023011d9600339   # its branch ambe_tones, which DSD-FME asks for
+WAVING_Z=baol/waving-z/archive/99f3e6ba3d6f338ce79f81171fccb44e12cc7c48
 VORACIOUS=0.7.0   # from crates.io, which never changes a version
 RUST=1.100.1      # builds it. The checksums are in build_voracious
 LTE_SCANNER=JiaoXianjun/LTE-Cell-Scanner/archive/e7f71cbd4fa9f5ee5b97a58b2fb236ac13e4b8b1
 # What each tool is built from. Raise a version above, and the next run of this script replaces the tool.
 # The page reads the lines above too, to see if an update is ready: keep each on a line of its own (see sdr-scan/updates.py)
-declare -A BUILT_FROM=([wmbusmeters]="$WMBUSMETERS $RTL_WMBUS" [radiosonde]=$RADIOSONDE [rxx-lora]=$RXX_LORA [dec406]=$DEC406 [dsd-fme]="$DSD_FME $MBELIB" [masts]=$LTE_SCANNER [voracious]=$VORACIOUS)
+declare -A BUILT_FROM=([wmbusmeters]="$WMBUSMETERS $RTL_WMBUS" [radiosonde]=$RADIOSONDE [rxx-lora]=$RXX_LORA [dec406]=$DEC406 [dsd-fme]="$DSD_FME $MBELIB" [masts]=$LTE_SCANNER [voracious]=$VORACIOUS [waving-z]=$WAVING_Z)
 # Until January 2027 nothing was written down. These are the only versions that were ever used before that. Never change them
 declare -A FIRST=(
     [wmbusmeters]='wmbusmeters/wmbusmeters/archive/80ea82184569412d53060037ed8e9bd3af1b6b05 xaelsouth/rtl-wmbus/archive/05eeda0447f2a9b0a31da4194179a244c4b3ba75'
@@ -72,10 +73,11 @@ declare -A QUESTION=(
     [dec406]='Add dec406, for emergency beacons? It is built on this computer. That takes a few minutes.'
     [dsd-fme]="Add DSD-FME, for digital voice signals? It is built on this computer. That takes a few minutes. $PATENTS"
     [voracious]='Add voracious, for the navigation beacons of aircraft? It is built on this computer. That takes a few minutes and 1 GB of disk space for that time.'
+    [waving-z]='Add waving-z, for smart home devices (Z-Wave)? It is built on this computer. That takes a few minutes.'
     [masts]='Add Mobile masts, for the masts of 4G, 2G and the railways? It needs about 1 GB, and a part is built on this computer.'
 )
 # the ones that are built come last
-TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump gr-satellites radiosonde wmbusmeters rxx-lora dec406 dsd-fme masts voracious)
+TOOLS=(rtl433 dump1090 ais-catcher multimon-ng acarsdec redsea dumpvdl2 dumphfdl direwolf satdump gr-satellites radiosonde wmbusmeters rxx-lora dec406 waving-z dsd-fme masts voracious)
 
 LOG=/var/log/sdr-webheat-install.log
 HELP="https://github.com/$REPO/blob/main/docs/install.md"
@@ -125,6 +127,7 @@ Usage: sudo ./install.sh [options]
   --with-satdump        add SatDump, for pictures from weather satellites (not on Ubuntu 24.04)
   --with-gr-satellites  add gr-satellites, for the data of small amateur satellites (up to 1 GB)
   --with-rxx-lora       add rxx_lora, for LoRa packets
+  --with-waving-z       add waving-z, for smart home devices (Z-Wave)
   --with-dec406         add dec406, for emergency beacons
   --with-dsd-fme        add DSD-FME, for digital voice signals
   --with-voracious      add voracious, for the navigation beacons of aircraft
@@ -263,7 +266,7 @@ compiler_off() {
     local new needed=()
     # what the built programs need to run stays, also when the system tidies up later
     local p built=()
-    for p in wmbusmeters rtl_lora dec406_scan dsd-fme CellSearch voracious; do [[ ! -x /usr/local/bin/$p ]] || built+=("/usr/local/bin/$p"); done
+    for p in wmbusmeters rtl_lora dec406_scan dsd-fme CellSearch voracious wave-in; do [[ ! -x /usr/local/bin/$p ]] || built+=("/usr/local/bin/$p"); done
     if (( ${#built[@]} )); then
         mapfile -t needed < <(ldd "${built[@]}" | awk '/=>/ {print $3}' | xargs -r readlink -f | xargs -r dpkg -S 2>/dev/null | cut -d: -f1 | sort -u)
     fi
@@ -334,6 +337,14 @@ build_dec406() {
     compiler_on || return 1
     fetch "$DEC406" "$TMP/dec406" && quiet make -C "$TMP/dec406" build/dec406_scan ARCH_FLAGS= HAVE_AIRSPY=0 HAVE_PLUTO=0 HAVE_HACKRF=0 || return 1
     put "$TMP/dec406/build/dec406_scan"
+}
+
+build_waving-z() {
+    compiler_on libboost-program-options-dev || return 1
+    # only the part that listens. The other part makes messages to send, and the page has no use for that
+    fetch "$WAVING_Z" "$TMP/waving" && quiet g++ -O3 -DNDEBUG -std=c++11 -o "$TMP/waving/wave-in" "$TMP/waving/wave-in.cpp" "$TMP/waving/wavingz.cpp" \
+        -l:libboost_program_options.a || return 1
+    put "$TMP/waving/wave-in"
 }
 
 build_dsd-fme() {
@@ -459,7 +470,7 @@ main() {
         case $arg in
             --with-openwebrx)    owrx=yes only=1 ;;
             --with-rtl433|--with-dump1090|--with-ais-catcher|--with-multimon-ng|--with-radiosonde|--with-wmbusmeters|--with-acarsdec|\
-            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-gr-satellites|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious) want[${arg#--with-}]=yes only=1 ;;
+            --with-redsea|--with-dumpvdl2|--with-dumphfdl|--with-direwolf|--with-satdump|--with-gr-satellites|--with-rxx-lora|--with-dec406|--with-dsd-fme|--with-masts|--with-voracious|--with-waving-z) want[${arg#--with-}]=yes only=1 ;;
             --without-openwebrx) owrx=no ;;
             --port|--keep-days|--live-url)
                 (( $# )) || die "$arg needs a value."

@@ -171,6 +171,8 @@ REGIONS: dict[str, tuple[tuple[str, ...], str]] = {
     'Labels in shops and warehouses (RFID)': (WORLD, ''),
     'LoRaWAN, 868 MHz': ((EUROPE,), 'Europe, and a part of Africa and the Middle East'),
     'Sensors, 868 MHz': ((EUROPE,), 'Europe, and a part of Africa and the Middle East'),
+    'Smart home devices (Z-Wave), 868 MHz': ((EUROPE, ASIA), 'Europe, and a large part of Africa, the Middle East and Asia'),
+    'Smart home devices (Z-Wave), other bands': ((AMERICAS, ASIA), 'The Americas, India, Australia and New Zealand'),
     'Sigfox': ((EUROPE,), 'Europe, and a part of Africa and the Middle East'),
     'Gliders and small aircraft (FLARM), 868 MHz': ((EUROPE,), 'Europe and Africa'),
     'Paragliders (FANET)': ((EUROPE,), 'Mostly Europe'),

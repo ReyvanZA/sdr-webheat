@@ -4,8 +4,8 @@ import json, os, shutil, signal, sys, time
 name, a = os.path.basename(sys.argv[0]), sys.argv[1:]
 log = os.environ['FAKE_LOG']
 open(log, 'a').write(name + ' ' + ' '.join(a) + '\n')
-if name in ('redsea', 'direwolf', 'dumphfdl', 'gr_satellites'):     # these read sound, and print text of their own
-    text = {'redsea': '{"pi":"0x1201","group":"0A","ps":"TEST FM","prog_type":"Pop music","tp":false}', 'direwolf': 'N0CALL-9 audio level = 50(10/10)\n[0] N0CALL-9>APRS,WIDE1-1:Test position',
+if name in ('redsea', 'direwolf', 'dumphfdl', 'gr_satellites', 'wave-in'):     # these read sound, and print text of their own
+    text = {'wave-in': '92 90 46 \n[ ] \nd6 b2 62 08 01 41 03 0d 07 25 01 ff 63 \n[x] HomeId: d6b26208, SourceNodeId: 1', 'redsea': '{"pi":"0x1201","group":"0A","ps":"TEST FM","prog_type":"Pop music","tp":false}', 'direwolf': 'N0CALL-9 audio level = 50(10/10)\n[0] N0CALL-9>APRS,WIDE1-1:Test position',
             'dumphfdl': '{"hfdl":{"freq":8834000,"spdu":{"err":false,"src":{"type":"Ground station","id":8}}}}\n{"hfdl":{"freq":8834000,"lpdu":{"err":false,"src":{"type":"Aircraft","id":23},"type":{"id":13},"hfnpdu":{"err":false,"flight_id":"XX1234","pos":{"lat":-31.5,"lon":12.25}}}}}'}.get(name, '')
     if name == 'gr_satellites':            # what the app gave it: the satellite, and the settings that keep everything here
         about = open(a[0]).read().replace('\n', ' | ') if a[0].endswith('.yml') else a[0]

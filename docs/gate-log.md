@@ -79,3 +79,4 @@
 | 2027-01-02 | Tests | Amateur satellites: a way to read bytes looked like running typed code, which is never allowed. It is done in another way |
 | 2027-01-02 | Reviewer | Amateur satellites: a long packet was cut without a word, and the log kept only the last minute of a pass |
 | 2027-01-02 | GitHub's Debian check | SatDump waits for ever at its start when celestrak.org does not answer. The check now closes the way there. The tool itself can still have to wait |
+| 2027-01-02 | Own test | Smart home devices: a message that was cut off could still show, when what was left happened to pass the one-byte check. Now its length must be right too |
