@@ -31,11 +31,18 @@ head -c 4000000 /dev/zero | tr '\0' '\200' >/tmp/silence
 wants '^done$' sh -c '/usr/bin/python3 sdr-scan/masts.py read /tmp/silence 937.0 && echo done'
 
 if command -v satdump >/dev/null; then       # Ubuntu 24.04 does not have it
-    wants 'Could not find a handler for source type : rtlsdr' env HOME="$(mktemp -d)" timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --source_id 00000001 \
+    # SatDump first gets the orbits from celestrak.org and waits for ever when that site does not answer. That is not what this checks, so the way there is closed
+    wants 'Could not find a handler for source type : rtlsdr' env http_proxy=http://127.0.0.1:9 HOME="$(mktemp -d)" timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --source_id 00000001 \
         --samplerate 1024000 --frequency 137900000 --gain 29.7 --ppm_correction -5 --bias false --fill_missing true --finish_processing true
     # its settings and the orbits of satellites go to its home folder
-    home=$(mktemp -d); HOME=$home timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000 >/dev/null 2>&1 || true
+    home=$(mktemp -d); http_proxy=http://127.0.0.1:9 HOME=$home timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000 >/dev/null 2>&1 || true
     test -d "$home/.config/satdump" || { echo 'SatDump made no folder for its settings'; exit 1; }
+    # the app gives it a file with orbits, and then it must not ask the site
+    printf '%s\n' TEST '1 25544U 98067A   08264.51782528 -.00002182  00000-0 -11606-4 0  2927' '2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563537' >/tmp/orbits.txt
+    wants '1 TLEs loaded' env http_proxy=http://127.0.0.1:9 HOME="$(mktemp -d)" timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000 --tle_override /tmp/orbits.txt
+    if grep -q 'curl\|celestrak' /tmp/out; then echo 'SatDump asks for orbits that it has'; exit 1; fi
+    # the real site. Only shown, because it does not always answer
+    if timeout 30 python3 sdr-scan/orbits.py "$home/orbits.txt" 2>/dev/null; then echo "celestrak.org gave $(grep -c '^1 ' "$home/orbits.txt") orbits"; else echo 'celestrak.org gave no orbits'; fi
     # without a home folder that it can write to, it complains and goes on
     wants 'Error initializing log file' env HOME=/proc/no-home timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000
     wants 'Could not find a handler for source type : rtlsdr' env HOME=/proc/no-home timeout 60 satdump live meteor_m2-x_lrpt "$(mktemp -d)" --source rtlsdr --samplerate 1024000 --frequency 137900000

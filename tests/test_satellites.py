@@ -1,5 +1,7 @@
 """Weather satellites: the pictures of SatDump, and the scan that waits for them."""
 import io
+import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -30,6 +32,67 @@ def receive(a, **more):
 
 def done(a):
     a.until(lambda: not a.ask('tool')[1]['running'], 'the pictures')
+
+
+ORBIT = ('TEST\n1 25544U 98067A   08264.51782528 -.00002182  00000-0 -11606-4 0  2927\n'
+         '2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563537\n')
+
+
+class Orbits(unittest.TestCase):
+    def site(self, answer):
+        """Stands in for the site with the orbits. None: it takes the question and never answers."""
+        s = socket.create_server(('127.0.0.1', 0))
+        self.addCleanup(s.close)
+        self.asked = []
+
+        def serve():
+            while True:
+                try:
+                    c, _ = s.accept()
+                except OSError:
+                    return
+                self.asked.append(c)
+                if answer is not None:
+                    c.recv(4096)
+                    c.sendall(b'HTTP/1.0 200 OK\r\n\r\n' + answer.encode())
+                    c.close()
+        threading.Thread(target=serve, daemon=True).start()
+        return 'http://127.0.0.1:%d' % s.getsockname()[1]
+
+    def test_satdump_gets_the_orbits_and_asks_the_site_once_a_day(self):
+        with App(SDR_ORBITS=self.site(ORBIT)) as a:
+            for _ in range(2):
+                receive(a)
+                a.ask('tool/stop', {})
+                done(a)
+            file = a.data / 'orbits.txt'
+            self.assertEqual((file.read_text(), len(self.asked)), (ORBIT, 1))
+            self.assertIn('--tle_override %s' % file, [c for c in a.commands() if c.startswith('satdump')][-1])
+            self.assertFalse([x for x in log(a) if 'orbits' in x])
+
+    def test_a_site_that_never_answers_does_not_hold_up_the_tool(self):
+        with App(SDR_ORBITS=self.site(None), SDR_PATIENCE='1') as a:
+            receive(a)
+            self.assertEqual(len([x for x in log(a) if 'orbits' in x]), 1)
+
+    def test_stop_while_it_waits_for_the_site(self):
+        with App(SDR_ORBITS=self.site(None)) as a:
+            self.assertEqual(a.ask('tool/start', {'id': 'satellites'})[0], 200)
+            a.until(lambda: self.asked, 'the question to the site')
+            begin = time.time()
+            a.ask('tool/stop', {})
+            done(a)
+            self.assertLess(time.time() - begin, 5)
+            self.assertFalse([c for c in a.commands() if c.startswith('satdump')])
+
+    def test_a_wrong_answer_leaves_the_old_orbits(self):
+        with App(SDR_ORBITS=self.site('<html>Too many questions</html>')) as a:
+            file = a.data / 'orbits.txt'
+            file.write_text(ORBIT)
+            os.utime(file, (1, 1))
+            receive(a)
+            self.assertEqual((file.read_text(), len(self.asked)), (ORBIT, 1))
+            self.assertTrue([x for x in log(a) if 'orbits' in x])
 
 
 class Pictures(unittest.TestCase):
